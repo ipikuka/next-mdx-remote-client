@@ -12,9 +12,7 @@
     "sourceMap": true,
     "inlineSources": true,
     "noEmit": true,
-    "noImplicitReturns": true,
-    "noImplicitThis": false,
-    "types": ["@testing-library/jest-dom"]
+    "noImplicitReturns": true
   },
   "include": ["src", "tests"]
 }
