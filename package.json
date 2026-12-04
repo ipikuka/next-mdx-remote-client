@@ -132,5 +132,9 @@
     "ignoreFiles": [
       "tests/**/*"
     ]
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
   }
 }
