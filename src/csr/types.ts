@@ -7,9 +7,9 @@ import type {
   CompileOptions as OriginalCompileOptions,
   RunOptions as OriginalRunOptions,
 } from "@mdx-js/mdx";
-import type { MDXComponents } from "mdx/types";
 import type { Compatible } from "vfile";
 
+import type { MDXComponents } from "../lib/mdx-types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};

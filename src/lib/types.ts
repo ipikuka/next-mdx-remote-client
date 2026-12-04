@@ -7,8 +7,9 @@ import type {
   CompileOptions as OriginalCompileOptions,
   RunOptions as OriginalRunOptions,
 } from "@mdx-js/mdx";
-import type { MDXContent } from "mdx/types";
 import type { Compatible, VFile } from "vfile";
+
+import type { MDXContent } from "./mdx-types.js";
 
 export type PrepareProps = {
   /**

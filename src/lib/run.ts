@@ -6,10 +6,10 @@
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import * as jsxDevRuntime from "react/jsx-dev-runtime";
-import type { MDXModule } from "mdx/types";
 import type { Fragment, Jsx, JsxDev } from "@mdx-js/mdx";
 
 import type { RunOptions, RunResult } from "./types.js";
+import type { MDXModule } from "./mdx-types.js";
 
 type JsxRuntime = {
   Fragment: Fragment;
