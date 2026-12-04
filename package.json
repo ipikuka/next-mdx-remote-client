@@ -70,7 +70,7 @@
     "url": "https://github.com/ipikuka/next-mdx-remote-client/issues"
   },
   "dependencies": {
-    "@babel/code-frame": "^7.29.17",
+    "@babel/code-frame": "^8.1.5",
     "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@types/mdx": "^2.0.14",
@@ -83,7 +83,7 @@
     "@eslint-react/eslint-plugin": "^5.30.8",
     "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/babel__code-frame": "^7.27.0",
     "@types/eslint-config-prettier": "^6.11.3",
@@ -99,7 +99,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
-    "jsdom": "^29.1.1",
+    "jsdom": "^31.0.1",
     "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -121,7 +121,7 @@
     "react-dom": ">= 19.1.0"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "typeCoverage": {
     "atLeast": 100,
