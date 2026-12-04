@@ -72,7 +72,7 @@ export function hydrateAsync({
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if ("error" in runResult) {
     return {
