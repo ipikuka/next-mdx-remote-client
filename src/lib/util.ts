@@ -52,7 +52,22 @@ export function createFormattedMDXError(error: Error, source: string): Error {
 
   const codeFrames =
     position?.start?.line !== undefined
-      ? codeFrameColumns(source, position, { linesAbove: 2, linesBelow: 2 })
+      ? codeFrameColumns(
+          source,
+          {
+            start: {
+              line: position.start.line,
+              column: position.start.column - 1,
+            },
+            end: position.end
+              ? {
+                  line: position.end.line,
+                  column: position.end.column - 1,
+                }
+              : undefined,
+          },
+          { linesAbove: 2, linesBelow: 2 },
+        )
       : "";
 
   const formattedError = new Error(`[next-mdx-remote-client] error compiling MDX:
