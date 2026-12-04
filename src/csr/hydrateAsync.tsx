@@ -38,10 +38,9 @@ export function hydrateAsync({
   });
 
   useEffect(() => {
-    async function getContent() {
-      // to see loading state a bit
-      await new Promise((resolve) => setTimeout(resolve, 500));
+    let cancelled = false;
 
+    async function getContent() {
       try {
         const runResult_ = await runAsync(compiledSource, {
           mdxOptions: {
@@ -52,15 +51,27 @@ export function hydrateAsync({
           scope,
         });
 
-        setRunResult(runResult_);
+        if (!cancelled) {
+          setRunResult(runResult_);
+        }
       } catch (error) {
-        setRunResult({
-          error: error as Error,
-        });
+        if (!cancelled) {
+          setRunResult({
+            error: error as Error,
+          });
+        }
       }
     }
 
-    getContent();
+    // to see loading state a bit
+    const timeout = setTimeout(() => {
+      void getContent();
+    }, 500);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
   }, []);
 
   if ("error" in runResult) {
