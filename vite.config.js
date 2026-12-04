@@ -1,6 +1,9 @@
 import { defineConfig } from "vite";
-import { coverageConfigDefaults } from "vitest/config";
+import { configDefaults, coverageConfigDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
+import { version as reactVersion } from "react";
+
+const isReact18 = reactVersion.startsWith("18.");
 
 /// <reference types="vitest" />
 export default defineConfig({
@@ -9,6 +12,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest-setup-tests.js"],
     include: ["tests/**/*.spec.ts?(x)"],
+    exclude: [...configDefaults.exclude, ...(isReact18 ? ["tests/**/*.react19.*"] : [])],
     poolOptions: {
       vmThreads: {
         memoryLimit: "1 MB",
@@ -32,6 +36,8 @@ export default defineConfig({
         "tests",
         "**/types.ts",
         "**/*.d.ts",
+        // type-only bridge for React 18 and 19 JSX compatibility
+        "src/lib/mdx-types.ts",
         "src/csr/idle-callback-polyfill.js",
         ...coverageConfigDefaults.exclude,
       ],

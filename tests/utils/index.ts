@@ -1,8 +1,8 @@
-import { act, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import reactDom from "react-dom/server";
 import { PassThrough } from "stream";
 
-type RenderOptions = {
+export type RenderOptions = {
   stripReactSSRComments?: boolean;
 };
 
@@ -20,9 +20,22 @@ export async function renderToStringFromStream(
   return new Promise<string>((resolve, reject) => {
     const stream = new PassThrough();
     let html = "";
+    let failed = false;
+    let abort: (() => void) | undefined;
 
+    const fail = (error: unknown) => {
+      if (failed) return;
+      failed = true;
+      reject(error);
+      stream.destroy();
+      // Abort outside React's error callback, including errors before the handle is assigned.
+      queueMicrotask(() => abort?.());
+    };
+
+    stream.setEncoding("utf8");
     stream.on("data", (chunk) => (html += chunk));
     stream.on("end", () => {
+      if (failed) return;
       if (stripReactSSRComments) {
         // Remove internal markers <!-- --> and streaming root markers <!--$--> / <!--/$-->
         html = html
@@ -32,17 +45,19 @@ export async function renderToStringFromStream(
       }
       resolve(html);
     });
-    stream.on("error", reject);
+    stream.on("error", fail);
 
-    act(() => {
-      const { pipe } = reactDom.renderToPipeableStream(element, {
+    // Server rendering does not require act(), whose export differs across React 18 versions.
+    try {
+      const renderer = reactDom.renderToPipeableStream(element, {
         onAllReady() {
-          pipe(stream);
+          if (!failed) renderer.pipe(stream);
         },
-        onError(error) {
-          reject(error);
-        },
+        onError: fail,
       });
-    });
+      abort = renderer.abort;
+    } catch (error) {
+      fail(error);
+    }
   });
 }

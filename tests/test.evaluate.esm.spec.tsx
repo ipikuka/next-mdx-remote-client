@@ -8,6 +8,20 @@ import { evaluate } from "../src/rsc";
 
 type Frontmatter = { title: string };
 
+// React's opaque useId format differs between versions. Verify the real label/input association
+// before normalizing only the generated ID for the HTML snapshot.
+function normalizeExampleFormId(html: string): string {
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const label = document.querySelector("label");
+  const input = document.querySelector("input");
+  const id = input?.id;
+
+  expect(id).toMatch(/^.+-name$/);
+  expect(label?.htmlFor).toBe(id);
+
+  return html.replaceAll(`"${id}"`, '"REACT_ID-name"');
+}
+
 describe("evaluate function with ESM imports", () => {
   test("removes imports, if there is 'disableImports: true'", async () => {
     const source = dedent`
@@ -544,9 +558,10 @@ describe("error handling in evaluate related with ESM", () => {
       />
     `);
 
-    expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`
+    expect(normalizeExampleFormId(ReactDOMServer.renderToStaticMarkup(content)))
+      .toMatchInlineSnapshot(`
       "<p>Hi ipikuka</p>
-      <div><label for="_R_3_-name">Enter your name:</label><input id="_R_3_-name" type="text" value=""/><p>Hello, stranger!</p></div>"
+      <div><label for="REACT_ID-name">Enter your name:</label><input id="REACT_ID-name" type="text" value=""/><p>Hello, stranger!</p></div>"
     `);
   });
 
@@ -579,9 +594,10 @@ describe("error handling in evaluate related with ESM", () => {
       />
     `);
 
-    expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`
+    expect(normalizeExampleFormId(ReactDOMServer.renderToStaticMarkup(content)))
+      .toMatchInlineSnapshot(`
       "<p>Hi ipikuka</p>
-      <div><label for="_R_3_-name">Enter your name:</label><input id="_R_3_-name" type="text" value=""/><p>Hello, stranger!</p></div>"
+      <div><label for="REACT_ID-name">Enter your name:</label><input id="REACT_ID-name" type="text" value=""/><p>Hello, stranger!</p></div>"
     `);
   });
 
@@ -615,8 +631,12 @@ describe("error handling in evaluate related with ESM", () => {
       />
     `);
 
-    expect(ReactDOMServer.renderToStaticMarkup(content)).toBe(
-      "<div>Hello, Dave! Your id is _R_0_</div>",
+    const html = ReactDOMServer.renderToStaticMarkup(content);
+    const id = html.match(/Your id is ([^\s<]+)/)?.[1];
+
+    expect(id).toBeTruthy();
+    expect(html.replace(`Your id is ${id}`, "Your id is REACT_ID")).toBe(
+      "<div>Hello, Dave! Your id is REACT_ID</div>",
     );
   });
 });
