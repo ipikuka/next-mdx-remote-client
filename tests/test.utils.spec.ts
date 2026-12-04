@@ -1,10 +1,13 @@
 import { describe, test, expect } from "vitest";
 
-import type { SourceLocation } from "@babel/code-frame";
 import dedent from "dedent";
 
 import { getFrontmatter } from "../src/utils";
-import { createFormattedMDXError, passVfileDataIntoScope } from "../src/lib/util";
+import {
+  createFormattedMDXError,
+  passVfileDataIntoScope,
+  type SourceLocation,
+} from "../src/lib/util";
 
 describe("getFrontmatter", () => {
   type Frontmatter = { title: string };
@@ -211,6 +214,29 @@ describe("createFormattedMDXError", () => {
 
       > 1 | target x as error
           |        ^
+
+      More information: https://mdxjs.com/docs/troubleshooting-mdx"
+    `);
+  });
+
+  test("with explicitly positioned error range", () => {
+    const source = "target xyz as error";
+
+    const error = Object.assign(new Error("The chars xyz are targeted as error"), {
+      position: {
+        start: { line: 1, column: 8 },
+        end: { line: 1, column: 11 },
+      },
+    });
+
+    const result = createFormattedMDXError(error, source);
+
+    expect(result.message).toMatchInlineSnapshot(`
+      "[next-mdx-remote-client] error compiling MDX:
+      The chars xyz are targeted as error
+
+      > 1 | target xyz as error
+          |        ^^^
 
       More information: https://mdxjs.com/docs/troubleshooting-mdx"
     `);
