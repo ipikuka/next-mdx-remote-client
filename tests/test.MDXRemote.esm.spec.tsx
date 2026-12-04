@@ -6,6 +6,11 @@ import { render, screen } from "@testing-library/react";
 
 import { MDXRemote, type MDXRemoteOptions, type MDXComponents } from "../src/rsc";
 
+// Note: JSX usage tests (`<MDXRemote />`) are intentionally omitted in the React 18 branch.
+// React 18's `@types/react` does not allow async components returning `Promise<Element>` as valid JSX elements,
+// and `react-dom/server` does not natively resolve async Server Components without a framework-level RSC bundler.
+// Therefore, `MDXRemote` is tested exclusively via direct async function invocation (`await MDXRemote(...)`) here.
+
 describe("MDXRemote", () => {
   // const LoadingComponent = () => {
   //   return <div data-testid="mdx-loading">loading</div>;
