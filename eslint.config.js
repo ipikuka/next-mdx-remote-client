@@ -3,9 +3,9 @@ import { defineConfig } from "eslint/config";
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 import globals from "globals";
-import react from "eslint-plugin-react";
-import eslintPluginPrettier from "eslint-plugin-prettier";
-import eslintConfigPrettier from "eslint-config-prettier";
+import eslintReact from "@eslint-react/eslint-plugin";
+import reactHooks from "eslint-plugin-react-hooks";
+import eslintPluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 
 export default defineConfig(
   {
@@ -22,13 +22,9 @@ export default defineConfig(
   },
   eslint.configs.recommended,
   {
-    name: "TypeScript",
+    name: "TypeScript and React",
     files: ["**/*.{ts,tsx}"],
-    extends: [eslint.configs.recommended, tseslint.configs.recommended],
-    plugins: {
-      react,
-      prettier: eslintPluginPrettier,
-    },
+    extends: [tseslint.configs.recommended, eslintReact.configs["recommended-typescript"]],
     rules: {
       "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/ban-ts-comment": "off",
@@ -41,12 +37,9 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
-    name: "React",
+    name: "JavaScript React",
     files: ["**/*.jsx", "tests/context/ExampleForm.mjs"],
-    plugins: {
-      react,
-      prettier: eslintPluginPrettier,
-    },
+    extends: [eslintReact.configs.recommended],
     languageOptions: {
       parserOptions: {
         ecmaFeatures: {
@@ -57,6 +50,33 @@ export default defineConfig(
     },
   },
   {
+    name: "React Hooks",
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+    plugins: {
+      // exclude unused preset configs to avoid ESLint plugin type incompatibility.
+      "react-hooks": {
+        meta: reactHooks.meta,
+        rules: reactHooks.rules,
+      },
+    },
+    rules: {
+      // disable duplicate rules in favor of the official React Hooks plugin.
+      "@eslint-react/rules-of-hooks": "off",
+      "@eslint-react/exhaustive-deps": "off",
+
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+    },
+  },
+  {
+    name: "MDX Hydration API",
+    files: ["src/csr/hydrateLazy.tsx", "src/csr/hydrateAsync.tsx"],
+    rules: {
+      // preserve the public hydration API naming convention.
+      "react-hooks/rules-of-hooks": "off",
+    },
+  },
+  {
     name: "Idle Callback Polyfill",
     files: ["src/csr/idle-callback-polyfill.js"],
     languageOptions: {
@@ -64,5 +84,6 @@ export default defineConfig(
       globals: globals.browser,
     },
   },
-  eslintConfigPrettier,
+  // enables Prettier as an ESLint rule and disables conflicting ESLint rules
+  eslintPluginPrettierRecommended,
 );

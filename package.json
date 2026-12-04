@@ -80,7 +80,8 @@
     "vfile-matter": "^5.0.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint-react/eslint-plugin": "^5.30.8",
+    "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -93,10 +94,10 @@
     "@vitejs/plugin-react-swc": "^4.3.3",
     "@vitest/coverage-v8": "^3.2.7",
     "dedent": "^1.7.2",
-    "eslint": "^9.39.5",
+    "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
-    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.2",

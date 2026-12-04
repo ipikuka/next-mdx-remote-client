@@ -26,14 +26,11 @@ describe("MDXRemote", () => {
   test("with component 1", async () => {
     const source = 'foo <Test name="test" />';
 
-    const element = (
-      <MDXRemote
-        source={source}
-        components={{
-          Test: ({ name }: { name: string }) => <span>hello {name}</span>,
-        }}
-      />
-    );
+    const components = {
+      Test: ({ name }: { name: string }) => <span>hello {name}</span>,
+    };
+
+    const element = <MDXRemote source={source} components={components} />;
 
     // React inserts a <!-- --> comment in streaming SSR to separate adjacent text nodes.
     const content = await renderToStringFromStream(element);
@@ -51,14 +48,11 @@ describe("MDXRemote", () => {
   test("with component 2", async () => {
     const source = 'foo <Test name="test" />';
 
-    const element = (
-      <MDXRemote
-        source={source}
-        components={{
-          Test: ({ name }: { name: string }) => <span>{`hello ${name}`}</span>,
-        }}
-      />
-    );
+    const components = {
+      Test: ({ name }: { name: string }) => <span>{`hello ${name}`}</span>,
+    };
+
+    const element = <MDXRemote source={source} components={components} />;
 
     // strpping comment is NOT needed because the text is concatenated into a single node.
     const content = await renderToStringFromStream(element);

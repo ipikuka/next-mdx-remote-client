@@ -193,6 +193,7 @@ describe("MDXRemote", () => {
     expect(content).toMatch(/Cannot find package/);
 
     // just for testing it with @testing-library
+    // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
     render(<div dangerouslySetInnerHTML={{ __html: content }} />);
     expect(screen.getByTestId("mdx-error")).toBeInTheDocument();
     expect(screen.getByTestId("mdx-error")).toHaveTextContent("Cannot find package 'y'");

@@ -52,11 +52,12 @@ export function hydrateLazy({
     } catch (error) {
       return { Content: () => <div className="mdx-empty" />, mod: {}, error: error as Error };
     }
-  }, [compiledSource]);
+  }, [compiledSource]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isReadyToRender) {
     return {
       // If not ready to render, return an empty div to preserve SSR'd markup
+      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
       content: <div dangerouslySetInnerHTML={{ __html: "" }} suppressHydrationWarning />,
       mod: {},
     };
