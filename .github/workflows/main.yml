@@ -1,4 +1,5 @@
 name: main
+
 on:
   pull_request:
     branches:
@@ -6,47 +7,112 @@ on:
   push:
     branches:
       - "**"
+
+permissions:
+  contents: read
+
 jobs:
   test:
-    name: Test (Node ${{ matrix.node }})
+    name: Test (Node ${{ matrix.node }}, React ${{ matrix.react }})
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
         node: [22, 24, 26]
+        react: ["18.3.0", "19.0.0", "locked"]
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
       - name: Setup Node ${{ matrix.node }}
         uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+
       - name: Update npm
         run: npm install -g npm@latest
-      - run: npm ci
-      - run: npm test
-      - run: npm run format
-  coverage:
-    name: Code Coverage (Node 22)
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Setup Node 22
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm install -g npm@latest
-      - run: npm ci
-      - run: npm run test-coverage
+
+      - name: Show Node.js and npm versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Resolve React dependencies
+        if: matrix.react != 'locked'
+        env:
+          REACT_VERSION: ${{ matrix.react }}
+        run: |
+          if [[ "$REACT_VERSION" == 18.* ]]; then
+            REACT_TYPES_VERSION="18"
+          else
+            REACT_TYPES_VERSION="19.0"
+          fi
+
+          npm install \
+            --save-dev \
+            --save-exact \
+            --package-lock-only \
+            --ignore-scripts \
+            "react@$REACT_VERSION" \
+            "react-dom@$REACT_VERSION" \
+            "@types/react@$REACT_TYPES_VERSION" \
+            "@types/react-dom@$REACT_TYPES_VERSION"
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Verify React versions
+        env:
+          REACT_VERSION: ${{ matrix.react }}
+        run: |
+          npm ls react react-dom @types/react @types/react-dom
+
+          INSTALLED_REACT=$(node -p "require('react/package.json').version")
+          INSTALLED_REACT_DOM=$(node -p "require('react-dom/package.json').version")
+
+          if [[ "$INSTALLED_REACT" != "$INSTALLED_REACT_DOM" ]]; then
+            echo "React and React DOM versions do not match."
+            exit 1
+          fi
+
+          if [[ "$REACT_VERSION" != "locked" && "$INSTALLED_REACT" != "$REACT_VERSION" ]]; then
+            echo "Unexpected React version: $INSTALLED_REACT"
+            exit 1
+          fi
+
+      - name: Build and type coverage
+        run: npm run build
+
+      - name: TypeScript check
+        run: |
+          REACT_VERSION=$(node -p "require('react/package.json').version")
+
+          if [[ "$REACT_VERSION" == 18.* ]]; then
+            npx tsc --noEmit -p tsconfig.react18.json
+          else
+            npx tsc --noEmit
+          fi
+
+      - name: Check formatting
+        run: npx prettier --check .
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Code coverage
+        run: npm run test-coverage
+
       - name: Upload coverage to Codecov
+        if: matrix.node == 22 && matrix.react == 'locked' && github.event_name == 'push'
         uses: codecov/codecov-action@v5
         with:
-          directory: ./coverage/
-          files: ./coverage.json
+          files: ./coverage/coverage.json
           fail_ci_if_error: true
           verbose: true
           token: ${{ secrets.CODECOV_TOKEN }}
