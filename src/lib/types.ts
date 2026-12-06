@@ -57,6 +57,10 @@ export type CompileMdxOptions = Omit<OriginalCompileOptions, "outputFormat">;
 
 export type RunOptions = {
   /**
+   * Whether or not to bypass the internal runtime cache. Defaults to false.
+   */
+  disableRuntimeCache?: boolean;
+  /**
    * These options are passed to the MDX compiler.
    * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
    */

@@ -131,41 +131,44 @@ describe.each([
   { name: "MDXClient", Client: MDXClient },
   { name: "MDXClientLazy", Client: MDXClientLazy },
 ])("$name execution lifecycle", ({ Client }) => {
-  test("preserves execution and child state across unrelated parent updates", async () => {
-    const compiledSource = await compileSource(
-      "export const execution = trackExecution()\n\n<Counter />",
-    );
-    const trackExecution = vi.fn(() => 1);
-    const scope = { trackExecution };
-    const frontmatter = { title: "stable" };
-    const components = { Counter };
-    const props = { compiledSource, scope, frontmatter, components };
+  test.each([undefined, false, true])(
+    "preserves execution and child state across unrelated parent updates (disableRuntimeCache=%s)",
+    async (disableRuntimeCache) => {
+      const compiledSource = await compileSource(
+        "export const execution = trackExecution()\n\n<Counter />",
+      );
+      const trackExecution = vi.fn(() => 1);
+      const scope = { trackExecution };
+      const frontmatter = { title: "stable" };
+      const components = { Counter };
+      const props = { compiledSource, scope, frontmatter, components, disableRuntimeCache };
 
-    const { rerender } = render(
-      <div data-testid="parent" data-revision="0">
-        <Client {...props} />
-      </div>,
-    );
+      const { rerender } = render(
+        <div data-testid="parent" data-revision="0">
+          <Client {...props} />
+        </div>,
+      );
 
-    const button = await screen.findByRole("button", { name: "Count: 0" });
-    expect(trackExecution).toHaveBeenCalledTimes(1);
-    fireEvent.click(button);
-    expect(button).toHaveTextContent("Count: 1");
-    expect(trackExecution).toHaveBeenCalledTimes(1);
+      const button = await screen.findByRole("button", { name: "Count: 0" });
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+      fireEvent.click(button);
+      expect(button).toHaveTextContent("Count: 1");
+      expect(trackExecution).toHaveBeenCalledTimes(1);
 
-    rerender(
-      <div data-testid="parent" data-revision="1">
-        <Client {...props} />
-      </div>,
-    );
+      rerender(
+        <div data-testid="parent" data-revision="1">
+          <Client {...props} />
+        </div>,
+      );
 
-    expect(screen.getByTestId("parent")).toHaveAttribute("data-revision", "1");
-    expect(screen.getByRole("button", { name: "Count: 1" })).toBe(button);
-    expect(trackExecution).toHaveBeenCalledTimes(1);
-    fireEvent.click(button);
-    expect(button).toHaveTextContent("Count: 2");
-    expect(trackExecution).toHaveBeenCalledTimes(1);
-  });
+      expect(screen.getByTestId("parent")).toHaveAttribute("data-revision", "1");
+      expect(screen.getByRole("button", { name: "Count: 1" })).toBe(button);
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+      fireEvent.click(button);
+      expect(button).toHaveTextContent("Count: 2");
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test("preserves child state when scope and frontmatter are omitted", async () => {
     const compiledSource = await compileSource("<Counter />");

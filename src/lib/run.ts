@@ -59,7 +59,12 @@ function prepareConstruction(options: RunOptions) {
 export function runSync(compiledSource: string, options: RunOptions): RunResult {
   const { keys, values } = prepareConstruction(options);
 
-  const hydrateFn = getConstructedFunction("sync", keys, compiledSource);
+  const hydrateFn = getConstructedFunction(
+    "sync",
+    keys,
+    compiledSource,
+    options.disableRuntimeCache,
+  );
 
   const { default: Content, ...mod } = hydrateFn(...values) as MDXModule;
 
@@ -75,7 +80,12 @@ export async function runAsync(
 ): Promise<RunResult> {
   const { keys, values } = prepareConstruction(options);
 
-  const hydrateFn = getConstructedFunction("async", keys, compiledSource);
+  const hydrateFn = getConstructedFunction(
+    "async",
+    keys,
+    compiledSource,
+    options.disableRuntimeCache,
+  );
 
   const { default: Content, ...mod } = await (hydrateFn(...values) as Promise<MDXModule>);
 

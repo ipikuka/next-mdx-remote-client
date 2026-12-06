@@ -45,6 +45,10 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      */
     disableImports?: boolean;
     /**
+     * Whether or not to bypass the internal runtime cache. Defaults to false.
+     */
+    disableRuntimeCache?: boolean;
+    /**
      * Indicates whether or not the frontmatter should be parsed out of the MDX. Defaults to false.
      */
     parseFrontmatter?: boolean;

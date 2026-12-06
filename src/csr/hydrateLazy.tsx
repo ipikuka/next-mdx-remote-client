@@ -20,14 +20,18 @@ export function hydrateLazy({
   scope,
   components,
   disableParentContext,
+  disableRuntimeCache = false,
 }: HydrateProps): HydrateResult {
   const [isReadyToRender, setIsReadyToRender] = useState(typeof window === "undefined");
 
   useEffect(() => scheduleIdle(() => setIsReadyToRender(true)), []);
 
   const result = useMemo(
-    () => (isReadyToRender ? executeMDXSync(compiledSource, frontmatter, scope) : undefined),
-    [isReadyToRender, compiledSource, frontmatter, scope],
+    () =>
+      isReadyToRender
+        ? executeMDXSync(compiledSource, frontmatter, scope, disableRuntimeCache)
+        : undefined,
+    [isReadyToRender, compiledSource, frontmatter, scope, disableRuntimeCache],
   );
 
   if (!result) {

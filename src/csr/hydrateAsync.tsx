@@ -26,6 +26,7 @@ export function hydrateAsync({
   scope = {},
   components,
   disableParentContext,
+  disableRuntimeCache,
   // two options below are for only hydrateAsync
   options,
   loading,
@@ -49,6 +50,7 @@ export function hydrateAsync({
           },
           frontmatter,
           scope,
+          disableRuntimeCache,
         });
 
         if (!cancelled) {

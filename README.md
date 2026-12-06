@@ -512,6 +512,7 @@ type EvaluateOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
   disableExports?: boolean;
   disableImports?: boolean;
+  disableRuntimeCache?: boolean;
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
@@ -584,6 +585,35 @@ const options: EvaluateOptions = {
 ```
 
 Now, the `import statements` will be stripped out from the MDX.
+
+#### `disableRuntimeCache`
+
+It is a **boolean** option that determines whether or not to disable the internal runtime cache.
+
+By default it is **false**, meaning that constructed MDX functions are reused for matching compiled sources, execution modes and ordered runtime parameter names. The runtime cache avoids repeated function construction; it does not cache execution results, rendered content, scope values or frontmatter.
+
+```typescript
+const options: EvaluateOptions = {
+  disableRuntimeCache: true,
+};
+```
+
+Now, the compiled MDX source will be executed without reading or populating the runtime cache. Previously cached functions are not cleared or promoted by this execution.
+
+Disabling the runtime cache may be beneficial for:
+
+- Static site generation or static export where each compiled MDX source is executed only once.
+- Batch processing of many distinct MDX documents.
+- Applications that generate a different compiled MDX source for each request.
+- Applications with a low cache hit rate or limited runtime memory.
+
+For dynamically rendered blogs, documentation websites, or applications that repeatedly execute the same compiled MDX source with different scope values, keeping the runtime cache enabled may improve execution performance. This can also be useful for plain Markdown without custom React components.
+
+> [!TIP]
+> In most cases, you do not need to set this option. The runtime cache is enabled by default and has bounded retention. The benefit depends on how often the same compiled source is executed in the same runtime, not on whether the content contains interactive components.
+
+> [!NOTE]
+> This option affects function construction only. It does not change MDX compilation, React memoization or lazy rendering. It is not an option of `serialize`, which does not execute compiled MDX.
 
 #### `parseFrontmatter`
 
@@ -783,6 +813,7 @@ type MDXRemoteOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
   disableExports?: boolean;
   disableImports?: boolean;
+  disableRuntimeCache?: boolean;
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
@@ -1149,7 +1180,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Except the `mdxOptions`, the details are the same with the [EvaluateOptions](#the-evaluate-options-evaluateoptions).
+Except for `mdxOptions` and the absence of `disableRuntimeCache`, the details are the same as the [EvaluateOptions](#the-evaluate-options-evaluateoptions).
 
 #### `mdxOptions`
 
@@ -1217,10 +1248,13 @@ type HydrateProps = {
   scope?: Record<string, unknown>;
   components?: MDXComponents;
   disableParentContext?: boolean;
+  disableRuntimeCache?: boolean;
 };
 ```
 
 The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `false`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+
+The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
 
 **Result of the `hydrate` function**
 
@@ -1312,11 +1346,16 @@ type MDXClientProps = {
   scope?: Record<string, unknown>;
   components?: MDXComponents;
   disableParentContext?: boolean;
+  disableRuntimeCache?: boolean;
   onError?: React.ComponentType<{ error: Error }>
 };
 ```
 
 The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `false`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+
+The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
+
+For `MDXClient` and `MDXClientLazy`, changing this prop between enabled and disabled triggers a new MDX execution and may remount the rendered content. Leaving it unchanged preserves the usual execution memoization. Omitting it is equivalent to `false`. The experimental async APIs use the value at mount, as with their other execution inputs.
 
 > [!TIP]
 > If you need to get the **exports** from MDX --> use **`hydrate`**\
@@ -1641,7 +1680,7 @@ But *dynamic import expressions*, such as `await import("some-module")` are Java
 
 Like most MDX runtimes, **`next-mdx-remote-client`** evaluates compiled JavaScript using runtime evaluation `Reflect.construct` similar with `eval` or `new Function()`.
 
-The runtime internally reuses constructed functions for matching compiled MDX sources, execution modes and ordered parameter names. This bounded LRU cache holds up to 64 entries and an estimated 2 MiB of cache keys (not a total heap limit). Every invocation still executes the function with its own arguments; scope values, frontmatter, executed modules and `Content` components are not cached by this mechanism. Oversized keys bypass the cache. Non-strict custom JavaScript can observe the reused function identity (for example, via `arguments.callee`), so such code must not rely on a fresh function object per invocation. This optimization is not a security sandbox.
+The runtime internally reuses constructed functions for matching compiled MDX sources, execution modes and ordered parameter names. This bounded LRU cache holds up to 64 entries and an estimated 2 MiB of cache keys (not a total heap limit). Every invocation still executes the function with its own arguments; scope values, frontmatter, executed modules and `Content` components are not cached by this mechanism. Oversized keys and executions with [`disableRuntimeCache`](#disableruntimecache) enabled bypass the cache. Non-strict custom JavaScript can observe the reused function identity (for example, via `arguments.callee`), so such code should set `disableRuntimeCache` to `true` if it requires a fresh function object per invocation. This optimization is not a security sandbox.
 
 Evaluating JavaScript from a string can enable **XSS** attacks or **RCE** if the input is not trusted. You are responsible for ensuring either the MDX source is trusted, or the source is properly sanitized and restricted before evaluation. Please, take your own measures while passing the user input.
 

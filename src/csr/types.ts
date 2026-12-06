@@ -123,6 +123,10 @@ export type HydrateProps = {
    * @see https://github.com/mdx-js/mdx/blob/8f754f707207915bd34c3af8f9064e367c125a58/packages/react/lib/index.js#L70
    */
   disableParentContext?: boolean;
+  /**
+   * Whether or not to bypass the internal runtime cache. Defaults to false.
+   */
+  disableRuntimeCache?: boolean;
 };
 
 export type HydrateResult = {

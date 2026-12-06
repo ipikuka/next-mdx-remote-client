@@ -28,6 +28,7 @@ export async function evaluate<
     mdxOptions = {},
     disableExports,
     disableImports,
+    disableRuntimeCache,
     scope = {} as TScope,
     parseFrontmatter,
     vfileDataIntoScope,
@@ -54,11 +55,13 @@ export async function evaluate<
       ? runSync(String(compiledSource), {
           frontmatter,
           scope,
+          disableRuntimeCache,
         })
       : await runAsync(String(compiledSource), {
           mdxOptions: { baseUrl },
           frontmatter,
           scope,
+          disableRuntimeCache,
         });
 
     return {

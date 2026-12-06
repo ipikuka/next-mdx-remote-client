@@ -43,8 +43,9 @@ export function getConstructedFunction(
   mode: ConstructionMode,
   keys: string[],
   compiledSource: string,
+  disableRuntimeCache?: boolean,
 ): ConstructedFunction {
-  if (compiledSource.length > MAX_KEY_BYTES / 2) {
+  if (disableRuntimeCache || compiledSource.length > MAX_KEY_BYTES / 2) {
     return construct(mode, keys, compiledSource);
   }
 

@@ -33,6 +33,36 @@ describe("bounded function cache", () => {
     expect(second("first")).not.toBe(result);
   });
 
+  test.each(["sync", "async"] as const)(
+    "bypasses %s cache reads and writes when disabled",
+    async (mode) => {
+      const code = source(42);
+      const first = get(mode, [], code, true);
+      const second = get(mode, [], code, true);
+      expect(second).not.toBe(first);
+      expect(await first()).toBe(42);
+      expect(await second()).toBe(42);
+
+      const cached = get(mode, [], code);
+      expect(cached).not.toBe(first);
+      expect(cached).not.toBe(second);
+      expect(get(mode, [], code, false)).toBe(cached);
+      expect(get(mode, [], code, true)).not.toBe(cached);
+      expect(get(mode, [], code, undefined)).toBe(cached);
+    },
+  );
+
+  test("does not promote cached entries or evict them on bypass", () => {
+    const entries = Array.from({ length: 64 }, (_, i) => get("sync", [], source(i)));
+    expect(get("sync", [], source(0), true)).not.toBe(entries[0]);
+    const uncached = get("sync", [], source(64), true);
+    expect(get("sync", [], source(63))).toBe(entries[63]);
+
+    expect(get("sync", [], source(64))).not.toBe(uncached);
+    expect(get("sync", [], source(1))).toBe(entries[1]);
+    expect(get("sync", [], source(0))).not.toBe(entries[0]);
+  });
+
   test("separates sources, parameter names, order and boundaries", () => {
     const code = `${strict}return Array.from(arguments);`;
     const original = get("sync", ["a", "b"], code);

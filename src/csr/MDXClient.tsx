@@ -17,12 +17,13 @@ export function MDXClient({
   scope,
   components,
   disableParentContext,
+  disableRuntimeCache = false,
   onError: ErrorComponent,
 }: MDXClientProps): React.JSX.Element {
   // Keep the Content component identity stable across unrelated renders.
   const result = useMemo(
-    () => executeMDXSync(compiledSource, frontmatter, scope),
-    [compiledSource, frontmatter, scope],
+    () => executeMDXSync(compiledSource, frontmatter, scope, disableRuntimeCache),
+    [compiledSource, frontmatter, scope, disableRuntimeCache],
   );
 
   try {
