@@ -43,6 +43,7 @@
     "test": "npm run test:esm && npm run test:rest",
     "test:esm": "vitest --pool=vmThreads run esm",
     "test:rest": "vitest --pool=forks run --exclude 'tests/*esm*'",
+    "test:react18": "bash scripts/test-react18.sh",
     "test-coverage": "vitest --pool=vmThreads run --coverage",
     "prepublishOnly": "npm run format && npm run test-coverage"
   },
