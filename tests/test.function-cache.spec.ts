@@ -72,6 +72,31 @@ describe("bounded function cache", () => {
     expect(get("async", [], source(1))).not.toBe(entries[1]);
   });
 
+  test("recreates a signature bucket when eviction removes its final entry", () => {
+    const first = get("sync", ["solo"], source(0));
+    const others = Array.from({ length: 63 }, (_, i) => get("sync", ["other"], source(i + 1)));
+
+    // The next insertion evicts the only entry in the target bucket itself.
+    const replacement = get("sync", ["solo"], source(64));
+    expect(get("sync", ["solo"], source(64))).toBe(replacement);
+    expect(get("sync", ["other"], source(1))).toBe(others[0]);
+    expect(get("sync", ["solo"], source(0))).not.toBe(first);
+    expect(get("sync", ["solo"], source(64))).toBe(replacement);
+  });
+
+  test("shares the entry limit across distinct signatures and reuses equal source strings", () => {
+    const code = `${strict}return arguments[0];`;
+    const entries = Array.from({ length: 64 }, (_, i) => get("sync", [`key${i}`], code));
+    const equalCode = Array.from(code).join("");
+    expect(get("sync", ["key0"], equalCode)).toBe(entries[0]);
+
+    const newest = get("async", ["key64"], equalCode);
+    expect(get("async", ["key64"], code)).toBe(newest);
+    expect(get("sync", ["key0"], code)).toBe(entries[0]);
+    expect(get("sync", ["key2"], code)).toBe(entries[2]);
+    expect(get("sync", ["key1"], code)).not.toBe(entries[1]);
+  });
+
   test("evicts multiple least recently used entries to respect the key byte budget", () => {
     const smallLength = 200 * 1024;
     const codes = Array.from({ length: 5 }, (_, i) => paddedSource(i, smallLength));

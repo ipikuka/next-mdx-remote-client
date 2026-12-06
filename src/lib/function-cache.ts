@@ -5,12 +5,20 @@
 
 type ConstructionMode = "sync" | "async";
 type ConstructedFunction = (...values: unknown[]) => unknown;
-type CacheEntry = { fn: ConstructedFunction; size: number };
+type SourceBucket = Map<string, CacheEntry>;
+type CacheEntry = {
+  fn: ConstructedFunction;
+  size: number;
+  signature: string;
+  source: string;
+  bucket: SourceBucket;
+};
 
 const MAX_ENTRIES = 64;
 // Estimated UTF-16 key bytes, not total JavaScript heap or code memory.
 const MAX_KEY_BYTES = 2 * 1024 * 1024;
-const cache = new Map<string, CacheEntry>();
+const cache = new Map<string, SourceBucket>();
+const lru = new Set<CacheEntry>();
 let cacheBytes = 0;
 
 /* v8 ignore next */
@@ -29,7 +37,7 @@ function construct(
 
 /**
  * Reuses only constructed functions, never their arguments or execution results.
- * Map insertion order tracks least to most recently used entries.
+ * Source strings are looked up directly; a shared LRU spans all signatures.
  */
 export function getConstructedFunction(
   mode: ConstructionMode,
@@ -40,31 +48,42 @@ export function getConstructedFunction(
     return construct(mode, keys, compiledSource);
   }
 
-  // JSON preserves parameter boundaries and order; the separator cannot occur
-  // literally in the JSON signature. No hashing or scope values are needed.
-  const key = `${mode}:${JSON.stringify(keys)}\0${compiledSource}`;
-  const size = key.length * 2;
+  // JSON preserves parameter boundaries and order. Keep the potentially large
+  // source separate from the small construction signature on every lookup.
+  const signature = `${mode}:${JSON.stringify(keys)}`;
+  // Keep the previous composite-key budget, including its separator.
+  const size = (signature.length + 1 + compiledSource.length) * 2;
   if (size > MAX_KEY_BYTES) return construct(mode, keys, compiledSource);
 
-  const cached = cache.get(key);
+  const cached = cache.get(signature)?.get(compiledSource);
   if (cached) {
-    cache.delete(key);
-    cache.set(key, cached);
+    lru.delete(cached);
+    lru.add(cached);
     return cached.fn;
   }
 
   // Construct before eviction so a syntax error leaves the cache unchanged.
   const fn = construct(mode, keys, compiledSource);
-  while (cache.size >= MAX_ENTRIES || cacheBytes + size > MAX_KEY_BYTES) {
-    // Eviction is needed only when at least one entry exists.
-    for (const [oldestKey, oldest] of cache) {
-      cache.delete(oldestKey);
+  while (lru.size >= MAX_ENTRIES || cacheBytes + size > MAX_KEY_BYTES) {
+    for (const oldest of lru) {
+      lru.delete(oldest);
+      oldest.bucket.delete(oldest.source);
+      if (oldest.bucket.size === 0) cache.delete(oldest.signature);
       cacheBytes -= oldest.size;
       break;
     }
   }
 
-  cache.set(key, { fn, size });
+  // Resolve the bucket after eviction: its last entry may have been removed.
+  let bucket = cache.get(signature);
+  if (!bucket) {
+    bucket = new Map<string, CacheEntry>();
+    cache.set(signature, bucket);
+  }
+
+  const entry: CacheEntry = { fn, size, signature, source: compiledSource, bucket };
+  bucket.set(compiledSource, entry);
+  lru.add(entry);
   cacheBytes += size;
   return fn;
 }
