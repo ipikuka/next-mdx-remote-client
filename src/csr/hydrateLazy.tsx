@@ -26,8 +26,6 @@ export function hydrateLazy({
 }: HydrateProps): HydrateResult {
   const [isReadyToRender, setIsReadyToRender] = useState(typeof window === "undefined");
 
-  // console.log({ isReadyToRender });
-
   // since lazy, the mdx content is hydrated inside requestIdleCallback,
   // allowing the page to get to interactive quicker, but the mdx content to hydrate slower.
   useEffect(() => {
@@ -37,12 +35,12 @@ export function hydrateLazy({
     return () => window.cancelIdleCallback(request);
   }, []);
 
-  const { Content, mod, error } = useMemo(
-    () => executeMDXSync(compiledSource, frontmatter, scope),
-    [compiledSource, frontmatter, scope],
+  const result = useMemo(
+    () => (isReadyToRender ? executeMDXSync(compiledSource, frontmatter, scope) : undefined),
+    [isReadyToRender, compiledSource, frontmatter, scope],
   );
 
-  if (!isReadyToRender) {
+  if (!result) {
     return {
       // If not ready to render, return an empty div to preserve SSR'd markup
       // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
@@ -51,6 +49,7 @@ export function hydrateLazy({
     };
   }
 
+  const { Content, mod, error } = result;
   const content = renderMDXContent(Content, components, disableParentContext);
 
   // since lazy, need to wrap with a div to preserve the same markup structure that was SSR'd

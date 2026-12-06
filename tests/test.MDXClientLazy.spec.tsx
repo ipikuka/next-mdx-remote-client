@@ -111,7 +111,7 @@ describe("MDXClientLazy", () => {
 });
 
 describe("hydrateLazy execution lifecycle", () => {
-  test("uses the latest execution inputs before and after idle without exposing early exports", async () => {
+  test("uses the latest execution inputs before and after idle without executing early or exposing early exports", async () => {
     const mdxSource = await serialize({
       source:
         "export const execution = trackExecution()\nexport const title = frontmatter.title\nexport const value = name\n\nMy {name} {frontmatter.title}",
@@ -142,6 +142,7 @@ describe("hydrateLazy execution lifecycle", () => {
     try {
       expect(result.current.mod).toEqual({});
       expect(result.current.error).toBeUndefined();
+      expect(trackExecution).not.toHaveBeenCalled();
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe("<div></div>");
 
       const nextProps = {
@@ -151,11 +152,14 @@ describe("hydrateLazy execution lifecycle", () => {
       };
       rerender(nextProps);
       expect(result.current.mod).toEqual({});
+      expect(result.current.error).toBeUndefined();
+      expect(trackExecution).not.toHaveBeenCalled();
       expect(requestIdle).toHaveBeenCalledTimes(1);
       expect(callbacks).toHaveLength(1);
 
       act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
 
+      expect(trackExecution).toHaveBeenCalledTimes(1);
       expect(result.current.mod).toEqual({ execution: 1, title: "two", value: "second" });
       expect(result.current.error).toBeUndefined();
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
@@ -180,29 +184,215 @@ describe("hydrateLazy execution lifecycle", () => {
     }
   });
 
-  test("keeps execution errors hidden until idle and preserves the direct fallback markup", async () => {
-    const { result, rerender } = renderHook((props: HydrateProps) => hydrateLazy(props), {
+  test("cancels pending idle hydration when unmounted before the first execution", async () => {
+    const mdxSource = await serialize({
+      source: "export const execution = trackExecution()\n\nMy {name}",
+    });
+    if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+
+    const trackExecution = vi.fn(() => 1);
+    const callbacks: IdleRequestCallback[] = [];
+    const requestIdle = vi
+      .spyOn(window, "requestIdleCallback")
+      .mockImplementation((callback) => {
+        callbacks.push(callback);
+        return callbacks.length;
+      });
+    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+
+    const { result, unmount } = renderHook((props: HydrateProps) => hydrateLazy(props), {
       initialProps: {
-        compiledSource: 'throw new Error("direct lazy failure");',
-        components: {},
+        compiledSource: mdxSource.compiledSource,
+        scope: { trackExecution, name: "first" },
+        frontmatter: {},
       },
     });
 
-    expect(result.current.error).toBeUndefined();
-    expect(result.current.mod).toEqual({});
+    try {
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(result.current.mod).toEqual({});
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe("<div></div>");
 
-    await waitFor(() => expect(result.current.error?.message).toBe("direct lazy failure"));
-    expect(result.current.mod).toEqual({});
-    expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
-      '<div><div class="mdx-empty"></div></div>',
+      unmount();
+      expect(cancelIdle).toHaveBeenCalledTimes(1);
+      expect(cancelIdle).toHaveBeenCalledWith(1);
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(callbacks).toHaveLength(1);
+    } finally {
+      requestIdle.mockRestore();
+      cancelIdle.mockRestore();
+    }
+  });
+
+  test("keeps execution errors hidden until idle and preserves the direct fallback markup", async () => {
+    const callbacks: IdleRequestCallback[] = [];
+    const requestIdle = vi
+      .spyOn(window, "requestIdleCallback")
+      .mockImplementation((callback) => {
+        callbacks.push(callback);
+        return callbacks.length;
+      });
+    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+
+    const trackExecution = vi.fn();
+    const initialProps: HydrateProps = {
+      compiledSource: 'trackExecution(); throw new Error("direct lazy failure");',
+      scope: { trackExecution },
+      components: {},
+    };
+    const { result, rerender, unmount } = renderHook(
+      (props: HydrateProps) => hydrateLazy(props),
+      {
+        initialProps,
+      },
     );
 
-    const mdxSource = await serialize({ source: "recovered" });
+    try {
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.mod).toEqual({});
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe("<div></div>");
+
+      expect(trackExecution).not.toHaveBeenCalled();
+      act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+      expect(result.current.error?.message).toBe("direct lazy failure");
+      expect(result.current.mod).toEqual({});
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
+        '<div><div class="mdx-empty"></div></div>',
+      );
+
+      const mdxSource = await serialize({ source: "recovered" });
+      if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+      rerender({ ...mdxSource, components: {} });
+      expect(result.current.error).toBeUndefined();
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
+        "<div><p>recovered</p></div>",
+      );
+    } finally {
+      unmount();
+      requestIdle.mockRestore();
+      cancelIdle.mockRestore();
+    }
+  });
+
+  test("executes only the latest compiled source when the source changes before idle", async () => {
+    const first = await serialize({
+      source: 'export const execution = trackExecution("first")\n\nFirst source',
+    });
+    const second = await serialize({
+      source: 'export const execution = trackExecution("second")\n\nSecond source',
+    });
+    if ("error" in first || "error" in second) {
+      throw new Error("shouldn't have any MDX syntax error");
+    }
+
+    const trackExecution = vi.fn((value: string) => value);
+    const initialProps: HydrateProps = {
+      compiledSource: first.compiledSource,
+      scope: { trackExecution },
+    };
+    const callbacks: IdleRequestCallback[] = [];
+    const requestIdle = vi
+      .spyOn(window, "requestIdleCallback")
+      .mockImplementation((callback) => {
+        callbacks.push(callback);
+        return callbacks.length;
+      });
+    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { result, rerender, unmount } = renderHook(
+      (props: HydrateProps) => hydrateLazy(props),
+      {
+        initialProps,
+      },
+    );
+
+    try {
+      expect(trackExecution).not.toHaveBeenCalled();
+      rerender({ ...initialProps, compiledSource: second.compiledSource });
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(result.current.mod).toEqual({});
+      expect(result.current.error).toBeUndefined();
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe("<div></div>");
+      expect(requestIdle).toHaveBeenCalledTimes(1);
+      expect(callbacks).toHaveLength(1);
+
+      act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
+
+      expect(trackExecution.mock.calls).toEqual([["second"]]);
+      expect(result.current.mod).toEqual({ execution: "second" });
+      expect(result.current.error).toBeUndefined();
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
+        "<div><p>Second source</p></div>",
+      );
+    } finally {
+      unmount();
+      requestIdle.mockRestore();
+      cancelIdle.mockRestore();
+    }
+  });
+
+  test("keeps lazy execution and idle readiness independent for each instance", async () => {
+    const mdxSource = await serialize({
+      source: "export const execution = trackExecution(name)\n\nMy {name}",
+    });
     if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
-    rerender({ ...mdxSource, components: {} });
-    expect(result.current.error).toBeUndefined();
-    expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
-      "<div><p>recovered</p></div>",
-    );
+
+    const trackExecution = vi.fn((value: string) => value);
+    const firstProps: HydrateProps = {
+      compiledSource: mdxSource.compiledSource,
+      scope: { trackExecution, name: "first" },
+    };
+    const secondProps: HydrateProps = {
+      compiledSource: mdxSource.compiledSource,
+      scope: { trackExecution, name: "second" },
+    };
+    const callbacks: IdleRequestCallback[] = [];
+    const requestIdle = vi
+      .spyOn(window, "requestIdleCallback")
+      .mockImplementation((callback) => {
+        callbacks.push(callback);
+        return callbacks.length;
+      });
+    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const first = renderHook((props: HydrateProps) => hydrateLazy(props), {
+      initialProps: firstProps,
+    });
+    const second = renderHook((props: HydrateProps) => hydrateLazy(props), {
+      initialProps: secondProps,
+    });
+
+    try {
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(callbacks).toHaveLength(2);
+      expect(first.result.current.mod).toEqual({});
+      expect(second.result.current.mod).toEqual({});
+
+      act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
+
+      expect(trackExecution.mock.calls).toEqual([["first"]]);
+      expect(first.result.current.mod).toEqual({ execution: "first" });
+      expect(second.result.current.mod).toEqual({});
+      expect(ReactDOMServer.renderToStaticMarkup(second.result.current.content)).toBe(
+        "<div></div>",
+      );
+
+      act(() => callbacks[1]({ didTimeout: false, timeRemaining: () => 50 }));
+
+      expect(trackExecution.mock.calls).toEqual([["first"], ["second"]]);
+      expect(first.result.current.mod).toEqual({ execution: "first" });
+      expect(second.result.current.mod).toEqual({ execution: "second" });
+      expect(ReactDOMServer.renderToStaticMarkup(first.result.current.content)).toBe(
+        "<div><p>My first</p></div>",
+      );
+      expect(ReactDOMServer.renderToStaticMarkup(second.result.current.content)).toBe(
+        "<div><p>My second</p></div>",
+      );
+      expect(requestIdle).toHaveBeenCalledTimes(2);
+    } finally {
+      first.unmount();
+      second.unmount();
+      requestIdle.mockRestore();
+      cancelIdle.mockRestore();
+    }
   });
 });

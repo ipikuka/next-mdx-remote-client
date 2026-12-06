@@ -1369,20 +1369,51 @@ In the above example, I assume you use **`remark-flexible-toc`** remark plugin i
 
 **`next-mdx-remote-client`** exports additional versions, say, the `hydrateLazy` and the `MDXClientLazy`, which both **have the same _functionality_, _props_, _results_** with the `hydrate` and the `MDXClient`, correspondently.
 
-**The only difference is the hydration process takes place lazily** on the browser within a `window.requestIdleCallback` in a useEffect. You can use `hydrateLazy` or `MDXClientLazy` in order to defer hydration of the content and immediately serve the static markup.
+**The difference is when the browser work starts.** You can use `hydrateLazy` or `MDXClientLazy` in order to defer client-side hydration work and let the browser become interactive sooner.
 
 ```typescript
 import { hydrateLazy, MDXClientLazy } from "next-mdx-remote-client/csr";
 ```
 
-When you use `hydrateLazy`, and want to get the exports from MDX via `mod` object, please be aware that the `mod` object is always empty `{}` at first render, then it will get actual exports at second render.
+When you use `hydrateLazy`, and want to get the exports from MDX via `mod` object, please be aware that the `mod` object is always empty `{}` at first render, then it will get actual exports after lazy hydration runs.
+
+#### Hydration timing comparison
+
+```text
+Server render (SSR)
+────────────────────────────────────────────────────────────────────
+Normal hydration      : render HTML on the server
+Lazy hydration in v2  : render HTML on the server
+Lazy hydration in v3  : render HTML on the server
+
+Browser render / hydration
+────────────────────────────────────────────────────────────────────
+Normal hydration
+  initial render → execute MDX → hydrate interactive content
+
+Lazy hydration in v2
+  initial render → execute MDX → wait for idle callback → hydrate interactive content
+
+Lazy hydration in v3
+  initial render → wait for idle callback → execute MDX → hydrate interactive content
+```
+
+So the practical difference between the old and new lazy implementation is:
+
+- **v2 lazy hydration** delayed the final hydrated render, but it still executed the compiled MDX immediately on the first client render.
+- **v3 lazy hydration** delays both the hydrated render **and** the compiled MDX execution until the browser reaches an idle period.
+
+This makes the v3 behavior a closer match to what developers usually expect from the phrase **lazy hydration**.
+
+> [!IMPORTANT]
+> Lazy hydration is most useful when the user already receives HTML from SSR. In that case, the content is visible immediately, while the client-side MDX work is deferred.
 
 > [!NOTE]
-> Lazy hydration defers hydration of the components on the client. This is an optimization technique to improve the initial load of the application, but may introduce unexpected delays in interactivity for any dynamic content within the MDX content.\
-> \
-> This will add an additional wrapping div around the rendered MDX, which is necessary to avoid hydration mismatches during render.\
-> \
-> _For further explanation about the lazy hydration see [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) notes._
+> Lazy hydration defers hydration of the components on the client. This is an optimization technique to improve the initial load of the application, but may introduce unexpected delays in interactivity for any dynamic content within the MDX content.
+>
+> This adds an additional wrapping `div` around the rendered MDX, which is necessary to avoid hydration mismatches during render.
+>
+> _For further explanation about lazy hydration, see [`next-mdx-remote`](https://github.com/hashicorp/next-mdx-remote) notes._
 
 ### The `hydrateAsync` function and the `MDXClientAsync` component
 
