@@ -5,17 +5,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import "./idle-callback-polyfill.js";
+import { scheduleIdle } from "./idle-scheduler.js";
 import { executeMDXSync, renderMDXContent } from "./hydrate-shared.js";
 
 import type { HydrateResult, HydrateProps } from "./types.js";
 
 /**
- * "run"s the javascript code in the compiled source, and
- * returns the <Content /> component whether or not wrapped with the MDXProvider
- * in the domain of client side rendering (csr).
- *
- * the hydration process occurs lazily.
+ * Executes and renders compiled MDX lazily in the browser
+ * while preserving immediate server-side rendering.
  */
 export function hydrateLazy({
   compiledSource,
@@ -26,14 +23,7 @@ export function hydrateLazy({
 }: HydrateProps): HydrateResult {
   const [isReadyToRender, setIsReadyToRender] = useState(typeof window === "undefined");
 
-  // since lazy, the mdx content is hydrated inside requestIdleCallback,
-  // allowing the page to get to interactive quicker, but the mdx content to hydrate slower.
-  useEffect(() => {
-    const request = window.requestIdleCallback(() => {
-      setIsReadyToRender(true);
-    });
-    return () => window.cancelIdleCallback(request);
-  }, []);
+  useEffect(() => scheduleIdle(() => setIsReadyToRender(true)), []);
 
   const result = useMemo(
     () => (isReadyToRender ? executeMDXSync(compiledSource, frontmatter, scope) : undefined),

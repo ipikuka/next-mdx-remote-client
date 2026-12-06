@@ -76,14 +76,6 @@ export default defineConfig(
       "react-hooks/rules-of-hooks": "off",
     },
   },
-  {
-    name: "Idle Callback Polyfill",
-    files: ["src/csr/idle-callback-polyfill.js"],
-    languageOptions: {
-      sourceType: "script",
-      globals: globals.browser,
-    },
-  },
   // enables Prettier as an ESLint rule and disables conflicting ESLint rules
   eslintPluginPrettierRecommended,
 );

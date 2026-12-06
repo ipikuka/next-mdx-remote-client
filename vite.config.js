@@ -38,7 +38,6 @@ export default defineConfig({
         "**/*.d.ts",
         // type-only bridge for React 18 and 19 JSX compatibility
         "src/lib/mdx-types.ts",
-        "src/csr/idle-callback-polyfill.js",
         ...coverageConfigDefaults.exclude,
       ],
     },

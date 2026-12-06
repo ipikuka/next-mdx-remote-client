@@ -1,6 +1,6 @@
 import { vi, describe, expect, test } from "vitest";
 
-import type { ComponentProps } from "react";
+import { StrictMode, type ComponentProps } from "react";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import ReactDOMServer from "react-dom/server";
 
@@ -8,6 +8,19 @@ import { hydrateLazy, MDXClientLazy, type HydrateProps, type MDXComponents } fro
 import { serialize } from "../src/csr/serialize.js";
 
 import { ErrorBoundary } from "./ErrorBoundaryForTests.js";
+
+// The native idle APIs may be absent in jsdom. Install test-local mocks explicitly.
+function mockIdleCallbacks() {
+  const callbacks: IdleRequestCallback[] = [];
+  const requestIdle = vi.fn((callback: IdleRequestCallback) => {
+    callbacks.push(callback);
+    return callbacks.length;
+  });
+  const cancelIdle = vi.fn<(handle: number) => void>();
+  vi.stubGlobal("requestIdleCallback", requestIdle);
+  vi.stubGlobal("cancelIdleCallback", cancelIdle);
+  return { callbacks, requestIdle, cancelIdle };
+}
 
 describe("MDXClientLazy", () => {
   const ErrorComponent = ({ error }: { error: Error }) => {
@@ -124,14 +137,7 @@ describe("hydrateLazy execution lifecycle", () => {
       scope: { trackExecution, name: "first" },
       frontmatter: { title: "one" },
     };
-    const callbacks: IdleRequestCallback[] = [];
-    const requestIdle = vi
-      .spyOn(window, "requestIdleCallback")
-      .mockImplementation((callback) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      });
-    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { callbacks, requestIdle } = mockIdleCallbacks();
     const { result, rerender, unmount } = renderHook(
       (props: HydrateProps) => hydrateLazy(props),
       {
@@ -179,8 +185,7 @@ describe("hydrateLazy execution lifecycle", () => {
       );
     } finally {
       unmount();
-      requestIdle.mockRestore();
-      cancelIdle.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -191,14 +196,7 @@ describe("hydrateLazy execution lifecycle", () => {
     if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
 
     const trackExecution = vi.fn(() => 1);
-    const callbacks: IdleRequestCallback[] = [];
-    const requestIdle = vi
-      .spyOn(window, "requestIdleCallback")
-      .mockImplementation((callback) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      });
-    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { callbacks, cancelIdle } = mockIdleCallbacks();
 
     const { result, unmount } = renderHook((props: HydrateProps) => hydrateLazy(props), {
       initialProps: {
@@ -219,20 +217,12 @@ describe("hydrateLazy execution lifecycle", () => {
       expect(trackExecution).not.toHaveBeenCalled();
       expect(callbacks).toHaveLength(1);
     } finally {
-      requestIdle.mockRestore();
-      cancelIdle.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
   test("keeps execution errors hidden until idle and preserves the direct fallback markup", async () => {
-    const callbacks: IdleRequestCallback[] = [];
-    const requestIdle = vi
-      .spyOn(window, "requestIdleCallback")
-      .mockImplementation((callback) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      });
-    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { callbacks } = mockIdleCallbacks();
 
     const trackExecution = vi.fn();
     const initialProps: HydrateProps = {
@@ -270,8 +260,7 @@ describe("hydrateLazy execution lifecycle", () => {
       );
     } finally {
       unmount();
-      requestIdle.mockRestore();
-      cancelIdle.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -291,14 +280,7 @@ describe("hydrateLazy execution lifecycle", () => {
       compiledSource: first.compiledSource,
       scope: { trackExecution },
     };
-    const callbacks: IdleRequestCallback[] = [];
-    const requestIdle = vi
-      .spyOn(window, "requestIdleCallback")
-      .mockImplementation((callback) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      });
-    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { callbacks, requestIdle } = mockIdleCallbacks();
     const { result, rerender, unmount } = renderHook(
       (props: HydrateProps) => hydrateLazy(props),
       {
@@ -326,8 +308,7 @@ describe("hydrateLazy execution lifecycle", () => {
       );
     } finally {
       unmount();
-      requestIdle.mockRestore();
-      cancelIdle.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -346,14 +327,7 @@ describe("hydrateLazy execution lifecycle", () => {
       compiledSource: mdxSource.compiledSource,
       scope: { trackExecution, name: "second" },
     };
-    const callbacks: IdleRequestCallback[] = [];
-    const requestIdle = vi
-      .spyOn(window, "requestIdleCallback")
-      .mockImplementation((callback) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      });
-    const cancelIdle = vi.spyOn(window, "cancelIdleCallback").mockImplementation(() => {});
+    const { callbacks, requestIdle } = mockIdleCallbacks();
     const first = renderHook((props: HydrateProps) => hydrateLazy(props), {
       initialProps: firstProps,
     });
@@ -391,8 +365,88 @@ describe("hydrateLazy execution lifecycle", () => {
     } finally {
       first.unmount();
       second.unmount();
-      requestIdle.mockRestore();
-      cancelIdle.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("lazy hydration scheduling", () => {
+  test("cancels the first idle request during StrictMode effect replay", async () => {
+    const mdxSource = await serialize({
+      source: "export const execution = trackExecution()\n\nStrict content",
+    });
+    if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+
+    const trackExecution = vi.fn(() => 1);
+    const { callbacks, requestIdle, cancelIdle } = mockIdleCallbacks();
+    const props: HydrateProps = { ...mdxSource, scope: { trackExecution } };
+    const { result, unmount } = renderHook((props: HydrateProps) => hydrateLazy(props), {
+      initialProps: props,
+      wrapper: StrictMode,
+    });
+
+    try {
+      expect(requestIdle).toHaveBeenCalledTimes(2);
+      expect(cancelIdle.mock.calls).toEqual([[1]]);
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(result.current.mod).toEqual({});
+
+      act(() => callbacks[1]({ didTimeout: false, timeRemaining: () => 50 }));
+
+      // StrictMode may invoke the memo calculation more than once in development.
+      expect(trackExecution).toHaveBeenCalled();
+      expect(result.current.mod).toEqual({ execution: 1 });
+      expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
+        "<div><p>Strict content</p></div>",
+      );
+      unmount();
+      expect(cancelIdle.mock.calls).toEqual([[1], [2]]);
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("uses the timer fallback without installing global idle APIs", async () => {
+    const mdxSource = await serialize({
+      source: "export const execution = trackExecution()\n\nFallback content",
+    });
+    if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+
+    const trackExecution = vi.fn(() => 1);
+    const props: HydrateProps = { ...mdxSource, scope: { trackExecution } };
+    vi.stubGlobal("requestIdleCallback", undefined);
+    vi.stubGlobal("cancelIdleCallback", undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = renderHook((props: HydrateProps) => hydrateLazy(props), {
+      initialProps: props,
+    });
+    const second = renderHook((props: HydrateProps) => hydrateLazy(props), {
+      initialProps: props,
+    });
+
+    try {
+      expect(trackExecution).not.toHaveBeenCalled();
+      expect(first.result.current.mod).toEqual({});
+      expect(second.result.current.mod).toEqual({});
+      first.unmount();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+
+      expect(trackExecution).toHaveBeenCalledTimes(1);
+      expect(second.result.current.mod).toEqual({ execution: 1 });
+      expect(ReactDOMServer.renderToStaticMarkup(second.result.current.content)).toBe(
+        "<div><p>Fallback content</p></div>",
+      );
+      expect(window.requestIdleCallback).toBeUndefined();
+      expect(window.cancelIdleCallback).toBeUndefined();
+    } finally {
+      first.unmount();
+      second.unmount();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
     }
   });
 });
