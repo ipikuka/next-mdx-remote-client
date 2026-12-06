@@ -20,12 +20,14 @@ import { createFormattedMDXError } from "./util.js";
 function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports } = options;
 
-  const mdxRemoveEsmOptions = [disableExports && "export", disableImports && "import"];
+  const remarkPlugins: PluggableList = [...(mdxOptions.remarkPlugins || [])];
 
-  const remarkPlugins: PluggableList = [
-    ...(mdxOptions.remarkPlugins || []),
-    [remarkMdxRemoveEsm, mdxRemoveEsmOptions],
-  ];
+  if (disableImports || disableExports) {
+    remarkPlugins.push([
+      remarkMdxRemoveEsm,
+      [disableExports && "export", disableImports && "import"],
+    ]);
+  }
 
   return {
     ...mdxOptions,
