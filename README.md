@@ -1641,7 +1641,7 @@ But *dynamic import expressions*, such as `await import("some-module")` are Java
 
 Like most MDX runtimes, **`next-mdx-remote-client`** evaluates compiled JavaScript using runtime evaluation `Reflect.construct` similar with `eval` or `new Function()`.
 
-The runtime internally reuses constructed functions for matching strict-mode compiled MDX sources and ordered parameter names. This bounded LRU cache holds up to 64 entries and an estimated 2 MiB of cache keys (not a total heap limit). Every invocation still executes the function with its own arguments; scope values, frontmatter, executed modules and `Content` components are not cached by this mechanism. Oversized keys and sources without the standard MDX strict-mode prefix bypass the cache. This optimization is not a security sandbox.
+The runtime internally reuses constructed functions for matching compiled MDX sources, execution modes and ordered parameter names. This bounded LRU cache holds up to 64 entries and an estimated 2 MiB of cache keys (not a total heap limit). Every invocation still executes the function with its own arguments; scope values, frontmatter, executed modules and `Content` components are not cached by this mechanism. Oversized keys bypass the cache. Non-strict custom JavaScript can observe the reused function identity (for example, via `arguments.callee`), so such code must not rely on a fresh function object per invocation. This optimization is not a security sandbox.
 
 Evaluating JavaScript from a string can enable **XSS** attacks or **RCE** if the input is not trusted. You are responsible for ensuring either the MDX source is trusted, or the source is properly sanitized and restricted before evaluation. Please, take your own measures while passing the user input.
 

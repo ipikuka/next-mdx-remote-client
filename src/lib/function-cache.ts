@@ -36,12 +36,7 @@ export function getConstructedFunction(
   keys: string[],
   compiledSource: string,
 ): ConstructedFunction {
-  // Cache sources with the standard MDX strict-mode prefix only. Sloppy code
-  // can observe its function identity via arguments.callee.
-  if (
-    !compiledSource.startsWith('"use strict";') ||
-    compiledSource.length > MAX_KEY_BYTES / 2
-  ) {
+  if (compiledSource.length > MAX_KEY_BYTES / 2) {
     return construct(mode, keys, compiledSource);
   }
 

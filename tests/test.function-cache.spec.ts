@@ -101,13 +101,22 @@ describe("bounded function cache", () => {
     expect(get("sync", [], source(1))).toBe(retained);
   });
 
-  test("does not cache non-strict sources that can observe their function identity", () => {
+  test("reuses non-strict sources, including observable function identity", () => {
     const code = "return arguments.callee;";
     const first = get("sync", [], code);
     const second = get("sync", [], code);
     expect(first()).toBe(first);
     expect(second()).toBe(second);
-    expect(second).not.toBe(first);
+    expect(second).toBe(first);
+
+    const valueCode = "return { value };";
+    const withValue = get("sync", ["value"], valueCode);
+    const reused = get("sync", ["value"], valueCode);
+    expect(reused).toBe(withValue);
+    const result = withValue("first");
+    expect(result).toEqual({ value: "first" });
+    expect(reused("second")).toEqual({ value: "second" });
+    expect(reused("first")).not.toBe(result);
   });
 
   test("does not evict valid entries on construction errors", () => {
