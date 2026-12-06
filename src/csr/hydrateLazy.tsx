@@ -4,10 +4,9 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { MDXProvider, useMDXComponents } from "@mdx-js/react";
 
 import "./idle-callback-polyfill.js";
-import { runSync } from "../lib/run.js";
+import { executeMDXSync, renderMDXContent } from "./hydrate-shared.js";
 
 import type { HydrateResult, HydrateProps } from "./types.js";
 
@@ -20,8 +19,8 @@ import type { HydrateResult, HydrateProps } from "./types.js";
  */
 export function hydrateLazy({
   compiledSource,
-  frontmatter = {},
-  scope = {},
+  frontmatter,
+  scope,
   components,
   disableParentContext,
 }: HydrateProps): HydrateResult {
@@ -38,21 +37,10 @@ export function hydrateLazy({
     return () => window.cancelIdleCallback(request);
   }, []);
 
-  const { Content, mod, error } = useMemo(() => {
-    try {
-      const result = runSync(compiledSource, {
-        frontmatter,
-        scope,
-        mdxOptions: {
-          useMDXComponents,
-        },
-      });
-
-      return { ...result };
-    } catch (error) {
-      return { Content: () => <div className="mdx-empty" />, mod: {}, error: error as Error };
-    }
-  }, [compiledSource]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { Content, mod, error } = useMemo(
+    () => executeMDXSync(compiledSource, frontmatter, scope),
+    [compiledSource, frontmatter, scope],
+  );
 
   if (!isReadyToRender) {
     return {
@@ -63,15 +51,7 @@ export function hydrateLazy({
     };
   }
 
-  const content = components ? (
-    // wrap the Content with the MDXProvider in order to customize the standard markdown components
-    <MDXProvider components={components} disableParentContext={disableParentContext}>
-      <Content />
-    </MDXProvider>
-  ) : (
-    // no need to wrap the Content with the MDXProvider since there is no custom component provided
-    <Content />
-  );
+  const content = renderMDXContent(Content, components, disableParentContext);
 
   // since lazy, need to wrap with a div to preserve the same markup structure that was SSR'd
   return { content: <div>{content}</div>, mod, error };

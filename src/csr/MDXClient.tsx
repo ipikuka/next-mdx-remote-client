@@ -3,20 +3,39 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { useMemo } from "react";
+
 import type { MDXClientProps } from "./types.js";
-import { hydrate } from "./hydrate.js";
+import { executeMDXSync, renderMDXContent } from "./hydrate-shared.js";
 
 /**
- * renders the content on the client side (csr), which is provided by the "hydrate" function.
+ * Renders the MDX content on the client side (csr).
  */
-export function MDXClient(props: MDXClientProps): React.JSX.Element {
-  const { onError: ErrorComponent, ...rest } = props;
+export function MDXClient({
+  compiledSource,
+  frontmatter,
+  scope,
+  components,
+  disableParentContext,
+  onError: ErrorComponent,
+}: MDXClientProps): React.JSX.Element {
+  // Keep the Content component identity stable across unrelated renders.
+  const result = useMemo(
+    () => executeMDXSync(compiledSource, frontmatter, scope),
+    [compiledSource, frontmatter, scope],
+  );
 
-  const { content, error } = hydrate(rest);
+  try {
+    if ("error" in result) throw result.error;
 
-  if (error && !ErrorComponent) throw error;
+    return renderMDXContent(result.Content, components, disableParentContext);
+  } catch (error: unknown) {
+    if (error) {
+      if (!ErrorComponent) throw error;
 
-  if (error && ErrorComponent) return <ErrorComponent error={error} />;
+      return <ErrorComponent error={error as Error} />;
+    }
 
-  return content;
+    return <div className="mdx-empty" />;
+  }
 }

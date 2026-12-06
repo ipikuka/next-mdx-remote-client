@@ -948,3 +948,57 @@ describe("error handling in serialize & hydrate", () => {
     );
   });
 });
+
+describe("hydrate execution isolation", () => {
+  test("executes independently on every call even with identical inputs", async () => {
+    const mdxSource = await serialize({
+      source:
+        "export const execution = trackExecution()\nexport const data = frontmatter\n\nMy {value}",
+    });
+    if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+
+    let executions = 0;
+    const frontmatter = { title: "stable" };
+    const scope = { value: "first", trackExecution: () => ++executions };
+    const props = { compiledSource: mdxSource.compiledSource, frontmatter, scope };
+    const first = hydrate(props);
+    const second = hydrate(props);
+    const third = hydrate({ ...props, scope: { ...scope, value: "second" } });
+
+    expect(executions).toBe(3);
+    expect(first.error).toBeUndefined();
+    expect(second.error).toBeUndefined();
+    expect(third.error).toBeUndefined();
+    expect(first.mod).toEqual({ execution: 1, data: frontmatter });
+    expect(second.mod).toEqual({ execution: 2, data: frontmatter });
+    expect(third.mod).toEqual({ execution: 3, data: frontmatter });
+    expect(first.mod.data).toBe(frontmatter);
+    expect(first.mod).not.toBe(second.mod);
+    expect(first.content.type).not.toBe(second.content.type);
+    expect(ReactDOMServer.renderToStaticMarkup(first.content)).toBe("<p>My first</p>");
+    expect(ReactDOMServer.renderToStaticMarkup(second.content)).toBe("<p>My first</p>");
+    expect(ReactDOMServer.renderToStaticMarkup(third.content)).toBe("<p>My second</p>");
+  });
+
+  test("creates independent default frontmatter objects", async () => {
+    const mdxSource = await serialize({ source: "export const data = frontmatter\n\nhello" });
+    if ("error" in mdxSource) throw new Error("shouldn't have any MDX syntax error");
+    const props = { compiledSource: mdxSource.compiledSource };
+    const first = hydrate(props);
+    const second = hydrate(props);
+
+    expect(first.mod.data).toEqual({});
+    expect(second.mod.data).toEqual({});
+    expect(first.mod.data).not.toBe(second.mod.data);
+  });
+
+  test("preserves the direct fallback for falsy thrown values with component mappings", () => {
+    const result = hydrate({ compiledSource: "throw undefined;", components: {} });
+
+    expect(result.mod).toEqual({});
+    expect(result).toHaveProperty("error", undefined);
+    expect(ReactDOMServer.renderToStaticMarkup(result.content)).toBe(
+      '<div class="mdx-empty"></div>',
+    );
+  });
+});

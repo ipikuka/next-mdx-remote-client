@@ -3,9 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { MDXProvider, useMDXComponents } from "@mdx-js/react";
-
-import { runSync } from "../lib/run.js";
+import { executeMDXSync, renderMDXContent } from "./hydrate-shared.js";
 
 import type { HydrateResult, HydrateProps } from "./types.js";
 
@@ -16,29 +14,19 @@ import type { HydrateResult, HydrateProps } from "./types.js";
  */
 export function hydrate({
   compiledSource,
-  frontmatter = {},
-  scope = {},
+  frontmatter,
+  scope,
   components,
   disableParentContext,
 }: HydrateProps): HydrateResult {
   try {
-    const { Content, mod } = runSync(compiledSource, {
-      frontmatter,
-      scope,
-      mdxOptions: {
-        useMDXComponents,
-      },
-    });
+    const result = executeMDXSync(compiledSource, frontmatter, scope);
 
-    const content = components ? (
-      // wrap the Content with the MDXProvider in order to customize the standard markdown components
-      <MDXProvider components={components} disableParentContext={disableParentContext}>
-        <Content />
-      </MDXProvider>
-    ) : (
-      // no need to wrap the Content with the MDXProvider since there is no custom component provided
-      <Content />
-    );
+    // Keep the original error path even when MDX throws a falsy value.
+    if ("error" in result) throw result.error;
+
+    const { Content, mod } = result;
+    const content = renderMDXContent(Content, components, disableParentContext);
 
     return { content, mod };
   } catch (error: unknown) {
