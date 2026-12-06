@@ -8,6 +8,8 @@ import * as jsxRuntime from "react/jsx-runtime";
 import * as jsxDevRuntime from "react/jsx-dev-runtime";
 import type { Fragment, Jsx, JsxDev } from "@mdx-js/mdx";
 
+import { getConstructedFunction } from "./function-cache.js";
+
 import type { RunOptions, RunResult } from "./types.js";
 import type { MDXModule } from "./mdx-types.js";
 
@@ -57,14 +59,7 @@ function prepareConstruction(options: RunOptions) {
 export function runSync(compiledSource: string, options: RunOptions): RunResult {
   const { keys, values } = prepareConstruction(options);
 
-  /* v8 ignore next */
-  const SyncFunction = function () {}.constructor;
-
-  // constructs the compiled source utilizing Reflect API with "function constructor"
-  const hydrateFn: typeof SyncFunction = Reflect.construct(
-    SyncFunction,
-    keys.concat(compiledSource),
-  );
+  const hydrateFn = getConstructedFunction("sync", keys, compiledSource);
 
   const { default: Content, ...mod } = hydrateFn(...values) as MDXModule;
 
@@ -80,16 +75,7 @@ export async function runAsync(
 ): Promise<RunResult> {
   const { keys, values } = prepareConstruction(options);
 
-  /* v8 ignore next */
-  const AsyncFunction = async function () {}.constructor;
-
-  // await new Promise((resolve) => setTimeout(resolve, 500));
-
-  // constructs the compiled source utilizing Reflect API with "async function constructor"
-  const hydrateFn: typeof AsyncFunction = Reflect.construct(
-    AsyncFunction,
-    keys.concat(compiledSource),
-  );
+  const hydrateFn = getConstructedFunction("async", keys, compiledSource);
 
   const { default: Content, ...mod } = await (hydrateFn(...values) as Promise<MDXModule>);
 
