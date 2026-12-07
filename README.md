@@ -18,11 +18,11 @@ A warm thanks 🙌 to [@ErfanEbrahimnia](https://github.com/ErfanEbrahimnia), [@
 **`next-mdx-remote-client`** is recommended in the [`Next.js` official documentation](https://nextjs.org/docs/15/app/guides/mdx#remote-mdx).
 
 > [!IMPORTANT]
-> **Version 3 is currently a release candidate (RC), not yet a stable release.** It supports both React 18 (18.3+) and React 19 from a single package and includes new runtime and rendering optimizations.
+> **Version 3 supports both React 18 (18.3+) and React 19 from a single package** and includes new runtime and rendering optimizations.
 >
 > Versions 1 and 2 are still valid choices, particularly if you need Node.js 20 support or prefer a React-version-specific installation. Version 1 is for React 18, and version 2 is for React 19. They do not include the new v3 optimizations.
 >
-> See [Installation](#installation) for the v3 release candidate and [Migrating from v1 or v2 to v3](#migrating-from-v1-or-v2-to-v3) for upgrade notes.
+> See [Installation](#installation) for v3 and [Migrating from v1 or v2 to v3](#migrating-from-v1-or-v2-to-v3) for upgrade notes.
 
 **`next-mdx-remote-client`** is a wrapper of **`@mdx-js/mdx`** for **`nextjs`** applications in order to load MDX content. It is a fork of **`next-mdx-remote`**.
 
@@ -31,7 +31,7 @@ See some blog applications in which **`next-mdx-remote-client`** is used:
 + for a **`pages` router demo application** visit [source code](https://github.com/talatkuyuk/next-mdx-remote-client-in-pages-router) or [living web site](https://nmrc-in-pages-router.vercel.app/),
 + for a **testing application** which uses **both `app` and `pages` router**, visit [source code](https://github.com/talatkuyuk/testing-app-for-next-mdx-remote-client) or [living web site](https://testing-app-for-nmrc.vercel.app/).
 
-## Why `next-mdx-remote-client` ?
+## Why `next-mdx-remote-client`?
 
 I started to create **`next-mdx-remote-client`** in line with the mindset of **`@mdx-js/mdx`** in early 2024 considering **`next-mdx-remote`** had not been updated for a long time, and finally, a brand new package emerged.
 
@@ -54,6 +54,32 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 + **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
 + **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](#disableruntimecache).
 + **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
+
+### Performance improvements in v3
+
+The following benchmarks compare v1/v2 with v3. They measure **the reduction in median execution or rendering time** in the selected scenarios, not the speed of an entire application.
+
+| Benchmark scenario | Reduction % |
+| --- | ---: |
+| 1,000 unrelated parent re-renders | 83.4% |
+| 100 parent re-renders (10 KiB) | 87.0% |
+| 100 parent re-renders (50 KiB) | 86.5% |
+| Repeated sync execution (2 KiB) | 97.1% |
+| Repeated sync execution (10 KiB) | 99.0% |
+| Repeated sync execution (50 KiB) | 99.7% |
+| Execution with changing scope values | 97.1% |
+| Concurrent async execution | 93.8% |
+
+The improvement is not only about timing. In the 1,000 parent re-render scenario, MDX execution and component mounts each went from 1,001 to 1, with no component unmounts during the re-renders. Lazy rendering now performs no browser-side MDX execution before the scheduled callback, including when the component is unmounted before that callback.
+
+The trade-offs are also worth mentioning:
+
++ The cache benefits repeated execution of compiled sources that fit within its limits. In the unique-source benchmark, median execution time increased by about 25%, or 34 microseconds per execution. Use [`disableRuntimeCache`](#disableruntimecache) for workloads where caching is not beneficial.
++ The runtime cache retains a bounded number of constructed functions. In a 1,500 unique-source operation test, retained heap growth after garbage collection was about 0.75 MiB with the cache, compared with about 0.10 MiB before the cache. The cache key budget is not a hard limit on actual heap usage.
++ With React externalized, the gzip bundle for `MDXClient` increased by 235 bytes (822 to 1,057 bytes), while the `MDXRemote` bundle increased by only 332 bytes (188,082 to 188,414 bytes).
++ These are runtime and rendering improvements. No general improvement in MDX compilation speed is claimed.
+
+Benchmark environment: Intel Core i7-9750H, macOS x64, Node.js 24.22.3, React 18.3.1 and 19.3.1, Chromium 159. The full benchmark includes 275 cases, with five independent runs and 100 samples per timing case. Results depend on the workload, source size, cache hit rate, and environment.
 
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
 
@@ -116,13 +142,11 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 
 This package is ESM only. Version 3 requires Node.js `^22.18.0 || >=24.11.0` and supports both React and React DOM `^18.3.0 || ^19.0.0`.
 
-Version 3 is currently available as a **release candidate**, under the `rc` npm dist-tag. The installation is the same for React 18 and React 19:
+The installation is the same for React 18 and React 19:
 
 ```bash
-npm install next-mdx-remote-client@rc
+npm install next-mdx-remote-client
 ```
-
-The `latest` npm dist-tag still points to the stable release. The `beta` dist-tag remains available for the previous beta releases.
 
 > [!WARNING]
 > **`next-mdx-remote`** users may follow the [migration guide](/migration_guide.md).
