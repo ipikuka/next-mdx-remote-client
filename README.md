@@ -18,11 +18,11 @@ A warm thanks 🙌 to [@ErfanEbrahimnia](https://github.com/ErfanEbrahimnia), [@
 **`next-mdx-remote-client`** is recommended in the [`Next.js` official documentation](https://nextjs.org/docs/15/app/guides/mdx#remote-mdx).
 
 > [!IMPORTANT]
-> **If you are using `react18`, use ver.1 of `next-mdx-remote-client`, currently `v1.1`**
+> **Version 3 is currently a release candidate (RC), not yet a stable release.** It supports both React 18 (18.3+) and React 19 from a single package and includes new runtime and rendering optimizations.
 >
-> **If you are using `react19`, use ver.2 of `next-mdx-remote-client`, currently `v2.1`**
+> Versions 1 and 2 are still valid choices, particularly if you need Node.js 20 support or prefer a React-version-specific installation. Version 1 is for React 18, and version 2 is for React 19. They do not include the new v3 optimizations.
 >
-> *The both serve the same features and APIs. I am going to maintain both.*
+> See [Installation](#installation) for the v3 release candidate and [Migrating from v1 or v2 to v3](#migrating-from-v1-or-v2-to-v3) for upgrade notes.
 
 **`next-mdx-remote-client`** is a wrapper of **`@mdx-js/mdx`** for **`nextjs`** applications in order to load MDX content. It is a fork of **`next-mdx-remote`**.
 
@@ -46,26 +46,45 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 + You can get frontmatter without compiling the source for example for listing articles/posts via `getFrontmatter`.
 + It exports some components and types from `@mdx-js/mdx` so as you don't need to install.
 
-Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`**.
+### What's new in v3
 
-| Features                                                    | `next-mdx-remote`   | `next-mdx-remote-client` |
-| :---------------------------------------------------------- | :-----------------: | :----------------------: |
-| support MDX version 3                                       | ✅                  | ✅                        |
-| ensure internal error handling mechanism in `app` router    | ❌                  | ✅                        |
-| ensure internal error handling mechanism in `pages` router  | ❌                  | ✅                        |
-| support _export-from-MDX_ in `app` router                   | ❌                  | ✅                        |
-| support _export-from-MDX_ in `pages` router                 | ❌                  | ✅                        | 
-| support _import-into-MDX_ in `app` router                   | ❌                  | ✅                        |
-| support _import-into-MDX_ in `pages` router                 | ❌                  | ❌                        |
-| get frontmatter and mutated scope in `app` router           | ❌                  | ✅                        |
-| get frontmatter and mutated scope in `pages` router         | ✅                  | ✅                        |
-| support options for disabling imports and exports in MDX    | ✅                  | ✅                        |
-| support passing `vfile.data` into the `scope`               | ❌                  | ✅                        |
-| provide utility for getting frontmatter without compiling   | ❌                  | ✅                        |
-| expose `MDXProvider` from `@mdx-js/mdx`                     | ❌                  | ✅                        |
-| provide option for disabling parent `MDXProvider` contexts  | ❌                  | ✅                        |
-| expose the necessary types from `mdx/types`                 | ❌                  | ✅                        |
-| injects `React` instance into runtime options               | ❌                  | ✅                        |
++ **React 18 and React 19 in one package:** there is no longer a need to select a different major version of this package according to your React version.
++ **Stable MDX execution in React compositions:** `MDXClient` and `MDXClientLazy` reuse their execution result across unrelated parent re-renders, avoiding unnecessary remounts and preserving local component state. Changes to the compiled source or to the scope or frontmatter references trigger a new execution. This memoization is a React optimization, not a guarantee of exactly-once execution.
++ **True lazy MDX execution:** `hydrateLazy` and `MDXClientLazy` defer both execution and rendering on the browser until the scheduled callback runs, while preserving immediate server rendering.
++ **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
++ **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](#disableruntimecache).
++ **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
+
+Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
+
+| Features | `next-mdx-remote` | `next-mdx-remote-client` |
+| :--- | :---: | :---: |
+| support MDX version 3 | ✅ | ✅ |
+| ensure internal error handling mechanism in `app` router | ❌ | ✅ |
+| ensure internal error handling mechanism in `pages` router | ❌ | ✅ |
+| support _export-from-MDX_ in `app` router | ❌ | ✅ |
+| support _export-from-MDX_ in `pages` router | ❌ | ✅ |
+| support _import-into-MDX_ in `app` router | ❌ | ✅ |
+| support _import-into-MDX_ in `pages` router | ❌ | ❌ |
+| get frontmatter and mutated scope in `app` router | ❌ | ✅ |
+| get frontmatter and mutated scope in `pages` router | ✅ | ✅ |
+| support options for disabling imports and exports in MDX | ✅ | ✅ |
+| support passing `vfile.data` into the `scope` | ❌ | ✅ |
+| provide utility for getting frontmatter without compiling | ❌ | ✅ |
+| expose `MDXProvider` from `@mdx-js/mdx` | ❌ | ✅ |
+| provide option for disabling parent `MDXProvider` contexts | ❌ | ✅ |
+| expose the necessary types from `mdx/types` | ❌ | ✅ |
+| injects `React` instance into runtime options | ❌ | ✅ |
+| memoize MDX execution across unrelated client re-renders | ✅ | ✅ |
+| re-execute memoized MDX when the frontmatter reference changes | ❌ | ✅ |
+| defer MDX rendering on the browser when using lazy rendering | ✅ | ✅ |
+| defer compiled MDX execution itself until lazy rendering is ready | ❌ | ✅ |
+| schedule lazy work without modifying browser globals | ❌ | ✅ |
+| reuse constructed MDX functions across separate executions with a bounded runtime cache | ❌ | ✅ |
+| provide an option to bypass the runtime cache | ❌ | ✅ |
+| register the built-in ESM removal plugin only when needed | ✅ | ✅ |
+
+The runtime and lazy-rendering rows compare the implementations, not measured speed ratios. `next-mdx-remote` already memoizes client execution and conditionally registers its ESM removal plugin. See its [client implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/index.tsx), [server implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/rsc.tsx), and [serialize implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/serialize.ts).
 
 > [!IMPORTANT]
 > You will see a lot the abbreviatons **`csr`** and **`rsc`**. _Pay attention to the both are spelled backwards._\
@@ -76,8 +95,9 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 ## General considerations about development
 
 - It is ESM only package
-- Needs `react` version 19.1+, works with `next@15` and `next@16` versions (tested)
-- Needs `node` version 20.9.0+ in line with `Next.js` does
+- Supports `react` and `react-dom` versions `^18.3.0 || ^19.0.0` from the same package
+- Requires Node.js `^22.18.0 || >=24.11.0` (Node.js 20 is supported by v1 and v2, not v3)
+- Works with Next.js 14, 15 and 16 in the tested app and pages router combinations; see [Compatibility](#compatibility)
 - Vitest is used instead of jest for testing
 - Rollup is removed for bundling
 - Test coverage is 100%
@@ -94,27 +114,30 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 
 ## Installation
 
-This package is ESM only, requires Node.js (version 18.18+).
+This package is ESM only. Version 3 requires Node.js `^22.18.0 || >=24.11.0` and supports both React and React DOM `^18.3.0 || ^19.0.0`.
+
+Version 3 is currently available as a **release candidate**, under the `rc` npm dist-tag. The installation is the same for React 18 and React 19:
 
 ```bash
-# in general
-npm install next-mdx-remote-client
-
-# specifically for react18 users
-npm install next-mdx-remote-client@^1
-
-# specifically for react19 users
-npm install next-mdx-remote-client@^2
+npm install next-mdx-remote-client@rc
 ```
 
-or
+The `latest` npm dist-tag still points to the stable release. The `beta` dist-tag remains available for the previous beta releases.
 
-```bash
-yarn add next-mdx-remote-client
-```
-
-> [!WARNING]  
+> [!WARNING]
 > **`next-mdx-remote`** users may follow the [migration guide](/migration_guide.md).
+
+### Migrating from v1 or v2 to v3
+
+The existing public entry points, functions and components are retained. In most cases, upgrading to v3 does not require changing the way you call `serialize`, `evaluate`, `hydrate`, `MDXRemote` or `MDXClient`.
+
++ Make sure your Node.js version satisfies the new requirement, and keep `react` and `react-dom` on matching supported versions. You no longer need separate NMRC major versions for React 18 and React 19.
++ Recompile your MDX content with v3 when upgrading rather than relying on persisted compiled output from an older version.
++ Treat `scope` and `frontmatter` as immutable execution inputs. In React compositions, keep their references stable when their values do not change, and provide new objects when they do. The execution result is memoized when possible; a new input reference can cause a new execution and remount.
++ With `hydrateLazy` and `MDXClientLazy`, browser-side execution (including MDX initialization and exports) now takes place after the deferred callback. Server rendering is still immediate.
++ The runtime cache is enabled by default. You can opt out with [`disableRuntimeCache`](#disableruntimecache) if your application mostly executes unique sources or needs fresh constructed functions. This does not disable React execution memoization.
+
+If your project must remain on Node.js 20, you can continue using v1 with React 18 or v2 with React 19. These versions do not include the new v3 optimizations.
 
 ## Initial Security Concerns
 
@@ -1252,7 +1275,7 @@ type HydrateProps = {
 };
 ```
 
-The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `false`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
 The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
 
@@ -1351,7 +1374,7 @@ type MDXClientProps = {
 };
 ```
 
-The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `false`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
 The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
 
@@ -1640,7 +1663,21 @@ In addition, the package exports the types from `mdx/types` so that developers d
 
 ## Compatibility
 
-**`next-mdx-remote-client`** works with unified version 6+ ecosystem since it is compatible with MDX version 3.
+**`next-mdx-remote-client`** works with the unified ecosystem and MDX version 3.
+
+The v3 package supports the following React and React DOM peer dependency range: `^18.3.0 || ^19.0.0`. The Node.js engine range is `^22.18.0 || >=24.11.0` (use a version also supported by your framework and its dependencies).
+
+The following Next.js combinations have been exercised during v3 development:
+
+| Next.js | App router | Pages router |
+| :--- | :--- | :--- |
+| 14 | React 18 | React 18 |
+| 15 | React 19 | React 18 and React 19 |
+| 16 | React 19 | React 19 |
+
+These are tested combinations, not a guarantee for every possible framework and React version. Next.js App Router uses its own integrated React runtime; the React versions in the table refer to the installed React dependencies. In the React 18 App Router environment, `MDXRemote` is called as an async function (or use `evaluate`), rather than relying on React 19 async JSX component types.
+
+The package is also exercised outside Next.js in Node.js, Vite CSR and Vite RSC consumers. Frameworks may impose additional version requirements. Use a currently supported framework release in production; Next.js 14 is included as a historical compatibility test.
 
 ## Security
 

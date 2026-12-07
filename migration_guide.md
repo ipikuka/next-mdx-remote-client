@@ -700,11 +700,25 @@ The `evaluate` and `MDXRemote` options:
   mdxOptions?: /* mdx options to be passed into @mdx-js/mdx */
   disableExports?: boolean; // <---
   disableImports?: boolean; // <---
+  disableRuntimeCache?: boolean; // <--- (v3)
   parseFrontmatter?: boolean;
   scope?: Record<string, unknown>;
   vfileDataIntoScope?: VfileDataIntoScope; // <---
 }
 ```
+
+The new `disableRuntimeCache` option in v3 defaults to `false`. The runtime cache reuses constructed MDX functions, not execution results, rendered content, scope or frontmatter. You do not need to set it when migrating.
+
+For example, if each compiled MDX source is only executed once (as in some static site generation or batch processing workloads), you may choose to bypass the cache:
+
+```typescript
+const { content, mod, frontmatter, scope, error } = await evaluate({
+  source,
+  options: { disableRuntimeCache: true },
+});
+```
+
+The same option can be passed in the `options` prop of `MDXRemote` in the app router. See [`disableRuntimeCache`](./README.md#disableruntimecache) for more details and recommended use cases.
 
 ## The part associated with Next.js `pages` router
 
@@ -814,6 +828,7 @@ type HydrateProps = {
   scope?: Record<string, unknown>;
   components?: MDXComponents;
   disableParentContext?: boolean;
+  disableRuntimeCache?: boolean; // <--- (v3)
 };
 
 type HydrateResult = {
@@ -846,8 +861,13 @@ type HydrateResult = {
   scope={scope}
   components={components}
   onError={onError} // React.ComponentType<{ error: Error }>, optional
+  disableRuntimeCache={false} // boolean, optional (v3)
 />
 ```
+
+In v3, `disableRuntimeCache` is a prop of the client execution APIs (`hydrate`, `MDXClient` and their lazy and experimental async counterparts). It is not a `serialize` option because serialization does not execute the compiled MDX.
+
+The default value is `false`. Set it to `true` to bypass the cache for an execution, without disabling React memoization or lazy rendering. For most applications, leaving the default value is recommended. See [`disableRuntimeCache`](./README.md#disableruntimecache).
 
 ### For lazy hydration use `hydrateLazy` or `<MDXClientLazy />`
 
