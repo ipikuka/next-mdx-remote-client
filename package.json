@@ -135,7 +135,6 @@
     ]
   },
   "publishConfig": {
-    "access": "public",
-    "tag": "rc"
+    "access": "public"
   }
 }
