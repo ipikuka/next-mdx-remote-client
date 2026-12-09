@@ -1,0 +1,22 @@
+/**
+ * Copyright (c) @talatkuyuk AKA @ipikuka
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+export { hydrate } from "./hydrate.js";
+export { hydrateLazy } from "./hydrateLazy.js";
+export { MDXClient } from "./MDXClient.js";
+export { MDXClientLazy } from "./MDXClientLazy.js";
+
+export type {
+  HydrateProps,
+  HydrateResult,
+  MDXClientProps,
+  SerializeResult,
+} from "./types.js";
+
+// for who needs to use them without installing the "@mdx-js/react"
+export { MDXProvider, useMDXComponents } from "@mdx-js/react";
+
+// for who needs to use them without installing the "mdx/types"
+export type { MDXComponents, MDXContent, MDXProps, MDXModule } from "../lib/mdx-types.js";

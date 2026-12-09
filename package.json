@@ -1,7 +1,7 @@
 {
   "name": "next-mdx-remote-client",
   "description": "A wrapper of the `@mdx-js/mdx` for the `nextjs` applications in order to load MDX content. It is a fork of `next-mdx-remote`.",
-  "version": "3.0.0",
+  "version": "3.1.0-beta.0",
   "type": "module",
   "main": "./dist/csr/index.js",
   "types": "./dist/csr/index.d.ts",
@@ -30,6 +30,21 @@
       "types": "./dist/utils/index.d.ts",
       "import": "./dist/utils/index.js",
       "default": "./dist/utils/index.js"
+    },
+    "./experimental/csr": {
+      "types": "./dist/experimental/csr/index.d.ts",
+      "import": "./dist/experimental/csr/index.js",
+      "default": "./dist/experimental/csr/index.js"
+    },
+    "./experimental/serialize": {
+      "types": "./dist/experimental/csr/serialize.d.ts",
+      "import": "./dist/experimental/csr/serialize.js",
+      "default": "./dist/experimental/csr/serialize.js"
+    },
+    "./experimental/rsc": {
+      "types": "./dist/experimental/rsc/index.d.ts",
+      "import": "./dist/experimental/rsc/index.js",
+      "default": "./dist/experimental/rsc/index.js"
     }
   },
   "scripts": {
