@@ -7,6 +7,7 @@ import type { CompileOptions as OriginalCompileOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
+import type { Modules } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -95,6 +96,8 @@ export type SerializeResult<
 >;
 
 export type HydrateProps = {
+  /** Preloaded module namespaces available to this MDX document. */
+  modules?: Modules;
   /**
    * The compiledSource, generated from the serialize function
    */

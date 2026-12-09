@@ -26,6 +26,7 @@ export async function evaluate<
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
     mdxOptions = {},
+    modules,
     disableExports,
     disableImports,
     disableRuntimeCache,
@@ -53,11 +54,13 @@ export async function evaluate<
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
     const { Content, mod } = disableImports
       ? runSync(String(compiledSource), {
+          modules,
           frontmatter,
           scope,
           disableRuntimeCache,
         })
       : await runAsync(String(compiledSource), {
+          modules,
           mdxOptions: { baseUrl },
           frontmatter,
           scope,

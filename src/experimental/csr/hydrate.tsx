@@ -16,12 +16,19 @@ export function hydrate({
   compiledSource,
   frontmatter,
   scope,
+  modules,
   components,
   disableParentContext,
   disableRuntimeCache,
 }: HydrateProps): HydrateResult {
   try {
-    const result = executeMDXSync(compiledSource, frontmatter, scope, disableRuntimeCache);
+    const result = executeMDXSync(
+      compiledSource,
+      frontmatter,
+      scope,
+      disableRuntimeCache,
+      modules,
+    );
 
     // Keep the original error path even when MDX throws a falsy value.
     if ("error" in result) throw result.error;

@@ -55,7 +55,14 @@ export type CompileOptions = {
 
 export type CompileMdxOptions = Omit<OriginalCompileOptions, "outputFormat">;
 
+/** An already-loaded module namespace, typically supplied by a namespace import. */
+export type ModuleNamespace = object;
+
+/** Maps exact module specifiers to already-loaded module namespaces. */
+export type Modules = Readonly<Record<string, ModuleNamespace>>;
+
 export type RunOptions = {
+  modules?: Modules;
   /**
    * Whether or not to bypass the internal runtime cache. Defaults to false.
    */

@@ -18,6 +18,7 @@ export function hydrateLazy({
   compiledSource,
   frontmatter,
   scope,
+  modules,
   components,
   disableParentContext,
   disableRuntimeCache = false,
@@ -29,9 +30,9 @@ export function hydrateLazy({
   const result = useMemo(
     () =>
       isReadyToRender
-        ? executeMDXSync(compiledSource, frontmatter, scope, disableRuntimeCache)
+        ? executeMDXSync(compiledSource, frontmatter, scope, disableRuntimeCache, modules)
         : undefined,
-    [isReadyToRender, compiledSource, frontmatter, scope, disableRuntimeCache],
+    [isReadyToRender, compiledSource, frontmatter, scope, disableRuntimeCache, modules],
   );
 
   if (!result) {

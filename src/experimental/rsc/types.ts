@@ -7,6 +7,7 @@ import type { EvaluateOptions as OriginalEvaluateOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
+import type { Modules } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -36,6 +37,8 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: EvaluateMdxOptions;
+    /** Preloaded module namespaces available to this MDX document. */
+    modules?: Modules;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */

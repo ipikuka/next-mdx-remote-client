@@ -18,11 +18,13 @@ export function executeMDXSync(
   frontmatter: HydrateProps["frontmatter"] = {},
   scope: HydrateProps["scope"] = {},
   disableRuntimeCache?: boolean,
+  modules?: HydrateProps["modules"],
 ): ExecutionResult {
   try {
     return runSync(compiledSource, {
       frontmatter,
       scope,
+      modules,
       disableRuntimeCache,
       mdxOptions: {
         useMDXComponents,

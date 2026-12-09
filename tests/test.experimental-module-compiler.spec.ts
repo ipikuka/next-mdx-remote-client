@@ -210,8 +210,9 @@ export * from "values";
       source: 'import "./logo.png";',
       options: { mdxOptions: { baseUrl: new URL("https://docs.example/doc.mdx") } },
     });
-    // MR4B emits the call; the RSC runtime adapter is installed in MR4C.
-    expect(result.error?.message).toMatch(/resolveStatic/);
+    expect(result.error?.message).toContain(
+      'No preloaded module for "https://docs.example/logo.png"',
+    );
     expect(result.mod).toEqual({});
   });
 
