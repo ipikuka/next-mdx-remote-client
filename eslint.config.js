@@ -70,7 +70,11 @@ export default defineConfig(
   },
   {
     name: "MDX Hydration API",
-    files: ["src/csr/hydrateLazy.tsx", "src/csr/hydrateAsync.tsx"],
+    files: [
+      "src/csr/hydrateLazy.tsx",
+      "src/csr/hydrateAsync.tsx",
+      "src/experimental/csr/hydrateLazy.tsx",
+    ],
     rules: {
       // preserve the public hydration API naming convention.
       "react-hooks/rules-of-hooks": "off",

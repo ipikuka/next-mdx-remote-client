@@ -9,6 +9,7 @@ import type { PluggableList } from "unified";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
 
 import type { CompileOptions, CompileResult } from "./types.js";
+import { moduleResolutionPlugins } from "./module-resolution.js";
 import { createFormattedMDXError } from "./util.js";
 
 /**
@@ -43,7 +44,18 @@ function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions 
  */
 export async function compile(vfile: VFile, options?: CompileOptions): Promise<CompileResult> {
   try {
-    const compiledSource = await compileMDX(vfile, composeCompileOptions(options));
+    const mdxOptions = composeCompileOptions(options);
+    const { rehypePlugins, recmaPlugins, artifactMarker } = moduleResolutionPlugins(mdxOptions);
+    const compiledSource = await compileMDX(vfile, {
+      ...mdxOptions,
+      rehypePlugins,
+      recmaPlugins,
+    });
+    const marker = artifactMarker();
+    if (marker) {
+      const source = String(compiledSource);
+      compiledSource.value = source + (source.endsWith("\n") ? "" : "\n") + marker;
+    }
 
     // for debugging
     if (options?.debugCompiledSource) {

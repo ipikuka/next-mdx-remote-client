@@ -8,12 +8,7 @@ export { hydrateLazy } from "./hydrateLazy.js";
 export { MDXClient } from "./MDXClient.js";
 export { MDXClientLazy } from "./MDXClientLazy.js";
 
-export type {
-  HydrateProps,
-  HydrateResult,
-  MDXClientProps,
-  SerializeResult,
-} from "./types.js";
+export type { HydrateProps, HydrateResult, MDXClientProps, SerializeResult } from "./types.js";
 
 // for who needs to use them without installing the "@mdx-js/react"
 export { MDXProvider, useMDXComponents } from "@mdx-js/react";

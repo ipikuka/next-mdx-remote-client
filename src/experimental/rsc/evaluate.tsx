@@ -37,11 +37,11 @@ export async function evaluate<
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
 
-  const { baseUrl, ...compileMDXOptions } = mdxOptions;
+  const { baseUrl } = mdxOptions;
 
   try {
     const { compiledSource } = await compile(vfile, {
-      mdxOptions: compileMDXOptions,
+      mdxOptions,
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
