@@ -19,11 +19,18 @@ import type { EvaluateProps, EvaluateResult } from "./types.js";
 export async function evaluate<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
->({
-  source,
-  options = {},
-  components = {},
-}: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
+>(props: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
+  return evaluateDocument<TFrontmatter, TScope>(props);
+}
+
+/** Evaluates one document and optionally prepares its static registry dependencies. */
+export async function evaluateDocument<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>(
+  { source, options = {}, components = {} }: EvaluateProps<TScope>,
+  prepareDependencies?: (dependencies: readonly string[]) => Promise<void>,
+): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
     mdxOptions = {},
     modules,
@@ -41,7 +48,7 @@ export async function evaluate<
   const { baseUrl } = mdxOptions;
 
   try {
-    const { compiledSource } = await compile(vfile, {
+    const { compiledSource, staticDependencies } = await compile(vfile, {
       mdxOptions,
       disableExports,
       disableImports,
@@ -50,6 +57,8 @@ export async function evaluate<
 
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
+
+    if (prepareDependencies) await prepareDependencies(staticDependencies);
 
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
     const { Content, mod } = disableImports
