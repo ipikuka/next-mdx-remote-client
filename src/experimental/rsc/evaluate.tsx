@@ -4,7 +4,7 @@
  */
 
 import { compile } from "../lib/compile.js";
-import { readModuleBinding } from "../lib/module-registry.js";
+import { readModuleBinding } from "../lib/module-artifact.js";
 import { prepare } from "../lib/prepare.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";

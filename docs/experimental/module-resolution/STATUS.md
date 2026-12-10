@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR6 GREEN, pending maintainer acceptance.** The maintainer accepted MR5H and the recommendation to scope production MDX discovery to reusable sources. Chrome verified the combined discovery and plugin demo with the existing MR5G.6 tarball. **Next stage: MR7**, benchmarks and performance/memory review.
+**MR6.1A GREEN, pending maintainer acceptance.** The maintainer accepted MR6. Experimental compiler plugin composition is centralized, and the three internal passes and artifact handling now have separate modules. **Next stage: MR6.1B**, focused optimization evaluation before MR7.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -31,6 +31,7 @@ The entries below record results at the time of each stage. Paths beginning with
 - MR5G.6 unified experimental RSC module inputs and validated the mixed registry in the installed consumer.
 - MR5H replaced the demo's manual MDX entries with automatic Turbopack source discovery.
 - MR6 verified that discovered child MDX can resolve plugin-generated imports against discovered media namespaces while preserving public URLs.
+- MR6.1A separated experimental compiler passes and artifact handling while preserving the existing behavior and quality gates.
 
 ## MR4B compiler contract
 
@@ -226,3 +227,16 @@ Suggested documentation commit `docs(experimental): record automatic MDX discove
 - The consumer Turbopack production build passed with TypeScript. This stage used the existing MR5G.6 tarball and dependencies. No NMRC implementation change, repack or NMRC regression run was needed.
 
 Suggested documentation commit `docs(experimental): record discovered MDX and media composability`.
+
+## MR6.1A experimental compiler architecture and code quality
+
+- `composeCompileOptions` now builds all three plugin lists. The compiler-only `plugins/` directory contains `rehypeModuleProvenance`, `recmaModuleProvenance`, `recmaModuleResolution` and shared AST helpers. The phases share a typed object allocated for each compilation outside VFile data. `module-artifact.ts` groups trailer writing and binding parsing without bringing AST or Node.js code into CSR. Public types, generated behavior and the serialization format are unchanged.
+- The existing compiler, runtime and MDX preparation suites passed 62 targeted tests. `npm run build` passed with 100% type coverage (4224/4224). `tsc --noEmit` and `npm run lint` passed. All 351 tests passed, including emitted stable/experimental and CSR graph isolation. npm lifecycle hooks were disabled during tests to avoid implicit packing. No tests or stable source were modified. No tarball, consumer demo or benchmark was run.
+
+### Optimization audit for MR6.1B and MR7
+
+- The compiler still walks the tree once in each of the three internal passes on the ordinary path, including imports-free documents. For transformed imports it also verifies the final tree, and a generated base URL pair can require a walk of the remaining body. The two top-level await scans are separate from the full-tree visits. Measure the imports-free overhead and consider reducing traversal or allocation work only where late plugin additions and provenance checks remain observable.
+- RSC with static preparation reads the artifact binding before any registry getter and again during function construction. Consider reusing parsed artifact metadata for the same source while checking the current scope at both boundaries. Scope can change while preparation awaits another document.
+- Preparation shares an invocation-local target and creates a Proxy and a prefetched-entry Map per document. Map entries are deleted as execution consumes them. Measure allocation and retained heap for nested graphs and exported functions that use dynamic resolution. Evaluate lazy allocation for empty lookups while preserving getter behavior, namespace identity and dynamic lookup semantics.
+
+Suggested commit `refactor(experimental): separate compiler plugin and artifact responsibilities`.

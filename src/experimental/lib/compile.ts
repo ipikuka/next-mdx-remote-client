@@ -4,21 +4,34 @@
  */
 
 import { compile as compileMDX, type CompileOptions as CompileMDXOptions } from "@mdx-js/mdx";
-import type { VFile } from "vfile";
-import type { PluggableList } from "unified";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
+import type { PluggableList } from "unified";
+import type { VFile } from "vfile";
 
+import { appendModuleArtifact } from "./module-artifact.js";
+import {
+  recmaModuleProvenance,
+  type LoweringProof,
+} from "./plugins/recma-module-provenance.js";
+import { recmaModuleResolution } from "./plugins/recma-module-resolution.js";
+import { rehypeModuleProvenance, type Provenance } from "./plugins/rehype-module-provenance.js";
 import type { CompileOptions, CompileResult } from "./types.js";
-import { moduleResolutionPlugins } from "./module-resolution.js";
 import { createFormattedMDXError } from "./util.js";
 
+export type ModuleCompilation = {
+  provenance?: Provenance;
+  proof?: LoweringProof;
+  binding?: string;
+  readonly staticDependencies: Set<string>;
+};
+
 /**
- * composes an opinionated version of CompileOptions of the "@mdx-js/mdx"
- *
- * @param options CompileOptions
- * @returns CompileOptions of the "@mdx-js/mdx"
+ * Composes MDX options and places the internal plugins around user plugins.
  */
-function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions {
+function composeCompileOptions(
+  state: ModuleCompilation,
+  options: CompileOptions = {},
+): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports } = options;
 
   const remarkPlugins: PluggableList = [...(mdxOptions.remarkPlugins || [])];
@@ -30,44 +43,43 @@ function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions 
     ]);
   }
 
-  return {
+  const compilerOptions: CompileMDXOptions = {
     ...mdxOptions,
     remarkPlugins,
     outputFormat: "function-body",
   };
+  const configuredBase = compilerOptions.baseUrl || undefined;
+  const baseUrl = typeof configuredBase === "object" ? configuredBase.href : configuredBase;
+
+  return {
+    ...compilerOptions,
+    rehypePlugins: [...(compilerOptions.rehypePlugins ?? []), [rehypeModuleProvenance, state]],
+    recmaPlugins: [
+      [recmaModuleProvenance, state, compilerOptions],
+      ...(compilerOptions.recmaPlugins ?? []),
+      [recmaModuleResolution, state, baseUrl],
+    ],
+  };
 }
 
 /**
- * compiles the vfile source via the compile of the "@mdx-js/mdx".
- *
- * returns the compiled source.
+ * Compiles the source and collects the emitted static registry keys.
  */
 export async function compile(vfile: VFile, options?: CompileOptions): Promise<CompileResult> {
   try {
-    const mdxOptions = composeCompileOptions(options);
-    const { rehypePlugins, recmaPlugins, artifactMarker, staticDependencies } =
-      moduleResolutionPlugins(mdxOptions);
-    const compiledSource = await compileMDX(vfile, {
-      ...mdxOptions,
-      rehypePlugins,
-      recmaPlugins,
-    });
-    const marker = artifactMarker();
-    if (marker) {
-      const source = String(compiledSource);
-      compiledSource.value = source + (source.endsWith("\n") ? "" : "\n") + marker;
+    const state: ModuleCompilation = { staticDependencies: new Set() };
+    const compiledSource = await compileMDX(vfile, composeCompileOptions(state, options));
+    if (state.binding) {
+      compiledSource.value = appendModuleArtifact(String(compiledSource), state.binding);
     }
 
-    // for debugging
     if (options?.debugCompiledSource) {
       console.log(String(compiledSource));
     }
 
-    // await new Promise((resolve) => setTimeout(resolve, 500));
-
     return {
       compiledSource,
-      staticDependencies: [...staticDependencies],
+      staticDependencies: [...state.staticDependencies],
     };
   } catch (error: any) {
     throw createFormattedMDXError(error, String(vfile));

@@ -9,7 +9,8 @@ import * as jsxDevRuntime from "react/jsx-dev-runtime";
 import type { Fragment, Jsx, JsxDev } from "@mdx-js/mdx";
 
 import { getConstructedFunction } from "./function-cache.js";
-import { createModuleResolution, readModuleBinding } from "./module-registry.js";
+import { readModuleBinding } from "./module-artifact.js";
+import { createModuleResolution } from "./module-registry.js";
 
 import type { RunOptions, RunResult } from "./types.js";
 import type { MDXModule } from "./mdx-types.js";
