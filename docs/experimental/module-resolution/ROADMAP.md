@@ -20,7 +20,7 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR5H | Consumer discovery of raw MDX sources | Populate experimental RSC `modules` with discovered source text keyed by canonical URL. Verify nested imports and pickup of a new source without a manual registry entry. Keep discovery in the application and use the existing preparation API. |
 | MR6 | Asset discovery and MDX/plugin composability | Address remaining interaction gaps between discovered MDX, asset namespaces and the verified media/import-rewrite plugins. Reuse MR5 evidence for recursion, duplicate asset names, new assets, metadata, public URLs and plugin behavior. Exercise only combinations or regressions that prior evidence does not cover. |
 | MR7 | Benchmark and performance/memory audit | Stable unchanged; experimental cost separately measured; no leak or registry retention. |
-| MR8 | Limited experimental README and final validation | Document verified behavior and CSR limits without rewriting stable examples. Meet required final quality gates and reuse applicable accepted checks. Publishing and release decisions stay with the maintainer. |
+| MR8 | Limited experimental README and final validation | Document verified behavior and CSR limits without rewriting stable examples. Consider a production example that discovers only reusable MDX partials and passes the root document directly. Meet required final quality gates and reuse applicable accepted checks. Publishing and release decisions stay with the maintainer. |
 
 ## Deferred research
 

@@ -11,7 +11,7 @@ Read access outside these roots is allowed when needed. Do not write, move, dele
 
 Codex's own designated session/log/cache/temp files may be maintained by Codex itself. Keep project-specific npm caches, browser downloads, test outputs and temporary project artifacts within the authorized roots where practical.
 
-Do not change global npm/Codex/VS Code configuration, global packages, shell profiles, credentials, or Git config. No broad permission escalation. Ask for narrowly scoped network approval when necessary; if execution would write elsewhere, stop or redirect the output/cache into an authorized root.
+Do not change global npm/Codex/VS Code configuration, global packages, shell profiles, credentials, or Git config. No broad permission escalation.
 
 Before edits, confirm branch, physical root, package version, linked worktree, git status and diff. Verify consumer root is the expected sibling, not a symlink. Read the existing repo-level instructions and preserve stricter restrictions. Do not discard existing edits.
 
@@ -20,6 +20,34 @@ Keep these preflight checks concise. Reuse verified environment facts within the
 Git is read-only for the agent by default: no `git add`, commit, stash, checkout, reset, clean, fetch that mutates refs, push, tag, branch creation/deletion or worktree operations.
 
 The maintainer commits and manages versions. Provide an English Conventional Commit suggestion for each validated implementation stage. Do not publish or change publish workflows/dist-tags. Use `npm pack` only when packaging is required; avoid global installs.
+
+## Pre-authorized local development and validation
+
+The maintainer explicitly authorizes the following routine operations within the authorized project roots without additional maintainer confirmation:
+
+Starting, restarting and stopping consumer development, preview and production servers.
+
+Binding consumer servers to any available local port or local network interface, including localhost, IPv4, IPv6 and wildcard addresses when necessary. Prefer loopback addresses for ordinary local validation.
+
+Running consumer production builds using Turbopack, Webpack, Vite or other configured bundlers.
+
+Starting the child processes, worker processes, worker threads and local IPC mechanisms required by development servers, production servers, builds and tests.
+
+Launching Chrome, Chromium or Playwright in headed or headless mode to validate development and production interfaces.
+
+Accessing locally hosted consumer applications through HTTP, HTTPS, WebSocket or browser automation.
+
+Creating screenshots, browser reports, build outputs, logs and temporary validation artifacts within the authorized roots or designated tool runtime directories.
+
+Terminating only the server, browser and worker processes started for the current task.
+
+These operations are already approved by the maintainer. Do not request redundant confirmation for them, including repeated execution when required by the current milestone.
+
+These permissions do not authorize public deployment, external network access, credential access, firewall changes, modification of unrelated processes or writes outside the authorized roots.
+
+Respect the actual sandbox and approval policy. If sandbox-level approval is technically required, request only the narrowly scoped permission needed for the pre-authorized operation. Reuse existing approved command rules where applicable.
+
+Ask for narrowly scoped network approval for operations outside the pre-authorized scope when necessary. If execution would write elsewhere, stop or redirect the output/cache into an authorized root.
 
 ## Project scope and workflow
 

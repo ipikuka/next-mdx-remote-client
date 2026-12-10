@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR5G.6 GREEN and maintainer-accepted.** Commit `aaea98a` is on `experimental`. The installed `3.1.0-beta.0` tarball passed the mixed-registry consumer demo in development and production. **Next implementation stage: MR5H**, consumer discovery of raw MDX sources for the existing experimental RSC `modules` API.
+**MR6 GREEN, pending maintainer acceptance.** The maintainer accepted MR5H and the recommendation to scope production MDX discovery to reusable sources. Chrome verified the combined discovery and plugin demo with the existing MR5G.6 tarball. **Next stage: MR7**, benchmarks and performance/memory review.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -29,6 +29,8 @@ The entries below record results at the time of each stage. Paths beginning with
 - MR5G.4 verified direct Turbopack loader integration and documented the limits of plugin configuration.
 - MR5G.5 compared the four verified approaches and proposed two RSC API shapes for maintainer review.
 - MR5G.6 unified experimental RSC module inputs and validated the mixed registry in the installed consumer.
+- MR5H replaced the demo's manual MDX entries with automatic Turbopack source discovery.
+- MR6 verified that discovered child MDX can resolve plugin-generated imports against discovered media namespaces while preserving public URLs.
 
 ## MR4B compiler contract
 
@@ -207,3 +209,20 @@ Suggested consumer commit `feat(consumer): add direct Turbopack MDX loader demo`
 - Packed `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr5g.6.tgz` and installed it in the existing consumer. The production build passed with TypeScript. Chrome verified the new card in development and production, including `date-fns`, nested raw MDX and its named exports, a shared recma rule, and a real image namespace passed to Next Image with its dimensions intact.
 
 Suggested commit `feat(experimental): accept raw MDX in the RSC modules registry`.
+
+## MR5H automatic MDX source discovery
+
+- The Next.js 16.5.1 consumer uses a recursive eager `import.meta.glob` with `query: "?raw"` and `import: "default"`. A scoped Turbopack rule supplies `type: "text"`. The page maps each discovered path to a canonical URL using the glob caller's `import.meta.url`. Each guide uses its own URL as `baseUrl`, shares compiler options and supplies the existing `date-fns` and image namespaces in the same registry.
+- Chrome verified nested relative imports, distinct canonical keys and rendered exports for `north/details.mdx` and `south/details.mdx`, the shared recma override, and the package and image namespaces. On the running development server, adding only `guides/field-note.mdx` produced a new card that imported `south/details.mdx`. The production Turbopack build passed with TypeScript, and Chrome verified both discovered guide cards under `next start`.
+- The eager glob includes all matched source texts in the server bundle. NMRC prepares only the static sources reached from each guide. Production additions require a rebuild. Node.js filesystem discovery could read documents at runtime, but it would require the source directory to be present at deployment and was unnecessary for this consumer. The existing MR5G.6 tarball and dependencies were reused. No NMRC source changes, repack or NMRC regression run were needed.
+
+Suggested documentation commit `docs(experimental): record automatic MDX discovery validation`.
+
+## MR6 discovered MDX and media composability
+
+- Reused MR5D asset discovery and metadata, MR5E media rendering and public URLs, MR5F import rewrites, and MR5G.6/MR5H raw MDX preparation and discovery evidence. The remaining gap was the interaction between both discovery registries and media plugins inside an automatically prepared child MDX document.
+- One consumer card merges the existing registries and shares `mdxOptions` across a discovered root and its deeper child. `recma-mdx-change-imports` rewrites the authored public media import first. `recma-mdx-import-media` then emits the relative Markdown and JSX media imports that resolve against the child's own `baseUrl`. The existing `MediaImage` adapter passes the original image metadata to Next Image and leaves URL strings on native images.
+- Chrome verified only the new card in development and production. The two registry images had distinct optimized sources and dimensions of 240 × 144 and 208 × 128. The child's re-exported namespace was the same object as the corresponding eager glob namespace. The rewritten public import and ordinary public Markdown and JSX all rendered `/public-landscape.png`. The two media plugins apply to their supported media syntax and import forms. Their ordering is configured in the consumer.
+- The consumer Turbopack production build passed with TypeScript. This stage used the existing MR5G.6 tarball and dependencies. No NMRC implementation change, repack or NMRC regression run was needed.
+
+Suggested documentation commit `docs(experimental): record discovered MDX and media composability`.
