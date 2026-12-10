@@ -7,10 +7,13 @@ import type { EvaluateOptions as OriginalEvaluateOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
-import type { ModuleResult, Modules } from "../lib/types.js";
+import type { ModuleNamespace, ModuleResult } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
+
+/** Maps specifiers to preloaded namespaces or canonical document URLs to raw MDX. */
+export type Modules = Readonly<Record<string, ModuleNamespace | string>>;
 
 export type EvaluateProps<TScope extends Record<string, unknown> = Record<string, unknown>> = {
   /**
@@ -37,7 +40,7 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: EvaluateMdxOptions;
-    /** Preloaded module namespaces available to this MDX document. */
+    /** Preloaded namespaces and raw MDX for statically imported documents. */
     modules?: Modules;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.

@@ -3,78 +3,106 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { evaluateDocument } from "./evaluate.js";
-import type { ModuleNamespace } from "../lib/types.js";
-import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
+import { isNamespaceObject } from "../lib/module-registry.js";
+import type { ModuleNamespace, Modules as RuntimeModules } from "../lib/types.js";
+import type { EvaluateOptions, EvaluateProps, EvaluateResult, Modules } from "./types.js";
 
-type MdxSource =
-  | string
-  | {
-      source: string;
-      options?: Pick<EvaluateOptions, "parseFrontmatter" | "scope" | "vfileDataIntoScope">;
-    };
+// Keep the registry nested so Promise resolution cannot read an entry named "then".
+export type PrepareDependencies = (
+  dependencies: readonly string[],
+) => Promise<{ modules: RuntimeModules }>;
 
-/** Evaluates a root document using the supplied, canonical MDX document URLs. */
-export function evaluateWithMdxModules(
-  root: EvaluateProps,
-  rootUrl: URL,
-  sources: Readonly<Record<string, MdxSource>>,
-): Promise<EvaluateResult> {
-  const {
-    mdxOptions,
-    modules: preloaded = {},
-    parseFrontmatter,
-    disableRuntimeCache,
-  } = root.options ?? {};
-  const modules = Object.create(null) as Record<string, ModuleNamespace>;
-  for (const key of Object.getOwnPropertyNames(preloaded)) {
-    // Keep lookup lazy and read accessors on their original registry.
-    Object.defineProperty(modules, key, { get: () => preloaded[key] });
-  }
+export function prepareModules(
+  entries: Modules,
+  { mdxOptions, parseFrontmatter, disableRuntimeCache }: EvaluateOptions,
+  evaluateDocument: (
+    props: EvaluateProps,
+    prepareDependencies: PrepareDependencies,
+  ) => Promise<EvaluateResult>,
+): PrepareDependencies {
+  const prepared = Object.create(null) as Record<string, ModuleNamespace>;
+  const active: string[] = [];
 
-  const active = [rootUrl.href];
-  async function prepareDependencies(dependencies: readonly string[]): Promise<void> {
+  return async function prepareDependencies(dependencies) {
+    // Leave invalid JavaScript inputs to the existing runtime registry validation.
+    if (!isNamespaceObject(entries)) return { modules: entries as RuntimeModules };
+
+    const preloaded = new Map<PropertyKey, unknown>();
     for (const key of dependencies) {
-      if (Object.hasOwn(modules, key)) continue;
+      if (Object.hasOwn(prepared, key)) continue;
 
+      const hasEntry = Object.hasOwn(entries, key);
+      const entry = hasEntry ? entries[key] : undefined;
+      if (hasEntry && typeof entry !== "string") {
+        // Reuse the lookup during execution without invoking a registry getter twice.
+        preloaded.set(key, entry);
+        continue;
+      }
+
+      if (typeof entry === "string" && active.length === 0) {
+        const baseUrl = mdxOptions?.baseUrl;
+        if (!baseUrl || !URL.canParse(baseUrl)) {
+          throw new Error(
+            `[experimental modules] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
+          );
+        }
+        active.push(new URL(baseUrl).href);
+      }
       const cycleStart = active.indexOf(key);
       if (cycleStart !== -1) {
         const cycle = [...active.slice(cycleStart), key].join(" -> ");
         throw new Error(`[experimental modules] Circular MDX dependency: ${cycle}`);
       }
-      if (!Object.hasOwn(sources, key)) continue;
+      if (typeof entry !== "string") continue;
+      if (!URL.canParse(key) || new URL(key).href !== key) {
+        throw new Error(
+          `[experimental modules] Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
+        );
+      }
 
-      const entry = sources[key];
-      const { source, options } = typeof entry === "string" ? { source: entry } : entry;
       active.push(key);
       try {
         const result = await evaluateDocument(
           {
-            source,
+            source: entry,
             options: {
               parseFrontmatter,
               disableRuntimeCache,
-              ...options,
-              modules,
-              scope: { ...options?.scope },
               mdxOptions: { ...mdxOptions, baseUrl: key },
             },
           },
           prepareDependencies,
         );
         if ("error" in result) throw result.error;
-        modules[key] = result.mod;
+        prepared[key] = result.mod;
       } finally {
         active.pop();
       }
     }
-  }
 
-  return evaluateDocument(
-    {
-      ...root,
-      options: { ...root.options, modules, mdxOptions: { ...mdxOptions, baseUrl: rootUrl } },
-    },
-    prepareDependencies,
-  );
+    const modules = new Proxy(prepared, {
+      getOwnPropertyDescriptor(target, key) {
+        return (
+          Reflect.getOwnPropertyDescriptor(target, key) ??
+          (Object.hasOwn(entries, key) ? { configurable: true } : undefined)
+        );
+      },
+      get(target, key): unknown {
+        if (Object.hasOwn(target, key)) return Reflect.get(target, key) as unknown;
+        if (preloaded.has(key)) {
+          const namespace = preloaded.get(key);
+          preloaded.delete(key);
+          return namespace;
+        }
+        const entry: unknown = Reflect.get(entries, key);
+        if (typeof entry === "string") {
+          throw new Error(
+            `[experimental modules] No preloaded module for ${JSON.stringify(key)}`,
+          );
+        }
+        return entry;
+      },
+    });
+    return { modules };
+  };
 }

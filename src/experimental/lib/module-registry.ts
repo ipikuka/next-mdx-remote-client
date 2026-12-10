@@ -7,7 +7,7 @@ import type { ModuleNamespace, Modules, RunMdxOptions } from "./types.js";
 
 // Recognize the compiler's declaration only after leading comments and string
 // directives. The same line inside an authored template literal is ordinary code.
-export function readModuleBinding(compiledSource: string): string | undefined {
+export function readModuleBinding(compiledSource: string, scope: object): string | undefined {
   const prologue =
     /\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*');/y;
   let start = 0;
@@ -24,6 +24,12 @@ export function readModuleBinding(compiledSource: string): string | undefined {
     const binding = declaration?.[1];
     if (!binding || trailer?.[1] !== `v1 binding=${binding}`) {
       throw new Error("[experimental modules] Incompatible compiled MDX module artifact");
+    }
+    const conflict = [binding, "runMdxOptions"].find((key) => Object.hasOwn(scope, key));
+    if (conflict) {
+      throw new Error(
+        `[experimental modules] Scope conflicts with a generated module resolver binding: ${JSON.stringify(conflict)}`,
+      );
     }
     return binding;
   }
@@ -77,7 +83,7 @@ export function createModuleResolution(modules: Modules | undefined) {
   return { resolveStatic, resolveDynamic };
 }
 
-function isNamespaceObject(value: unknown): value is ModuleNamespace {
+export function isNamespaceObject(value: unknown): value is ModuleNamespace {
   return (
     value !== null &&
     typeof value === "object" &&

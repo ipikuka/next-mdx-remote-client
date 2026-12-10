@@ -6,10 +6,11 @@
 // @vitest-environment node
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import type { VFile } from "vfile";
 
-import { evaluateWithMdxModules } from "../src/experimental/rsc/prepare-modules.js";
+import type { Modules as CsrModules } from "../src/experimental/csr/index.js";
+import { evaluate, MDXRemote, type Modules } from "../src/experimental/rsc/index.js";
 
 const rootUrl = new URL("https://content.example/docs/root");
 
@@ -20,64 +21,59 @@ it("prepares a reachable graph once and reuses the same namespace in both branch
 import * as left from "./left";
 import * as right from "./nested/right";
 import * as external from "./preloaded";
+import { executed } from "tracker";
 export { left, right, external };
 export const run = executed("root");
 `;
   const left = `
 import * as shared from "./shared";
+import { executed } from "tracker";
 export { shared };
 export const run = executed("left");
 `;
   const right = `
 import * as shared from "../shared";
+import { executed } from "tracker";
 export { shared };
 export const run = executed("right");
 `;
-  const shared = 'export const run = executed("shared");';
+  const shared = 'import { executed } from "tracker";\nexport const run = executed("shared");';
   const external = { value: 42 };
   const lookupExternal = vi.fn(function (this: object) {
-    expect(this).toBe(preloaded);
+    expect(this).toBe(modules);
     return external;
   });
   const lookupUnused = vi.fn(() => {
     throw new Error("unused module must not be read");
   });
-  const preloaded = Object.create(null) as Record<string, object>;
-  Object.defineProperty(preloaded, "https://content.example/docs/preloaded", {
+  const sharedUrl = "https://content.example/docs/shared";
+  const modules = {
+    tracker: { executed },
+    "https://content.example/docs/left": left,
+    "https://content.example/docs/nested/right": right,
+    [sharedUrl]: shared,
+    "https://content.example/docs/unused": "import './would-fail';",
+  } satisfies Modules;
+  Object.defineProperty(modules, "https://content.example/docs/preloaded", {
     get: lookupExternal,
   });
-  Object.defineProperty(preloaded, "then", { get: lookupUnused });
+  Object.defineProperty(modules, "then", { get: lookupUnused });
+  Object.freeze(modules);
 
-  const result = await evaluateWithMdxModules(
-    {
-      source: rootSource,
-      options: {
-        modules: preloaded,
-        scope: { executed },
-        mdxOptions: {
-          remarkPlugins: [
-            () => (_tree: unknown, file: VFile) => {
-              compiled(String(file));
-            },
-          ],
-        },
+  const result = await evaluate({
+    source: rootSource,
+    options: {
+      modules,
+      mdxOptions: {
+        baseUrl: rootUrl,
+        remarkPlugins: [
+          () => (_tree: unknown, file: VFile) => {
+            compiled(String(file));
+          },
+        ],
       },
     },
-    rootUrl,
-    {
-      "https://content.example/docs/left": { source: left, options: { scope: { executed } } },
-      "https://content.example/docs/nested/right": {
-        source: right,
-        options: { scope: { executed } },
-      },
-      "https://content.example/docs/shared": {
-        source: shared,
-        options: { scope: { executed } },
-      },
-      "https://content.example/docs/preloaded": "import './would-fail';",
-      "https://content.example/docs/unused": "import './would-fail';",
-    },
-  );
+  });
   if (result.error) throw result.error;
   expect(compiled.mock.calls.flat()).toEqual([rootSource, left, shared, right]);
   expect(executed.mock.calls.flat()).toEqual(["shared", "left", "right", "root"]);
@@ -88,15 +84,14 @@ export const run = executed("right");
   expect(leftNamespace).toHaveProperty("default", expect.any(Function));
   expect(lookupExternal).toHaveBeenCalledOnce();
   expect(lookupUnused).not.toHaveBeenCalled();
-  expect(Object.hasOwn(preloaded, "https://content.example/docs/shared")).toBe(false);
+  expect(modules[sharedUrl]).toBe(shared);
+  expectTypeOf(modules).not.toMatchTypeOf<CsrModules>();
 });
 
 it("uses document-local data and preserves the imported default, props, components and layout", async () => {
   const childUrl = "https://content.example/docs/nested/child";
-  const childScope = { label: "Child scope" };
-  const result = await evaluateWithMdxModules(
-    {
-      source: `---
+  const result = await evaluate({
+    source: `---
 title: Root frontmatter
 ---
 
@@ -106,49 +101,46 @@ export { Child, details };
 ## {frontmatter.title} {label}
 
 <Child title="Passed prop" components={childComponents} />`,
-      options: {
-        parseFrontmatter: true,
-        scope: {
-          label: "Root scope",
-          childComponents: {
-            h1: ({ children }: { children?: ReactNode }) => createElement("h3", null, children),
-          },
+    options: {
+      parseFrontmatter: true,
+      mdxOptions: { baseUrl: rootUrl },
+      scope: {
+        label: "Root scope",
+        childComponents: {
+          h1: ({ children }: { children?: ReactNode }) => createElement("h3", null, children),
         },
       },
-    },
-    rootUrl,
-    {
-      [childUrl]: {
-        source: `---
+      modules: {
+        [childUrl]: `---
 title: Child frontmatter
 ---
 
-export const details = { title: frontmatter.title, label, base: import.meta.url };
+export const details = { title: frontmatter.title, label: typeof label, base: import.meta.url };
 export default function Layout({ children }) { return <aside>{children}</aside>; }
 
-# {frontmatter.title} {label} {props.title}`,
-        options: { scope: childScope },
+# {frontmatter.title} {props.title}`,
       },
     },
-  );
+  });
   if (result.error) throw result.error;
   expect(result.frontmatter).toEqual({ title: "Root frontmatter" });
   expect(result.scope.label).toBe("Root scope");
   expect(result.mod.details).toEqual({
     title: "Child frontmatter",
-    label: "Child scope",
+    label: "undefined",
     base: childUrl,
   });
   expect(result.mod.default).toBe(result.content.type);
   const html = renderToStaticMarkup(result.content);
   expect(html).toContain("<h2>Root frontmatter Root scope</h2>");
-  expect(html).toContain("<aside><h3>Child frontmatter Child scope Passed prop</h3></aside>");
+  expect(html).toContain("<aside><h3>Child frontmatter Passed prop</h3></aside>");
 });
 
 it("reports a circular dependency back to the root, even when the root is absent from the source map", async () => {
   const childUrl = "https://content.example/docs/child";
-  const result = await evaluateWithMdxModules({ source: 'import "./child";' }, rootUrl, {
-    [childUrl]: 'import "./root";',
+  const result = await evaluate({
+    source: 'import "./child";',
+    options: { modules: { [childUrl]: 'import "./root";' }, mdxOptions: { baseUrl: rootUrl } },
   });
   expect(result.error?.message).toContain(
     `Circular MDX dependency: ${rootUrl.href} -> ${childUrl} -> ${rootUrl.href}`,
@@ -161,15 +153,15 @@ it("prepares new module objects per call and does not prepare dynamic-only sourc
     source: `import * as shared from "./shared";
 export { shared };
 export const load = () => import("./dynamic");`,
+    options: {
+      mdxOptions: { baseUrl: rootUrl },
+      modules: {
+        "https://content.example/docs/shared": "export const value = {};",
+        "https://content.example/docs/dynamic": 'import "./would-fail";',
+      },
+    },
   };
-  const sources = {
-    "https://content.example/docs/shared": "export const value = {};",
-    "https://content.example/docs/dynamic": 'import "./would-fail";',
-  };
-  const [first, second] = await Promise.all([
-    evaluateWithMdxModules(root, rootUrl, sources),
-    evaluateWithMdxModules(root, rootUrl, sources),
-  ]);
+  const [first, second] = await Promise.all([evaluate(root), evaluate(root)]);
   if (first.error) throw first.error;
   if (second.error) throw second.error;
   expect(first.mod.shared).not.toBe(second.mod.shared);
@@ -177,4 +169,60 @@ export const load = () => import("./dynamic");`,
   await expect(load()).rejects.toThrow(
     'No preloaded module for "https://content.example/docs/dynamic"',
   );
+});
+
+it("requires a root base URL only when a raw source is reached statically", async () => {
+  const rawUrl = "https://content.example/docs/child";
+  const namespace = { default: "Literal default value" };
+  const modules = {
+    [rawUrl]: "# Child",
+    "unused-alias": "Invalid raw search key",
+    pkg: namespace,
+  };
+  const loaded = await evaluate({
+    source:
+      'import * as pkg from "pkg";\nexport { pkg };\nexport const load = () => import("pkg");',
+    options: {
+      modules: new Proxy(modules, {
+        ownKeys() {
+          throw new Error("registry entries must not be enumerated");
+        },
+      }),
+    },
+  });
+  expect(loaded.error).toBeUndefined();
+  expect(loaded.mod.pkg).toBe(namespace);
+  await expect((loaded.mod.load as () => Promise<unknown>)()).resolves.toBe(namespace);
+
+  const result = await evaluate({
+    source: `import ${JSON.stringify(rawUrl)};`,
+    options: { modules },
+  });
+  expect(result.error?.message).toContain(
+    "A valid mdxOptions.baseUrl is required to prepare MDX source",
+  );
+});
+
+it.each(["child-alias", "https://CONTENT.example/docs/child"])(
+  "rejects the reached raw source key %s unless it is a canonical URL",
+  async (key) => {
+    const result = await evaluate({
+      source: `import ${JSON.stringify(key)};`,
+      options: { modules: { [key]: "# Child" }, mdxOptions: { baseUrl: rootUrl } },
+    });
+    expect(result.error?.message).toContain(
+      `Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
+    );
+  },
+);
+
+it("renders raw source modules through the experimental MDXRemote entry point", async () => {
+  const content = await MDXRemote({
+    source: 'import Child from "./child";\n\n<Child />',
+    options: {
+      modules: { "https://content.example/docs/child": "# Imported child" },
+      mdxOptions: { baseUrl: rootUrl },
+    },
+  });
+  expect(renderToStaticMarkup(content)).toBe("<h1>Imported child</h1>");
 });

@@ -35,17 +35,7 @@ type JsxDevRuntime = {
  * @returns keys and values of the object
  */
 function prepareConstruction(compiledSource: string, options: RunOptions) {
-  const binding = readModuleBinding(compiledSource);
-  if (binding) {
-    const conflict = [binding, "runMdxOptions"].find((key) =>
-      Object.hasOwn(options.scope, key),
-    );
-    if (conflict) {
-      throw new Error(
-        `[experimental modules] Scope conflicts with a generated module resolver binding: ${JSON.stringify(conflict)}`,
-      );
-    }
-  }
+  const binding = readModuleBinding(compiledSource, options.scope);
   const constructionScope = {
     runMdxOptions: {
       useMDXComponents: options.mdxOptions?.useMDXComponents,

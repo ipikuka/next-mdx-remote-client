@@ -4,10 +4,12 @@
  */
 
 import { compile } from "../lib/compile.js";
+import { readModuleBinding } from "../lib/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
+import { prepareModules, type PrepareDependencies } from "./prepare-modules.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 
 /**
@@ -20,20 +22,24 @@ export async function evaluate<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
 >(props: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  return evaluateDocument<TFrontmatter, TScope>(props);
+  const { options } = props;
+  const prepareDependencies =
+    options?.modules === undefined
+      ? undefined
+      : prepareModules(options.modules, options, evaluateDocument);
+  return evaluateDocument<TFrontmatter, TScope>(props, prepareDependencies);
 }
 
 /** Evaluates one document and optionally prepares its static registry dependencies. */
-export async function evaluateDocument<
+async function evaluateDocument<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
 >(
   { source, options = {}, components = {} }: EvaluateProps<TScope>,
-  prepareDependencies?: (dependencies: readonly string[]) => Promise<void>,
+  prepareDependencies?: PrepareDependencies,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
     mdxOptions = {},
-    modules,
     disableExports,
     disableImports,
     disableRuntimeCache,
@@ -58,17 +64,21 @@ export async function evaluateDocument<
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
 
-    if (prepareDependencies) await prepareDependencies(staticDependencies);
+    const code = String(compiledSource);
+    if (prepareDependencies && staticDependencies.length > 0) readModuleBinding(code, scope);
+
+    const modules =
+      prepareDependencies && (await prepareDependencies(staticDependencies)).modules;
 
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
     const { Content, mod } = disableImports
-      ? runSync(String(compiledSource), {
+      ? runSync(code, {
           modules,
           frontmatter,
           scope,
           disableRuntimeCache,
         })
-      : await runAsync(String(compiledSource), {
+      : await runAsync(code, {
           modules,
           mdxOptions: { baseUrl },
           frontmatter,

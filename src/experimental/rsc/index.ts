@@ -5,9 +5,10 @@
 
 export { MDXRemote } from "./MDXRemote.js";
 export { evaluate } from "./evaluate.js";
-export type { Modules, ModuleNamespace } from "../lib/types.js";
+export type { ModuleNamespace } from "../lib/types.js";
 
 export type {
+  Modules,
   MDXRemoteProps,
   MDXRemoteOptions,
   EvaluateProps,
