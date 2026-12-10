@@ -96,7 +96,7 @@ async function evaluateDocument<
     return {
       content: <div className="mdx-empty" />,
       mod: {},
-      frontmatter: frontmatter as TFrontmatter,
+      frontmatter,
       scope,
       error: error as Error,
     };

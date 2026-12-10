@@ -107,7 +107,7 @@ export type HydrateProps = {
    */
   frontmatter?: Record<string, unknown>;
   /**
-   * Indicates whether or not the frontmatter should be parsed out of the MDX. Defaults to false.
+   * Values available as variables in the compiled MDX.
    */
   scope?: Record<string, unknown>;
   /**

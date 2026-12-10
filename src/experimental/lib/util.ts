@@ -116,20 +116,13 @@ export function passVfileDataIntoScope(
     vfileDataIntoScope.forEach((field) => {
       if (typeof field === "string") {
         scope[field] = data[field];
-      } else if (
-        // type-coverage:ignore-next-line
-        Object.prototype.hasOwnProperty.call(field, "name") &&
-        // type-coverage:ignore-next-line
-        Object.prototype.hasOwnProperty.call(field, "as")
-      ) {
+      } else if (Object.hasOwn(field, "name") && Object.hasOwn(field, "as")) {
         scope[field.as] = data[field.name];
       }
     });
   } else if (
-    // type-coverage:ignore-next-line
-    Object.prototype.hasOwnProperty.call(vfileDataIntoScope, "name") &&
-    // type-coverage:ignore-next-line
-    Object.prototype.hasOwnProperty.call(vfileDataIntoScope, "as")
+    Object.hasOwn(vfileDataIntoScope, "name") &&
+    Object.hasOwn(vfileDataIntoScope, "as")
   ) {
     scope[vfileDataIntoScope.as] = data[vfileDataIntoScope.name];
   }

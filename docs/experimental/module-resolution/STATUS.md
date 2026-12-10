@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR6.1A GREEN, pending maintainer acceptance.** The maintainer accepted MR6. Experimental compiler plugin composition is centralized, and the three internal passes and artifact handling now have separate modules. **Next stage: MR6.1B**, focused optimization evaluation before MR7.
+**MR6.1C GREEN, pending maintainer acceptance.** The maintainer accepted MR6.1A at `8914fe8` and approved the MR6.1B audit. The safe cleanup strengthened CSR isolation coverage and simplified experimental code. **Next stage: MR7**, benchmark and performance/memory audit.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -32,6 +32,8 @@ The entries below record results at the time of each stage. Paths beginning with
 - MR5H replaced the demo's manual MDX entries with automatic Turbopack source discovery.
 - MR6 verified that discovered child MDX can resolve plugin-generated imports against discovered media namespaces while preserving public URLs.
 - MR6.1A separated experimental compiler passes and artifact handling while preserving the existing behavior and quality gates.
+- MR6.1B separated safe cleanup from candidates that require MR7 measurements.
+- MR6.1C completed the approved cleanup and strengthened the emitted CSR graph checks.
 
 ## MR4B compiler contract
 
@@ -240,3 +242,12 @@ Suggested documentation commit `docs(experimental): record discovered MDX and me
 - Preparation shares an invocation-local target and creates a Proxy and a prefetched-entry Map per document. Map entries are deleted as execution consumes them. Measure allocation and retained heap for nested graphs and exported functions that use dynamic resolution. Evaluate lazy allocation for empty lookups while preserving getter behavior, namespace identity and dynamic lookup semantics.
 
 Suggested commit `refactor(experimental): separate compiler plugin and artifact responsibilities`.
+
+## MR6.1C safe experimental cleanup
+
+- The experimental CSR graph test now rejects emitted `lib/plugins/` paths and compiler-only packages and their subpaths. It retains the existing compiler file and Node builtin checks.
+- Removed the unused internal `PrepareProps` type and the unreferenced experimental `getFrontmatter` copy, which had no package export. Removed the redundant RSC frontmatter assertion, used `Object.hasOwn` for explicit VFile field mappings, and corrected the CSR `scope` documentation. Public exports, serialized artifacts, runtime behavior and stable sources were preserved.
+- `npm run build` passed with 100% type coverage (4188/4188). `tsc --noEmit` and `npm run lint` passed. One full `npm test` run passed all 351 tests, including the seven isolation tests. npm lifecycle hooks were disabled to avoid implicit packing. No consumer validation or benchmarks ran.
+- The [MR7 benchmark plan](ROADMAP.md#benchmark-plan-mr7-formerly-b03) records the measurement candidates from MR6.1B. The cleanup made no performance changes.
+
+Suggested commit `refactor(experimental): tighten CSR isolation and remove unused code`.

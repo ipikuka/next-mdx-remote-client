@@ -152,18 +152,34 @@ it("keeps the emitted stable and experimental JavaScript trees isolated", () => 
 });
 
 it("keeps the compiler and Node builtins out of the emitted experimental CSR graph", () => {
+  const compilerOnlyPackages = [
+    "@babel/code-frame",
+    "@mdx-js/mdx",
+    "remark-mdx-remove-esm",
+    "serialize-error",
+    "unified",
+    "vfile",
+    "vfile-matter",
+  ];
   const visited = new Set<string>();
   const pending = [resolve(experimentalDist, "csr/index.js")];
   for (const file of pending) {
     if (visited.has(file)) continue;
     visited.add(file);
     expect(inside(file, experimentalDist), file).toBe(true);
-    expect(relative(experimentalDist, file), file).not.toMatch(
+    const relativeFile = relative(experimentalDist, file).replaceAll(sep, "/");
+    expect(relativeFile, file).not.toMatch(
       /(?:^|\/)(?:compile|prepare|serialize|module-provenance|module-resolution|module-specifier)\.js$/,
     );
+    expect(relativeFile, file).not.toMatch(/^lib\/(?:plugins\/|util\.js$)/);
     for (const specifier of importsFrom(file)) {
       expect(isBuiltin(specifier), `${file} -> ${specifier}`).toBe(false);
-      expect(specifier, file).not.toBe("@mdx-js/mdx");
+      expect(
+        compilerOnlyPackages.some(
+          (name) => specifier === name || specifier.startsWith(`${name}/`),
+        ),
+        `${file} -> ${specifier}`,
+      ).toBe(false);
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));
       if (specifier.startsWith("next-mdx-remote-client/experimental/")) {
         const name = specifier.split("/").at(-1);

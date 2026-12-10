@@ -7,20 +7,9 @@ import type {
   CompileOptions as OriginalCompileOptions,
   RunOptions as OriginalRunOptions,
 } from "@mdx-js/mdx";
-import type { Compatible, VFile } from "vfile";
+import type { VFile } from "vfile";
 
 import type { MDXContent, MDXModule } from "./mdx-types.js";
-
-export type PrepareProps = {
-  /**
-   * the markdown or mdx source.
-   */
-  source: Compatible;
-  /**
-   * Indicates whether or not the frontmatter should be parsed out of the MDX. Defaults to false.
-   */
-  parseFrontmatter?: boolean;
-};
 
 export type PrepareResult<TFrontmatter = Record<string, unknown>> = {
   /**
