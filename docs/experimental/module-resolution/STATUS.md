@@ -1,0 +1,209 @@
+# Milestone status and validation history
+
+**MR5G.6 GREEN and maintainer-accepted.** Commit `aaea98a` is on `experimental`. The installed `3.1.0-beta.0` tarball passed the mixed-registry consumer demo in development and production. **Next implementation stage: MR5H**, consumer discovery of raw MDX sources for the existing experimental RSC `modules` API.
+
+The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
+
+The entries below record results at the time of each stage. Paths beginning with `../nmrc-module-resolution/` are relative to the repository root. See [RESEARCH-INDEX.md](RESEARCH-INDEX.md) for the independent MR2A–F PoCs and the offline MR3C.1/C.2 results, which did not establish live compiler/build/browser compatibility. [CURRENT-SPEC.md](CURRENT-SPEC.md) records the accepted contracts.
+
+## Progress log (append after each stage)
+
+- MR4A skeleton: accepted on 2026-12-09 at `c5a25e0`. The maintainer reported GREEN without local commands or counts. The temporary bootstrap and skeleton validation scripts were retired during MR4B review.
+- MR4B implemented and validated against installed MDX 3.1.1 on Node 24.22.3.
+- MR4C wired optional preloaded namespaces into the experimental RSC and CSR APIs.
+- MR4D added four targeted lifecycle and cache regression tests.
+- MR4E built, inspected and installed the exact local tarball in a disposable package verification directory.
+- MR5A installed the existing tarball in a real Next.js consumer and verified six basic import scenarios.
+- MR5B added five relative import and document base URL scenarios to the existing consumer.
+- MR5C added explicit Turbopack image module examples and separate public image examples.
+- MR5D added a recursive image discovery demo using Turbopack's eager glob support.
+- MR5E reproduced a compiler compatibility issue with the real media plugin and verified public URL preservation.
+- MR5E.1 extended the existing experimental resolver to lower supported late import declarations.
+- MR5E.2 and MR5E.3 repacked the accepted compiler and verified real media rendering through the installed tarball.
+- MR5F verified URL rewrites and combined plugin ordering against the same installed tarball.
+- MR5G.1 verified bundler-compiled local MDX modules from remote MDX and recorded the subsequent research stages.
+- MR5G.2 verified manual dependency preparation with the current NMRC evaluation results and shared compiler options.
+- MR5G.3A exposed the complete experimental MDX module and removed the loader-free demo adapter.
+- MR5G.3B added internal collection of static registry dependency keys.
+- MR5G.3C verified loader-free MDX module preparation in the experimental RSC implementation.
+- MR5G.4 verified direct Turbopack loader integration and documented the limits of plugin configuration.
+- MR5G.5 compared the four verified approaches and proposed two RSC API shapes for maintainer review.
+- MR5G.6 unified experimental RSC module inputs and validated the mixed registry in the installed consumer.
+
+## MR4B compiler contract
+
+- Compiler-local Unified plugins capture source ESTree after user rehype, observe MDX lowering before user recma, and rewrite surviving imports after user recma. Only proven generated static awaits are removed. Original destructuring, re-exports and layout shape are retained. A user recma plugin can replace the entire lowered import with a literal URL. Unproven imports, partial rewrites and mutated helper nodes produce compile errors.
+- Static root-relative, document-relative and protocol-relative specifiers require a usable `mdxOptions.baseUrl` and emit one canonical URL key. Bare packages, package subpaths, aliases and absolute URL strings keep their exact keys. The test suite compares these keys against the actual helper emitted by MDX 3.1.1. Markdown image and HTML URL references keep their ordinary URL behavior.
+- The compiler emits one collision-checked lexical `const` initialized from `arguments[0].moduleResolution`. The adapter receives `resolveStatic(key)` for static keys and `resolveDynamic(value, effectiveBaseUrl)` for dynamic imports. The effective base is the compiler's configured URL string or the incoming runtime base from MDX's binding. Dynamic normalization, coercion and rejection belong to MR4C at invocation. Authored awaits and the upstream `import.meta.url` guard are retained when used.
+- The final line `/* nmrc:experimental:modules:v1 binding=<identifier> */` identified a transformed artifact without shifting existing generated lines or changing serialization fields. The compiler allocated the name from the final AST alone. MR4C added artifact and scope checks before function construction, including scope populated from VFile data or changed after serialization.
+
+## MR4B validation
+
+- `node_modules/.bin/vitest --pool=forks run tests/test.experimental-module-compiler.spec.ts --reporter=dot` passed 33 tests.
+- `npm run build` passed with 100% type coverage (3492/3492). `npx --no-install tsc --noEmit` passed.
+- `npm test` passed 318 tests in 26 files (40 ESM, 278 other), including seven permanent experimental isolation tests. The local npm configuration disables pre/post lifecycle scripts, and the build was run separately.
+- The permanent suite covered published export targets, API independence, imports-free rendering parity, cache independence, bidirectional emitted import isolation and compiler/Node dependency exclusion from experimental CSR. During the review, a read-only Git comparison against v3.0.0 replaced the retired worktree path allowlist and showed that stable tracked source, existing tests and workflows matched. Package and lockfile matched MR4A HEAD.
+- `npm run lint` passed in a clean copy containing repository files and the new tests. In the active worktree, the same command reported 77 errors in the regenerated `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`. The directory has no tracked files or project script references. It reappeared after deletion and its sender points to the Microsoft GitHub Copilot App Modernization MCP server package. The regenerated tooling files were left in place. The only lint configuration change applies the existing hydration exception to experimental `hydrateLazy.tsx`.
+- On 2026-12-10, after the first disable attempt, the directory still reappeared during lint. The build, TypeScript check and all 318 tests passed again.
+- After the maintainer uninstalled the extension, the local directory was removed again. `npm run lint` passed in the active worktree with exit code 0. A separate follow-up confirmed `.github/modernize/` was still absent and stable isolation checks passed.
+
+Suggested commit `feat(experimental): lower MDX imports to registry lookups`.
+
+## MR4C runtime contract
+
+- MR4C introduced namespace-only `options.modules` in experimental RSC and `modules` on the experimental CSR synchronous and lazy entry points, with `Modules` and `ModuleNamespace` types. The object type accepted namespace imports and interface-typed exports without an index signature. Runtime lookup rejected primitive values, functions, arrays and Promises recognized in its realm without reading `then`. The serializer kept its existing result shape. MR5G.6 widened only the RSC input.
+- The runtime reads the MR4B artifact trailer and checks the corresponding resolver declaration and scope names before function construction. Each marked execution receives its own adapter. Static resolution checks the exact own registry key and returns the original namespace. Dynamic resolution coerces and resolves keys at invocation and uses normal Promise assimilation. The runtime preserves authored awaits and the existing sync, async and deferred execution paths.
+- The RSC and CSR examples used actual `import * as` namespace objects. The adapter preserved bundler exports without default wrapping, asset-specific processing or namespace normalization. Consumer bundler evidence was added in MR5.
+
+## MR4C validation
+
+- Compiler and runtime Vitest suites passed 46 tests, including 13 new runtime tests. The permanent isolation suite passed 7 tests separately.
+- `npm run build` passed with 100% type coverage (3669/3669). `npx --no-install tsc --noEmit` and `npm run lint` passed.
+- `npm test` passed 331 tests in 27 files (40 ESM and 291 other). The build was run separately because the local npm configuration disables pre/post lifecycle scripts.
+- The emitted stable and experimental graphs remained isolated. Experimental CSR does not reach the compiler or Node builtins. Stable source, original tests and workflows matched v3.0.0. Package and lockfile matched MR4B HEAD.
+
+Suggested commit `feat(experimental): resolve MDX imports from preloaded modules`.
+
+## MR4D validation
+
+- The new lifecycle suite verifies overlapping RSC requests with distinct namespaces, constructor reuse and cache opt-out, sync recovery after a registry getter throws, eager rerender state and registry replacement, and lazy registry replacement before idle with post-idle error recovery. Stable registry references do not trigger another lookup on rerender.
+- The MR4C runtime tests and permanent isolation suite already covered namespace identity and callable `then` exports, exact own keys, artifact errors, sync CSR registry isolation and emitted import boundaries. The cache and idle scheduler implementations matched their stable counterparts byte for byte, whose existing tests covered eviction and scheduling.
+- The experimental lifecycle, runtime and isolation suites passed 24 tests. `npm test` passed 335 tests in 28 files (40 ESM and 295 other).
+- `npm run build` passed with 100% type coverage (3669/3669). `npx --no-install tsc --noEmit` and `npm run lint` passed. Read-only Git checks confirmed no production source, stable tests, workflows or package metadata changed in MR4D.
+- This stage recorded package-level tests. See the MR5 entries for the later consumer checks and their specific scope.
+
+Suggested commit `test(experimental): cover module registry lifecycle and cache isolation`.
+
+## MR4E local distribution evidence
+
+- Artifact `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0.tgz` (78,823 bytes, 203 files). The package version remains `3.1.0-beta.0`.
+- SHA-256 `ec0ac2c7fc2b4c2fa6e3e79d8f9231686488b978b8fd7653e00c8643262350fe`.
+- npm integrity `sha512-45oUCd2CgALp0KPh/62nzhW58Nrs8ZbRF7uKyH9WpxmVB7m+hUD9YpWVqK/uJIHLfsnuo/t701cSjOUNCWKQGQ==`. The recomputed digest matched both npm pack reports and the installation lockfile.
+- `npm pack --dry-run --json` and the actual pack produced the same inventory. The tar entries contain only `package.json`, `LICENSE`, `README.md` and emitted JavaScript, declarations and their maps under `dist/`. Every archived file matched the build or package metadata on disk. The inventory excludes development scripts, tests, agent instructions, skills and research archives.
+- Verified all five stable export keys and three experimental export keys, including their JavaScript and declaration targets. The packaged stable export mappings, `main` and `types` match v3.0.0. All eight specifiers imported successfully in Node and resolved to their declared `.d.ts` paths in TypeScript.
+- Installed the exact tarball with npm in a disposable verification directory. The install lockfile recorded the tarball path, version and matching integrity, and all installed files matched the archive byte for byte. The installed experimental CSR and RSC entry points preserved the same preloaded ESM namespace reference in smoke tests.
+- `npm run build` passed with 100% type coverage (3669/3669). `npx --no-install tsc --noEmit`, `npm run lint` and `npm test` passed (335 tests). Git verified that the source, package metadata and workflows matched MR4D HEAD. The maintainer accepted this distribution check, and the consumer was created in MR5A. MR4E required no project commit.
+
+## MR5A basic RSC consumer
+
+- The Next.js App Router app lives at `../nmrc-module-resolution/apps/next`. It uses the existing `file:../../artifacts/next-mdx-remote-client-3.1.0-beta.0.tgz`, Next.js 16.5.1 with Turbopack, React and React DOM 19.3.1, date-fns 4.4.0 and TypeScript 6.0.3.
+- The demo runs the experimental RSC `evaluate` API on each request and exposes the MDX source and registry keys alongside the result. Chrome verified all six cases in development and production. The results were the imports-free paragraph, `2026-01-15` from the bare package, `Ocak` from the locale subpath, `49` from a relative TypeScript utility, `Release: beta` from the application alias and `Squared quantity: 36` from components, scope and modules together.
+- Consumer TypeScript and `npm run build` passed. Headless Chrome passed 6/6 with `npm run dev` and 6/6 with the built app served by `npm run start`. The production route is server-rendered on demand. The validation servers were stopped after the checks.
+- The consumer uses local namespace imports and existing module keys. No package rebuild, source changes, `@next/mdx`, image imports, discovery or CSR work was needed. Continue only after maintainer review.
+
+## MR5B relative imports and baseUrl
+
+- The existing Next.js demo preserves the six MR5A cases and shows the module URL reference, each case's MDX source, document base URL and registry key. The document bases and one shared namespace key derive from the page's `import.meta.url`. Documents at different depths use `./math.ts` and `../../math.ts` to reach the same entry. The explicit root-relative specifier uses the canonical URL's pathname.
+- The missing-base case supplies that same registry and displays an expected compilation error only when the diagnostic identifies the missing `mdxOptions.baseUrl` for `./math.ts`.
+- `npm run build` passed. Chrome checked only the five new cases in development and production. The successful outputs were `64`, `81`, `100` and `121`, followed by the expected diagnostic. The existing development server was kept running.
+- The consumer excludes generated Next.js directories from automatic TypeScript file discovery. Next's `next-env.d.ts` imports the declarations for the current mode, avoiding duplicate `LayoutProps` declarations when both generated directories exist. NMRC source and dependencies were unchanged.
+- Turbopack statically traced the string alias of `import.meta.url` in the two-argument URL constructor and tried to resolve the synthetic MDX document path as an asset. Passing a URL object constructed from `import.meta.url` keeps the document URL derivation at runtime. The production build passed, and Chrome verified the same `file:` reference to `app/page.tsx` and canonical `app/demos/math.ts` key in both modes. All five MR5B scenarios passed again with the derived URLs.
+
+## MR5C real Turbopack image imports
+
+- The existing demo adds four cards. A real PNG outside `public/` is imported into the application as a namespace. The experimental RSC evaluator resolves that namespace through a demo key, an application alias and a relative specifier with an `import.meta.url` based document URL. MDX passes the bundler-generated default export directly to `next/image` via `components`. The namespace case also uses the generated blur placeholder.
+- The separate PNG in `public/` is used by ordinary Markdown image syntax and a JSX `img` in one card without a registry. The two PNGs are distinct fixtures in their final locations. The app uses Next.js built-in image handling.
+- `npm run build` passed with Turbopack and TypeScript. Headless Chrome verified the four new cards in both development and production. All five rendered image URLs returned HTTP 200 with image content in each mode. The three imports rendered the same hashed static asset through Next.js Image with intrinsic dimensions of 320 × 192. Both public references served `/public-landscape.png` directly.
+- The installed NMRC tarball and prior demo scenarios were retained. No NMRC source or dependency changes were needed. MR5D added automatic asset discovery.
+
+## MR5D automatic asset discovery
+
+- On Next.js 16.5.1, the consumer used `import.meta.glob("./assets/discovered/**/*.png", { eager: true })`. The initial demo used an `import.meta.url`-derived base for both the registry keys and MDX. MR5E separated the discovery module base from the document's `baseUrl`. The map kept the original namespaces and passed their generated default metadata to `next/image`. The gallery rendered relative MDX imports for the discovered files.
+- Headless Chrome on the running dev server rendered `alpine/cover.png` (240 × 144) and `coast/nested/cover.png` (208 × 128) with distinct canonical keys and bundled image URLs. Adding `forest/deeper/new.png` (224 × 136) made it appear on the same server without changing application code, the glob or registry configuration.
+- `npm run build` passed with Turbopack and TypeScript. Chrome and the rendered image requests verified all three images in the production build. The eager glob is scoped to PNG files in the demo directory. Development discovered the file while running, and production picked it up in the next build.
+- Prior demos, package dependencies and NMRC sources were left unchanged. The targeted checks exercised the new discovery card only.
+
+## MR5E media plugin compatibility
+
+- The consumer normalizes glob keys against the module that calls `import.meta.glob()`. It supplies the URL of the individual MDX document separately as `mdxOptions.baseUrl`. The plugin demo uses `app/content/media.mdx` as its document base and the existing discovery registry for the relative cases.
+- Added `recma-mdx-import-media@1.2.7` to the consumer. A direct MDX compiler check confirmed that both relative Markdown and JSX media references generate a top-level default `ImportDeclaration` after MDX's function-body lowering. The installed NMRC compiler reports `a recma plugin introduced a raw module declaration` before registry lookup, so preservation of bundler image metadata through the plugin is blocked.
+- The production build passed. Chrome reproduced both expected compile errors in development and production. With the plugin enabled, public Markdown and JSX image URLs stayed at `/public-landscape.png`, required no registry entry and returned HTTP 200 in both modes. Only the three new cards were exercised.
+- The original proposal was to validate late, top-level default imports and lower them through the existing synchronous registry lookup. A native `img` expects a URL string, and a direct `components.img = Image` substitution failed TypeScript. MR5E.1 implemented generic late import lowering and MR5E.2/E.3 verified rendering through an application adapter.
+- MR5E itself made no NMRC implementation or tarball changes.
+
+## MR5E.1 generic late imports
+
+- The recma order remains observer, user plugins, resolver. The existing resolver accepts top-level default, named, namespace, mixed and side-effect imports inserted before the function-body return. It canonicalizes string specifiers with the existing base URL rules and uses one synchronous registry lookup per declaration. It preserves execution order and the directive prologue, and creates the resolver binding and artifact marker when a late import is the only import. Existing lowered-import provenance checks still apply.
+- Late imports with attributes or unsupported placement and late raw exports produce compiler errors. The change does not depend on the media plugin.
+- The compiler suite passed 38 tests. `npm run build` passed with 100% type coverage (3889/3889). TypeScript and ESLint passed. `npm test` passed 340 tests with npm lifecycle hooks disabled to avoid packing.
+- A direct check of the built compiler with the consumer's installed `recma-mdx-import-media@1.2.7` lowered relative Markdown and JSX imports and preserved the public URL. MR5E.1 left image rendering and consumer installation to MR5E.2/E.3.
+
+Suggested commit `fix(experimental): resolve late recma imports through the registry`.
+
+## MR5E.2 and MR5E.3 media rendering
+
+- Packed the accepted build as `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr5e.1.tgz` and installed that file in the Next.js consumer. The package version remains `3.1.0-beta.0`.
+- The consumer keeps `recma-mdx-import-media@1.2.7` first and uses `recma-mdx-html-override@1.1.7` for `img` so the same typed component receives both Markdown and JSX images. The component passes the original `StaticImageData` to `next/image` and renders native URL strings as `img`. Relative cases use the existing discovery registry. Public cases need no registry.
+- The consumer production build passed. Chrome verified only the three media plugin cards in development and production. The Markdown image rendered at its intrinsic 240 × 144 and the JSX image at 208 × 128. Their distinct hashed image sources returned HTTP 200. Both public image elements kept `/public-landscape.png`, which also returned HTTP 200.
+- The stage changed consumer code and dependencies only. Previously accepted NMRC regression and integrity checks were not repeated.
+
+## MR5F change-imports compatibility
+
+- Added `recma-mdx-change-imports@1.2.8` to the Next.js consumer. With `pathname: "/"`, the plugin replaces the authored relative default import with the string `/public-landscape.png`. In the mixed document, that replacement coexists with `resolveStatic("date-fns")` and the artifact marker.
+- The combined demo runs `recma-mdx-import-media` before `recma-mdx-change-imports`. The first emits a late image import for the relative Markdown and JSX references. The second replaces it with the same public URL, leaving no media import for registry resolution.
+- `npm run build` passed. Chrome verified the three new cards in development and production. The mixed example rendered `2026-01-15`, and the native image URLs in all three cases resolved to `/public-landscape.png` with HTTP 200. No compatibility issue was observed for the tested forms.
+- NMRC source and the installed tarball were unchanged. No repack or NMRC regression run was needed.
+
+## MR5G.1 MDX-to-MDX imports
+
+- The existing consumer uses `@next/mdx@16.5.1` with its MDX 3.1.1 peer dependencies for ordinary static namespace imports of four local `.mdx` files. Next.js compiles the imported modules, while the installed experimental NMRC `evaluate` continues to compile the remote document. The app uses one `@next/mdx` configuration for local files and keeps the default page extensions. The production build has no MDX routes.
+- The four new cards verify a default component with explicit named exports (`category` and `formatEdition`), a relative import from a document-specific `baseUrl`, a nested local MDX import, a default MDX layout wrapping remote content, and imported component props and provider precedence. Explicit ESM exports are used as authored. No frontmatter or implicit metadata export is involved.
+- The local MDX provider comes from the consumer's `mdx-components.tsx`. An imported component uses that provider by default and uses the explicitly supplied `components` prop when present. The remote document's separate `components` mapping applies to its own content.
+- `npm run build`, including TypeScript, passed. Chrome verified the four new cards in development and production. Consumer TypeScript explicitly included the ambient `mdx` declarations for the static imports. The existing tarball and NMRC sources were retained.
+
+## MR5G.2 loader-free MDX-to-MDX imports
+
+- The consumer evaluates the child source first and places its exact `mod` object in the parent and remote document registries. The parent consumes explicit named exports and a named child component. The remote document also imports a named layout authored in the child.
+- The child, parent and remote source share one `mdxOptions` configuration, with a separate canonical `baseUrl` for each document. The shared HTML override plugin applies to both the remote and the imported default content. Browser output confirmed that the remote and imported content each receive their intended component mapping.
+- At MR5G.2, `mod` contained named exports. The consumer used `cloneElement` to expose a default for the parent namespace and forward props and components, then prepared and registered dependencies manually. MR5G.3A removed that adapter. Frontmatter stayed separate unless explicitly exported by the document.
+- The consumer build passed, including TypeScript. Chrome verified the three new cards in development and production using the installed API. The earlier `@next/mdx` demos were retained, and this stage made no source, dependency or package changes. It did not exercise CSR.
+
+## MR5G.3A experimental MDX module object
+
+- Successful experimental RSC evaluation and eager or ready lazy hydration retain the compiled module, including its original `default` component. The component is the same reference used to construct the existing `content` element. Error and pending lazy results keep an empty `mod`. The success, error and pending types reflect the availability of the default.
+- Targeted tests verified component reference identity, reuse through the registry with caller props and component overrides, retained layout behavior, and lazy readiness. The runtime suite passed 15 tests. `npm run build` passed with 100% type coverage (3917/3917). TypeScript, ESLint and all 342 tests passed.
+- Packed and installed `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr5g.3a.tgz`. The loader-free consumer uses `parent.mod` directly as the registry namespace. The consumer build passed, and Chrome verified three affected cards in both development and production. The package version remains `3.1.0-beta.0`.
+- Stable API, implementation and package metadata stayed unchanged. Dependency collection and automatic preparation followed in MR5G.3B and MR5G.3C.
+
+Suggested commit `feat(experimental): expose the compiled MDX default in module results`.
+
+## MR5G.3B compiler dependency collection
+
+- The existing final recma transform collects canonical keys where it emits static registry lookups. The internal `compile()` result returns the keys in first-use order, deduplicated per compilation. It includes supported authored import and re-export forms and surviving late imports. Dynamic imports and declarations removed or replaced by recma plugins do not contribute keys. Collection uses the existing traversal and URL resolution for all specifiers.
+- Compiled code, VFile data and the public serialization result retained their previous formats. Stable implementation and package metadata stayed unchanged. MR5G.3C and MR5G.6 used the collected keys for source matching and preparation.
+- The compiler suite passed 39 tests. Build passed with 100% type coverage (3935/3935). TypeScript and ESLint passed. The full suite passed 343 tests with npm lifecycle hooks disabled to avoid packing.
+
+Suggested commit `feat(experimental): collect static registry dependency keys`.
+
+## MR5G.3C internal automatic MDX module preparation
+
+- The internal prototype accepted a root document URL and a separate canonical source map. It reused the compiler and runtime, prepared each reachable static dependency once per call, preserved shared namespace and default component identity, and reported cycles with their URL chains. In that two-map prototype, preloaded entries took precedence over sources with the same key. MR5G.6 replaced the separate inputs with one registry.
+- The prototype verified shared `mdxOptions`, per-document URLs, frontmatter and scope, and authored props and component overrides through MDX layouts. Dynamic-only source preparation and CSR integration were outside the experiment. The public API and serialization contract stayed unchanged in this stage.
+- Build passed with 100% type coverage (4081/4081). TypeScript and ESLint passed. All 347 tests passed, including four targeted preparation tests, with npm lifecycle hooks disabled to skip packing.
+
+Suggested commit `feat(experimental): prepare reachable MDX modules for RSC`.
+
+## MR5G.4 direct `@mdx-js/loader` integration
+
+- The existing consumer uses Next.js 16.5.1 (the stable npm release at validation) and `@mdx-js/loader` 3.1.1. Its `*.mdx` Turbopack rule emits `*.js` for `content/loader/` only. `@next/mdx` remains scoped to the previous `app/content/` demos. The new fixtures match only the direct loader rule. Next.js still exposes the existing demo page and no MDX routes.
+- The remote NMRC card consumes the imported parent namespace and an explicit named export from its nested child. The parent's relative imports pick up the child and a separate MDX layout. The rendered card shows props forwarded through both components and demonstrates `components` overriding Markdown emphasis in the child.
+- The loader rule and NMRC share the serializable `{ format: "mdx" }` option from `lib/mdx-options.mjs`. The loader emits an ESM program, while NMRC compiles a function body and applies its runtime settings separately. The existing recma HTML override remains on the NMRC side of the demo.
+- All three plugin hooks accept function plugins in the loader itself. Turbopack rejects those functions in loader options, and the bare loader rejects package-name strings and tuples in all three hooks. The installed `@next/mdx` loader adapter resolves these names before forwarding options. Direct configuration is enough for basic MDX modules, but it cannot share an NMRC plugin pipeline under Turbopack without an adapter that resolves names.
+- The targeted card rendered in headless Chrome on `npm run dev` and `npm run start`. `npm run build` passed with TypeScript. The earlier `@next/mdx` provider still rendered in both environments. The consumer used its existing NMRC tarball and dependencies. No NMRC sources were modified, no package was rebuilt, and NMRC regressions were not rerun.
+
+Suggested consumer commit `feat(consumer): add direct Turbopack MDX loader demo`.
+
+## MR5G.5 architecture and developer experience review
+
+- `@next/mdx` fits local MDX authored as ESM and provides Next.js provider wiring and a plugin-name adapter. The direct loader also produces local ESM, but Turbopack rejects function-valued options and the bare loader cannot resolve plugin names. Both perform the local MDX work in the bundler. Manual `evaluate().mod` composition shares NMRC compiler options and works with source strings, with dependency ordering and registration left to the caller.
+- The review considered `options.mdxSources` and a separate `evaluateWithMdxModules(props, mdxSources)` export. Both would have used the existing root `mdxOptions.baseUrl` and returned the existing evaluation result. The maintainer instead selected the unified `modules` option implemented in MR5G.6.
+- This review performed no implementation or new validation. The deferred research items are listed in ROADMAP.
+
+## MR5G.6 unified RSC modules and automatic MDX preparation
+
+- Experimental `evaluate` and `MDXRemote` accept namespace objects and raw MDX strings through the existing `modules` option. The RSC `Modules` type describes both. CSR and runtime registry types remain namespace-only, and serialization is unchanged.
+- The MR5G.3C dependency walk prepares reachable static MDX sources once per call. A reached source key must be canonical, and the root base is required when automatic preparation begins. Child documents use their own keys as `baseUrl` and share root compiler options. The caller's registry and preloaded namespace identities are preserved. Dynamic-only source entries are not prepared. Binding and scope conflicts are checked before preparation can read imports.
+- `npm run build` passed with 100% type coverage (4172/4172). TypeScript and ESLint passed. The ESM suite passed 40 tests and the remaining suite passed 311 tests, including eight targeted preparation cases. Lifecycle hooks were disabled to avoid implicit packing during tests.
+- Packed `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr5g.6.tgz` and installed it in the existing consumer. The production build passed with TypeScript. Chrome verified the new card in development and production, including `date-fns`, nested raw MDX and its named exports, a shared recma rule, and a real image namespace passed to Next Image with its dimensions intact.
+
+Suggested commit `feat(experimental): accept raw MDX in the RSC modules registry`.

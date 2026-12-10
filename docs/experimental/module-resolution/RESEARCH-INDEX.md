@@ -1,0 +1,29 @@
+# Research index and evidence handling
+
+Historical research, PoCs and the separate source and result ZIPs remain in the [local evidence directory](../../../archive/nmrc-module-resolution-handoff/evidence/). Links to the archive refer to Git-ignored, local-only material. A fresh Git clone does not contain these files. Consult them only for a specific historical question. Use `unzip -l` or `unzip -p` for targeted reads, and keep any necessary extraction in an authorized scratch directory away from the source tree. [CURRENT-SPEC.md](CURRENT-SPEC.md) governs accepted decisions and [STATUS.md](STATUS.md) records real-package validation.
+
+| Evidence | Findings |
+|---|---|
+| [Initial brief (local)](../../../archive/nmrc-module-resolution-handoff/evidence/original-project-brief.txt) | Original goal and v3 stable architecture; older branch plan, public API proposals superseded. |
+| MR2A | 12 tests; 68 compiler cases, 66 compiled, 2 parser failures. Generated awaits vs authored position, ESM lowering, helper shape and layout. |
+| MR2B | 42 cumulative tests, async static/dynamic transformation. |
+| MR2C | 66 cumulative tests, sync lowering and provenance. |
+| MR2D | 95 cumulative tests, 136 replay cases, 27 independent runtime cases. Boxed static namespace avoids then assimilation; sync static now needs no box; dynamic then assimilation native-like; identifier var risk; strict plugin ownership. |
+| MR2E | 6 registry Node, 8 browser tests, Vite dev/prod user logs, compiler excluded from client bundle, lazy literal chunks and namespace identity. |
+| MR2F + testfix1 | Actual RSC Client Component references, sync/async, HTTP isolation, Turbopack/Webpack dev/prod, 16 browser tests, 11 validation stages, 14 audit assertions. Original build failed TS declarations; testfix1 TS6 and ambient types solved. |
+| MR3C.1 | Reported 11/11 runtime, 68/68 archived AST expected outcomes (37 transformed, 6 unchanged, 21 expected missing baseUrl, 4 known upstream issues), 4 simulated plugin checks. No live results. Relative requires baseUrl, root mapping candidate, plugin removal support. |
+| MR3C.2 | Reported 12/12 bridge/media AST tests, including late media imports, glob key normalization and exclusion of public image URLs. The archive did not verify live glob or plugin behavior. The installed consumer supplied that evidence in MR5D–F. |
+| MR4A | Bootstrap and skeleton tests, with maintainer-reported GREEN. Both temporary scripts were retired during MR4B. See STATUS for the permanent isolation suite and its results. |
+
+Paths such as `src/mr2c/provenance.mjs`, `src/mr2d/{compile,transform,runtime,replay,capture}.mjs`, `src/mr3c1/{compile,specifier,runtime}.mjs`, `src/mr3c1/plugins/transform.mjs`, `src/mr3c2/plugins/media-resolution.mjs` and `src/mr3c2/compile.mjs` are entries inside the local ZIPs. MR2E/F and MR3C.1/C.2 contain historical consumer fixtures. The original multi-ZIP PoC used MR2A as the base and layered B/C/D/E/F/testfix1 and later C.1/C.2 on top. The [historical research notes (local)](../../../archive/nmrc-module-resolution-handoff/evidence/nmrc-module-resolution-research-and-future-work.md) preserve the original async loader protocol, namespace and RSC observations, benchmark notes and superseded implementation proposals.
+
+Reference repositories (read only, outside authorized writes):
+- https://github.com/ipikuka/next-mdx-remote-client (stable v3.0.0)
+- https://github.com/ipikuka/next-mdx-remote-client/discussions/13
+- https://github.com/ipikuka/next-mdx-remote-client/issues/4#issuecomment-3446513874
+- https://github.com/talatkuyuk/nextjs-nmrc-import-in-mdx
+- https://github.com/talatkuyuk/nextjs-nmrc-import-in-mdx-export
+- https://github.com/talatkuyuk/next-mdx-remote-client-consumers
+- https://github.com/talatkuyuk/next-mdx-remote-client-benchmarks
+
+For later compatibility questions, prefer the installed compiler, plugin and bundler versions and the relevant package or consumer evidence. The historical notes about glob and context APIs do not establish compatibility outside the configurations documented in STATUS.
