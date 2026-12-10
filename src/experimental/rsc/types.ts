@@ -7,7 +7,7 @@ import type { EvaluateOptions as OriginalEvaluateOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
-import type { Modules } from "../lib/types.js";
+import type { ModuleResult, Modules } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -91,15 +91,11 @@ type EvaluateMdxOptions = Omit<
 export type EvaluateResult<
   TFrontmatter = Record<string, unknown>,
   TScope = Record<string, unknown>,
-> = {
+> = ModuleResult & {
   /**
    * React element that renders the MDX source using the component names mapping object.
    */
   content: React.JSX.Element;
-  /**
-   * An object which holds any value that is exported from the MDX file.
-   */
-  mod: Record<string, unknown> | { [key: string]: never };
   /**
    * the parsed frontmatter found in the MDX source if parseFrontmatter is set to true.
    */
@@ -109,11 +105,6 @@ export type EvaluateResult<
    *
    */
   scope: TScope;
-  /**
-   * The error object if construction of the compiled source is failed, or
-   * compilation of the source is failed due to MDX syntax error.
-   */
-  error?: Error;
 };
 
 export type MDXRemoteProps = Prettify<

@@ -6,11 +6,12 @@
 import { MDXProvider, useMDXComponents } from "@mdx-js/react";
 
 import { runSync } from "../lib/run.js";
-import type { RunResult } from "../lib/types.js";
+import type { EmptyModule, RunResult } from "../lib/types.js";
 
 import type { HydrateProps } from "./types.js";
 
-type ExecutionResult = RunResult & { error?: Error };
+type ExecutionResult =
+  RunResult | { Content: RunResult["Content"]; mod: EmptyModule; error: Error };
 
 /** Runs the compiled source independently of the component mapping. */
 export function executeMDXSync(

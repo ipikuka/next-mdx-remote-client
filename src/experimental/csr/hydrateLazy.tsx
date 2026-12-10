@@ -7,8 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { scheduleIdle } from "./idle-scheduler.js";
 import { executeMDXSync, renderMDXContent } from "./hydrate-shared.js";
+import type { EmptyModule } from "../lib/types.js";
 
 import type { HydrateResult, HydrateProps } from "./types.js";
+
+type PendingHydration = { content: React.JSX.Element; mod: EmptyModule; error?: undefined };
 
 /**
  * Executes and renders compiled MDX lazily in the browser
@@ -22,7 +25,7 @@ export function hydrateLazy({
   components,
   disableParentContext,
   disableRuntimeCache = false,
-}: HydrateProps): HydrateResult {
+}: HydrateProps): HydrateResult | PendingHydration {
   const [isReadyToRender, setIsReadyToRender] = useState(typeof window === "undefined");
 
   useEffect(() => scheduleIdle(() => setIsReadyToRender(true)), []);
@@ -44,9 +47,11 @@ export function hydrateLazy({
     };
   }
 
-  const { Content, mod, error } = result;
-  const content = renderMDXContent(Content, components, disableParentContext);
-
   // since lazy, need to wrap with a div to preserve the same markup structure that was SSR'd
-  return { content: <div>{content}</div>, mod, error };
+  const content = (
+    <div>{renderMDXContent(result.Content, components, disableParentContext)}</div>
+  );
+  return "error" in result
+    ? { content, mod: result.mod, error: result.error }
+    : { content, mod: result.mod, error: undefined };
 }

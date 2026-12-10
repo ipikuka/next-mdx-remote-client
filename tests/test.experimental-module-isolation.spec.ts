@@ -80,7 +80,7 @@ it("preserves imports-free serialization, hydration and component output", async
   const hydrated = experimentalCSR.hydrate(experimental);
   expect(stableHydrated.error).toBeUndefined();
   expect(hydrated.error).toBeUndefined();
-  expect(hydrated.mod).toEqual(stableHydrated.mod);
+  expect(hydrated.mod).toEqual({ ...stableHydrated.mod, default: hydrated.content.type });
   expect(hydrated.mod.answer).toBe(42);
   const html = renderToStaticMarkup(hydrated.content);
   expect(html).toContain("Hello World");
@@ -98,7 +98,7 @@ it("preserves imports-free RSC evaluation", async () => {
   const experimental = await experimentalRSC.evaluate(options());
   expect(stable.error).toBeUndefined();
   expect(experimental.error).toBeUndefined();
-  expect(experimental.mod).toEqual(stable.mod);
+  expect(experimental.mod).toEqual({ ...stable.mod, default: experimental.content.type });
   expect(experimental.frontmatter).toEqual(stable.frontmatter);
   expect(renderToStaticMarkup(experimental.content)).toBe(renderToStaticMarkup(stable.content));
 });

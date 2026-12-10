@@ -7,7 +7,7 @@ import type { CompileOptions as OriginalCompileOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
-import type { Modules } from "../lib/types.js";
+import type { ModuleResult, Modules } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -129,19 +129,11 @@ export type HydrateProps = {
   disableRuntimeCache?: boolean;
 };
 
-export type HydrateResult = {
+export type HydrateResult = ModuleResult & {
   /**
    * React element that renders the MDX compiled source using the component names mapping object.
    */
   content: React.JSX.Element;
-  /**
-   * An object which holds any value that is exported from the MDX file.
-   */
-  mod: Record<string, unknown> | { [key: string]: never };
-  /**
-   * The error object if construction of the compiled source is failed.
-   */
-  error?: Error;
 };
 
 export type MDXClientProps = Prettify<

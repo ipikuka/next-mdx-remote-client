@@ -4,19 +4,25 @@
  */
 
 import { createRequire } from "node:module";
-import { render, within } from "@testing-library/react";
+import { act, render, renderHook, within } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
-import { expect, it, vi } from "vitest";
+import { expect, expectTypeOf, it, vi } from "vitest";
 import type { VFile } from "vfile";
 
 import * as heading from "./context/experimental-namespace.js";
 import { serialize as stableSerialize } from "../src/csr/serialize.js";
-import { hydrate, MDXClient, MDXClientLazy } from "../src/experimental/csr/index.js";
+import {
+  hydrate,
+  hydrateLazy,
+  MDXClient,
+  MDXClientLazy,
+} from "../src/experimental/csr/index.js";
 import type { Modules, ModuleNamespace } from "../src/experimental/csr/index.js";
 import { serialize } from "../src/experimental/csr/serialize.js";
 import { evaluate, MDXRemote } from "../src/experimental/rsc/index.js";
-import type { Modules as RSCModules } from "../src/experimental/rsc/index.js";
+import type { MDXContent, Modules as RSCModules } from "../src/experimental/rsc/index.js";
 
 async function serializeSource(source: string, baseUrl?: URL | string) {
   const result = await serialize({ source, options: { mdxOptions: { baseUrl } } });
@@ -71,7 +77,12 @@ it("uses canonical URL keys without alternate raw root or relative lookups", asy
   };
   const result = hydrate({ ...artifact, modules });
   expect(result.error).toBeUndefined();
-  expect(result.mod).toEqual({ local: heading, root: jsxRuntime, cdn: heading });
+  expect(result.mod).toEqual({
+    local: heading,
+    root: jsxRuntime,
+    cdn: heading,
+    default: result.content.type,
+  });
   const wrongRoot = hydrate({
     ...artifact,
     modules: { "https://example.test/docs/heading": heading, "/heading": jsxRuntime },
@@ -114,6 +125,8 @@ it("reports missing registries and keeps modules optional for imports-free docum
   const artifact = await serializeSource('import "missing";');
   for (const modules of [undefined, {}]) {
     const result = hydrate({ ...artifact, modules });
+    if (!result.error) throw new Error("Expected an unresolved module error");
+    expectTypeOf(result.mod.default).toEqualTypeOf<undefined>();
     expect(result.error?.message).toContain('No preloaded module for "missing"');
     expect(result.mod).toEqual({});
     expect(renderToStaticMarkup(result.content)).toBe('<div class="mdx-empty"></div>');
@@ -125,6 +138,67 @@ it("reports missing registries and keeps modules optional for imports-free docum
     options: { disableImports: true },
   });
   expect(removed.error).toBeUndefined();
+});
+
+it("imports the actual compiled RSC default with its layout and the caller's props and components", async () => {
+  const local = await evaluate({
+    source: `export const label = "Named export";
+export default function Layout({ children }) { return <aside>{children}</aside>; }
+
+# {props.title ?? "Original"}`,
+    components: { h1: ({ children }) => <h2>{children}</h2> },
+  });
+  if (local.error) throw local.error;
+  expectTypeOf(local.mod.default).toEqualTypeOf<MDXContent>();
+  expect(local.mod.default).toBeTypeOf("function");
+  expect(local.mod.default).toBe(local.content.type);
+  expect(renderToStaticMarkup(local.content)).toBe("<aside><h2>Original</h2></aside>");
+
+  const imported = await evaluate({
+    source: `import Local, { label } from "local";
+
+{label}
+
+<Local title="Imported" components={localComponents} />`,
+    options: {
+      modules: { local: local.mod },
+      scope: {
+        localComponents: {
+          h1: ({ children }: { children?: ReactNode }) => <h3>{children}</h3>,
+        },
+      },
+    },
+  });
+  expect(imported.error).toBeUndefined();
+  const html = renderToStaticMarkup(imported.content);
+  expect(html).toContain("Named export");
+  expect(html).toContain("<aside><h3>Imported</h3></aside>");
+});
+
+it("exposes the compiled default from eager and ready lazy hydration", async () => {
+  const artifact = await serializeSource("export const answer = 42;\n\n# Hydrated");
+  const hydrated = hydrate(artifact);
+  if (hydrated.error) throw hydrated.error;
+  expectTypeOf(hydrated.mod.default).toEqualTypeOf<MDXContent>();
+  expect(hydrated.mod.default).toBe(hydrated.content.type);
+
+  const requestIdle = vi.fn<(callback: IdleRequestCallback) => number>(() => 1);
+  vi.stubGlobal("requestIdleCallback", requestIdle);
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  try {
+    const { result, unmount } = renderHook(() => hydrateLazy(artifact));
+    expectTypeOf(result.current.mod.default).toEqualTypeOf<MDXContent | undefined>();
+    expect(result.current.mod).toEqual({});
+    const [[idle]] = requestIdle.mock.calls;
+    act(() => idle({ didTimeout: false, timeRemaining: () => 10 }));
+    const wrapper = result.current.content as ReactElement<{ children: ReactElement }>;
+    expect(result.current.mod.default).toBe(wrapper.props.children.type);
+    expect(result.current.mod.answer).toBe(42);
+    expect(renderToStaticMarkup(wrapper)).toBe("<div><h1>Hydrated</h1></div>");
+    unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("reports invalid registries and entries without calling loaders", async () => {

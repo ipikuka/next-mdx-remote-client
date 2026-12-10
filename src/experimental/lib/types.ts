@@ -9,7 +9,7 @@ import type {
 } from "@mdx-js/mdx";
 import type { Compatible, VFile } from "vfile";
 
-import type { MDXContent } from "./mdx-types.js";
+import type { MDXContent, MDXModule } from "./mdx-types.js";
 
 export type PrepareProps = {
   /**
@@ -99,7 +99,15 @@ export type RunResult = {
   /**
    * An object which holds any value that is exported from the MDX file.
    */
-  mod: {
-    [key: string]: unknown;
-  };
+  mod: MDXModule;
 };
+
+export type EmptyModule = Record<string, never> & { default?: undefined };
+
+export type ModuleResult =
+  | {
+      /** Named exports and the compiled default component. */
+      mod: MDXModule;
+      error?: undefined;
+    }
+  | { mod: EmptyModule; error: Error };
