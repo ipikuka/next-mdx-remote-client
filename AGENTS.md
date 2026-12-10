@@ -41,6 +41,22 @@ Maintain high reasoning quality while minimizing unnecessary token consumption.
 - Stop at the requested milestone boundary.
 - Never sacrifice correctness, type safety, test coverage, or architectural integrity to save tokens.
 
+## Proportional Engineering
+
+Apply these principles in every subsequent stage.
+
+- Match the depth of analysis, implementation and validation to the complexity and risk of the work.
+- Keep routine operations such as copying files, running `npm pack` and installing dependencies simple. Use the verification required by the task and its risks.
+- Reserve deep reasoning for complex architecture, algorithms, compiler, runtime and lifecycle problems.
+- Reuse successful, accepted checks and decisions. Revisit them only when new evidence or a changed requirement gives a concrete reason.
+- When production code is unchanged, run only the regression checks justified by the current task.
+- Use straightforward terminal commands when they are sufficient. Create temporary scripts or test infrastructure only when the work requires them.
+- Perform file-by-file comparisons, checksum verification and integrity checks only when a concrete problem, risk or task requirement calls for them.
+- Favor direct implementations and avoid unnecessary abstractions, overengineering and defensive code.
+- Remove temporary development tools once their purpose is fulfilled.
+- Keep reports concise, clear and focused on outcomes.
+- Preserve production code quality, type safety and required test coverage while using context and tokens efficiently.
+
 ## Milestone Reporting
 
 At the end of each implementation milestone, explicitly report:

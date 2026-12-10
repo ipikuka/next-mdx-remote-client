@@ -5,7 +5,7 @@
 
 // @vitest-environment node
 import { compile as compileMdx } from "@mdx-js/mdx";
-import type { Program } from "estree-jsx";
+import type { ImportDeclaration, Program } from "estree-jsx";
 import type { Root } from "hast";
 import { jsx, jsxs, Fragment } from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,6 +14,7 @@ import { VFile } from "vfile";
 import { describe, expect, it } from "vitest";
 
 import { serialize } from "../src/experimental/csr/serialize.js";
+import { hydrate } from "../src/experimental/csr/hydrate.js";
 import { compile } from "../src/experimental/lib/compile.js";
 import type { CompileOptions } from "../src/experimental/lib/types.js";
 import { evaluate } from "../src/experimental/rsc/evaluate.js";
@@ -404,6 +405,125 @@ export const nested = () => import(import("inner"));
     expect(execute<{ image: string }>(code, {}).image).toBe("/assets/logo.png");
   });
 
+  it("resolves late imports through the runtime even without authored imports", async () => {
+    const imports: ImportDeclaration[] = [];
+    await compileMdx(
+      [
+        'import only from "./default";',
+        'import { named as aliased } from "named";',
+        'import * as entire from "namespace";',
+        'import first, { named as second } from "mixed";',
+        'import copy, * as same from "mixed";',
+        'import "/effect";',
+      ].join("\n"),
+      {
+        outputFormat: "program",
+        jsx: true,
+        recmaPlugins: [
+          recma((tree) => {
+            imports.push(...tree.body.filter((node) => node.type === "ImportDeclaration"));
+          }),
+        ],
+      },
+    );
+    const result = await serialize({
+      source:
+        'export const _nmrcModules = "authored";\nexport const values = [only, aliased, entire, first, second, copy, same];',
+      options: {
+        mdxOptions: {
+          baseUrl: new URL("https://example.test/docs/page.mdx"),
+          recmaPlugins: [
+            recma((tree) => {
+              tree.body.unshift(...imports);
+            }),
+          ],
+        },
+      },
+    });
+    if ("error" in result) throw result.error;
+    expect(result.compiledSource).toMatch(/^"use strict";\nconst _nmrcModules1 =/);
+    expect(result.compiledSource.match(marker)?.[1]).toBe("_nmrcModules1");
+    expect(result.compiledSource).not.toMatch(/\bawait\b|_resolveDynamicMdxSpecifier/);
+
+    const namespace = { named: 3, default: 4 };
+    const calls: string[] = [];
+    const modules = new Proxy(
+      {
+        "https://example.test/docs/default": { default: 1 },
+        named: { named: 2 },
+        namespace,
+        mixed: namespace,
+        "https://example.test/effect": {},
+      },
+      {
+        get(target, key, receiver) {
+          calls.push(String(key));
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    const hydrated = hydrate({ ...result, modules });
+    expect(hydrated.error).toBeUndefined();
+    const values = hydrated.mod.values as unknown[];
+    expect(values).toEqual([1, 2, namespace, 4, 3, 4, namespace]);
+    expect(values[2]).toBe(namespace);
+    expect(values[6]).toBe(namespace);
+    expect(calls).toEqual([
+      "https://example.test/docs/default",
+      "named",
+      "namespace",
+      "mixed",
+      "mixed",
+      "https://example.test/effect",
+    ]);
+  });
+
+  it("keeps late imports in execution order with authored imports", async () => {
+    const code = await compileSource('import "first";\nimport "last";', {
+      mdxOptions: {
+        recmaPlugins: [
+          recma((tree) => {
+            const first = tree.body.findIndex(
+              (node) =>
+                node.type === "ExpressionStatement" &&
+                node.expression.type === "AwaitExpression",
+            );
+            expect(first).toBeGreaterThan(0);
+            tree.body.splice(first + 1, 0, {
+              type: "ImportDeclaration",
+              specifiers: [],
+              attributes: [],
+              source: { type: "Literal", value: "middle" },
+            });
+          }),
+        ],
+      },
+    });
+    const calls: string[] = [];
+    execute(code, { first: {}, middle: {}, last: {} }, undefined, calls);
+    expect(calls).toEqual(["first", "middle", "last"]);
+    expect(code).not.toMatch(/\bawait\b|_resolveDynamicMdxSpecifier|_importMetaUrl/);
+  });
+
+  it("requires a document base URL for a late relative import", async () => {
+    await expect(
+      compileSource("# Heading", {
+        mdxOptions: {
+          recmaPlugins: [
+            recma((tree) => {
+              tree.body.unshift({
+                type: "ImportDeclaration",
+                specifiers: [],
+                attributes: [],
+                source: { type: "Literal", value: "./late" },
+              });
+            }),
+          ],
+        },
+      }),
+    ).rejects.toThrow(/valid mdxOptions.baseUrl.*"\.\/late"/);
+  });
+
   it.each([
     [
       "cloned import",
@@ -413,13 +533,43 @@ export const nested = () => import(import("inner"));
       /unproven import/,
     ],
     [
-      "raw import",
+      "late import after the function-body return",
       recma((tree) => {
         tree.body.push({
           type: "ImportDeclaration",
           specifiers: [],
           attributes: [],
           source: { type: "Literal", value: "late" },
+        });
+      }),
+      /late imports must be unique top-level declarations before the function-body return/,
+    ],
+    [
+      "late import with attributes",
+      recma((tree) => {
+        tree.body.unshift({
+          type: "ImportDeclaration",
+          specifiers: [],
+          attributes: [
+            {
+              type: "ImportAttribute",
+              key: { type: "Identifier", name: "type" },
+              value: { type: "Literal", value: "json" },
+            },
+          ],
+          source: { type: "Literal", value: "late" },
+        });
+      }),
+      /late value import with a string specifier and no attributes/,
+    ],
+    [
+      "late raw re-export",
+      recma((tree) => {
+        tree.body.unshift({
+          type: "ExportAllDeclaration",
+          source: { type: "Literal", value: "late" },
+          exported: null,
+          attributes: [],
         });
       }),
       /raw module declaration/,

@@ -8,13 +8,16 @@
 import { isDeepStrictEqual } from "node:util";
 import type { CompileOptions } from "@mdx-js/mdx";
 import type {
+  AssignmentProperty,
   AwaitExpression,
   CallExpression,
   Identifier,
+  ImportDeclaration,
   ImportExpression,
   Literal,
   Node,
   Program,
+  VariableDeclarator,
 } from "estree-jsx";
 import type { Root } from "hast";
 import type { Plugin } from "unified";
@@ -34,6 +37,74 @@ import { resolveStaticSpecifier } from "./module-specifier.js";
 
 const identifier = (name: string): Identifier => ({ type: "Identifier", name });
 const literal = (value: string | number | null): Literal => ({ type: "Literal", value });
+
+function isDirective(node: Node): boolean {
+  return (
+    node.type === "ExpressionStatement" &&
+    node.expression.type === "Literal" &&
+    typeof node.expression.value === "string"
+  );
+}
+
+function resolutionCall(
+  binding: string,
+  method: "resolveStatic" | "resolveDynamic",
+  args: CallExpression["arguments"],
+): CallExpression {
+  return {
+    type: "CallExpression",
+    callee: {
+      type: "MemberExpression",
+      object: identifier(binding),
+      property: identifier(method),
+      computed: false,
+      optional: false,
+    },
+    arguments: args,
+    optional: false,
+  };
+}
+
+function lowerLateImport(
+  node: ImportDeclaration,
+  lookup: CallExpression,
+): Program["body"][number] {
+  const { loc, range } = node;
+  if (!node.specifiers.length)
+    return { type: "ExpressionStatement", expression: lookup, loc, range };
+
+  const declarations: VariableDeclarator[] = [];
+  const properties: AssignmentProperty[] = [];
+  let namespace: Identifier | undefined;
+  for (const specifier of node.specifiers) {
+    const { local } = specifier;
+    if (specifier.type === "ImportNamespaceSpecifier") {
+      if (namespace) unsupported("multiple namespace bindings in a late import");
+      namespace = local;
+      declarations.push({ type: "VariableDeclarator", id: local, init: lookup });
+      continue;
+    }
+    const key =
+      specifier.type === "ImportSpecifier" ? specifier.imported : identifier("default");
+    properties.push({
+      type: "Property",
+      kind: "init",
+      key,
+      value: local,
+      computed: false,
+      method: false,
+      shorthand: key.type === "Identifier" && key.name === local.name,
+    });
+  }
+  if (properties.length) {
+    declarations.push({
+      type: "VariableDeclarator",
+      id: { type: "ObjectPattern", properties },
+      init: namespace ? identifier(namespace.name) : lookup,
+    });
+  }
+  return { type: "VariableDeclaration", kind: "const", declarations, loc, range };
+}
 
 function loweredSpecifier(node: ImportExpression) {
   const call = node.source;
@@ -131,6 +202,8 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   const imports = new Map<ImportExpression, ImportProof>();
   const metaReferences = new Set<Node>();
   visit(tree, (node) => {
+    if (node.type === "ImportDeclaration")
+      unsupported("raw import survived MDX function-body lowering");
     if (node.type === "Identifier" && node.name === metaUrl) metaReferences.add(node);
     if (node.type !== "ImportExpression") return;
     const staticImport = generated.get(node);
@@ -223,10 +296,54 @@ function transform(
   const edits: ((binding: string) => void)[] = [];
   let needsRuntimeBase = false;
 
+  const lateImports = new Set<ImportDeclaration>();
+  for (const node of tree.body) {
+    if (node.type === "ReturnStatement") break;
+    if (node.type === "ImportDeclaration") lateImports.add(node);
+  }
+  if (lateImports.size) {
+    // Plugins can prepend ESM declarations. Retain MDX's directive prologue
+    // when those declarations become executable statements.
+    const firstStatement = tree.body.findIndex(
+      (node) => node.type !== "ImportDeclaration" && !isDirective(node),
+    );
+    const head = tree.body.slice(0, firstStatement < 0 ? undefined : firstStatement);
+    if (head.some((node) => node.type === "ImportDeclaration")) {
+      tree.body = [
+        ...head.filter(isDirective),
+        ...head.filter((node) => node.type === "ImportDeclaration"),
+        ...tree.body.slice(head.length),
+      ];
+    }
+  }
+
   visit(tree, (node, replace) => {
     if (node.type === "Identifier" || node.type === "JSXIdentifier") names.add(node.name);
+    if (node.type === "ImportDeclaration") {
+      if (!lateImports.delete(node)) {
+        unsupported(
+          "late imports must be unique top-level declarations before the function-body return",
+        );
+      }
+      if (
+        typeof node.source.value !== "string" ||
+        node.attributes?.length ||
+        ("assertions" in node && node.assertions != null) ||
+        ("phase" in node && node.phase != null) ||
+        ("importKind" in node && node.importKind != null && node.importKind !== "value")
+      ) {
+        unsupported("expected a late value import with a string specifier and no attributes");
+      }
+      const key = resolveStaticSpecifier(node.source.value, baseUrl, node.source);
+      edits.push((binding) => {
+        const lookup = resolutionCall(binding, "resolveStatic", [
+          { ...literal(key), loc: node.source.loc, range: node.source.range },
+        ]);
+        replace(lowerLateImport(node, lookup));
+      });
+      return;
+    }
     if (
-      node.type === "ImportDeclaration" ||
       node.type === "ExportDefaultDeclaration" ||
       node.type === "ExportNamedDeclaration" ||
       node.type === "ExportAllDeclaration"
@@ -261,23 +378,17 @@ function transform(
     if (key === undefined && baseUrl === undefined) needsRuntimeBase = true;
     edits.push((binding) => {
       const replacement: CallExpression = {
-        type: "CallExpression",
-        callee: {
-          type: "MemberExpression",
-          object: identifier(binding),
-          property: identifier(slot ? "resolveStatic" : "resolveDynamic"),
-          computed: false,
-          optional: false,
-        },
-        // Read the argument at edit time. Its nested imports have already been replaced.
-        arguments:
+        ...resolutionCall(
+          binding,
+          slot ? "resolveStatic" : "resolveDynamic",
+          // Read the argument at edit time, after replacing nested imports.
           key === undefined
             ? [
                 call.arguments[0],
                 baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
               ]
             : [{ ...literal(key), loc: source.loc, range: source.range }],
-        optional: false,
+        ),
         loc: node.loc,
         range: node.range,
       };
@@ -286,27 +397,30 @@ function transform(
     });
   });
 
-  if (!proof) return;
+  if (!proof && !edits.length) return;
 
-  for (const [node, { staticImport }] of proof.imports) {
+  for (const [node, { staticImport }] of proof?.imports ?? []) {
     // A plugin may eliminate an entire import (for example, an asset replaced
     // with a literal URL). A surviving generated await must still be proven.
     if (!seenImports.has(node) && staticImport && seenAwaits.has(staticImport.awaitNode)) {
       unsupported("recma plugin left a partially replaced static import");
     }
   }
-  for (const { node, snapshot } of proof.owned) {
+  for (const { node, snapshot } of proof?.owned ?? []) {
     if (!tree.body.includes(node) || !isDeepStrictEqual(node, snapshot)) {
       unsupported("recma plugin changed an MDX-owned helper");
     }
   }
   let binding = "_nmrcModules";
   for (let suffix = 1; names.has(binding); suffix++) binding = `_nmrcModules${suffix}`;
-  tree.body = tree.body.filter((node) => node !== proof.helper);
-  if (needsRuntimeBase && !proof.basePair.length)
+  const discard = new Set<Node>();
+  if (proof) discard.add(proof.helper);
+  if (needsRuntimeBase && !proof?.basePair.length)
     unsupported("missing MDX runtime baseUrl binding");
-  if (proof.basePair.length) {
-    const remaining = tree.body.filter((node) => !proof.basePair.includes(node));
+  if (proof?.basePair.length) {
+    const remaining = tree.body.filter(
+      (node) => node !== proof.helper && !proof.basePair.includes(node),
+    );
     let usesMetaUrl = false;
     visit({ body: remaining }, (node) => {
       if (node.type === "Identifier" && node.name === metaUrl) {
@@ -318,28 +432,23 @@ function transform(
     // Dynamic resolution needs the base value, but only authored import.meta.url
     // still needs MDX's eager missing-base check.
     if (!usesMetaUrl) {
-      tree.body = needsRuntimeBase
-        ? tree.body.filter((node) => node !== proof.basePair[1])
-        : remaining;
+      if (!needsRuntimeBase) discard.add(proof.basePair[0]);
+      discard.add(proof.basePair[1]);
     }
   }
   for (const edit of edits) edit(binding);
+  if (discard.size) tree.body = tree.body.filter((node) => !discard.has(node));
   visit(tree, (node) => {
-    if (node.type === "ImportExpression")
+    if (node.type === "ImportExpression" || node.type === "ImportDeclaration")
       unsupported("a native import survived transformation");
-    if (node.type === "Identifier" && node.name === specifierHelper) {
+    if (proof && node.type === "Identifier" && node.name === specifierHelper) {
       unsupported("unexpected reference to MDX's specifier helper");
     }
   });
   if (!edits.length) return;
 
   // Retain the directive prologue even if a user plugin inserted directives.
-  const index = tree.body.findIndex(
-    (node) =>
-      node.type !== "ExpressionStatement" ||
-      node.expression.type !== "Literal" ||
-      typeof node.expression.value !== "string",
-  );
+  const index = tree.body.findIndex((node) => !isDirective(node));
   tree.body.splice(index < 0 ? tree.body.length : index, 0, {
     type: "VariableDeclaration",
     kind: "const",
