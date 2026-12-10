@@ -244,3 +244,5 @@ Do not leave the expected user action implicit.
 Keep the report concise and communicate in Turkish.
 
 Stop at the requested milestone boundary.
+
+Remove temporary development tools and artifacts once their purpose is fulfilled.
