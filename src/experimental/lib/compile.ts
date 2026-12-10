@@ -45,7 +45,8 @@ function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions 
 export async function compile(vfile: VFile, options?: CompileOptions): Promise<CompileResult> {
   try {
     const mdxOptions = composeCompileOptions(options);
-    const { rehypePlugins, recmaPlugins, artifactMarker } = moduleResolutionPlugins(mdxOptions);
+    const { rehypePlugins, recmaPlugins, artifactMarker, staticDependencies } =
+      moduleResolutionPlugins(mdxOptions);
     const compiledSource = await compileMDX(vfile, {
       ...mdxOptions,
       rehypePlugins,
@@ -66,6 +67,7 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
 
     return {
       compiledSource,
+      staticDependencies: [...staticDependencies],
     };
   } catch (error: any) {
     throw createFormattedMDXError(error, String(vfile));

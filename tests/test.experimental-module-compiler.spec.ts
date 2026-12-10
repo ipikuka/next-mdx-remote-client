@@ -57,14 +57,18 @@ const recma =
 
 describe("experimental MDX compiler", () => {
   it("lowers all static import bindings synchronously and retains namespace identity", async () => {
-    const code = await compileSource(`
+    const { compiledSource, staticDependencies } = await compile(
+      new VFile(`
 import one, {named as alias} from "both";
 import {named} from "both";
 import two, * as ns from "namespace";
 import * as only from "namespace";
 import "side-effect";
 export const result = [one, alias, named, two, ns, only];
-`);
+`),
+    );
+    const code = String(compiledSource);
+    expect(staticDependencies).toEqual(["both", "namespace", "side-effect"]);
     expect(code).toMatch(marker);
     expect(code).not.toMatch(/await|_resolveDynamicMdxSpecifier|_importMetaUrl/);
     const namespace = { default: "two" };
@@ -86,12 +90,16 @@ export const result = [one, alias, named, two, ns, only];
   });
 
   it("preserves the lowered layout, aliased re-exports and export-star spread", async () => {
-    const code = await compileSource(`
+    const { compiledSource, staticDependencies } = await compile(
+      new VFile(`
 export {default, name as label} from "layout";
 export * from "values";
 
 # Heading
-`);
+`),
+    );
+    const code = String(compiledSource);
+    expect(staticDependencies).toEqual(["layout", "values"]);
     const layout = {
       default: ({ children }: { children: React.ReactNode }) => jsx("main", { children }),
       name: "title",
@@ -398,9 +406,12 @@ export const nested = () => import(import("inner"));
         };
       });
     });
-    const code = await compileSource('import image from "./logo.png";\nexport { image };', {
-      mdxOptions: { recmaPlugins: [replaceAsset] },
-    });
+    const { compiledSource, staticDependencies } = await compile(
+      new VFile('import image from "./logo.png";\nexport { image };'),
+      { mdxOptions: { recmaPlugins: [replaceAsset] } },
+    );
+    const code = String(compiledSource);
+    expect(staticDependencies).toEqual([]);
     expect(code).not.toMatch(/_nmrcModules|_importMetaUrl|_resolveDynamicMdxSpecifier/);
     expect(execute<{ image: string }>(code, {}).image).toBe("/assets/logo.png");
   });
@@ -479,8 +490,52 @@ export const nested = () => import(import("inner"));
   });
 
   it("keeps late imports in execution order with authored imports", async () => {
-    const code = await compileSource('import "first";\nimport "last";', {
+    const { compiledSource, staticDependencies } = await compile(
+      new VFile('import "first";\nimport "last";'),
+      {
+        mdxOptions: {
+          baseUrl: "https://example.test/docs/page.mdx",
+          recmaPlugins: [
+            recma((tree) => {
+              const first = tree.body.findIndex(
+                (node) =>
+                  node.type === "ExpressionStatement" &&
+                  node.expression.type === "AwaitExpression",
+              );
+              expect(first).toBeGreaterThan(0);
+              tree.body.splice(first + 1, 0, {
+                type: "ImportDeclaration",
+                specifiers: [],
+                attributes: [],
+                source: { type: "Literal", value: "./middle.custom" },
+              });
+            }),
+          ],
+        },
+      },
+    );
+    const code = String(compiledSource);
+    const middle = "https://example.test/docs/middle.custom";
+    const calls: string[] = [];
+    execute(code, { first: {}, [middle]: {}, last: {} }, undefined, calls);
+    expect(calls).toEqual(["first", middle, "last"]);
+    expect(staticDependencies).toEqual(calls);
+    expect(code).not.toMatch(/\bawait\b|_resolveDynamicMdxSpecifier|_importMetaUrl/);
+  });
+
+  it("collects each canonical static key once and skips removed and dynamic imports", async () => {
+    const source = `
+import "removed";
+import "./shared.mdx";
+import "../docs/shared.mdx";
+import "/docs/shared.mdx";
+import "https://example.test/docs/shared.mdx";
+export const dynamic = () => import("./dynamic-only.mdx");
+export const computed = (key) => import(key);
+`;
+    const { compiledSource, staticDependencies } = await compile(new VFile(source), {
       mdxOptions: {
+        baseUrl: "https://example.test/docs/index.mdx",
         recmaPlugins: [
           recma((tree) => {
             const first = tree.body.findIndex(
@@ -489,20 +544,15 @@ export const nested = () => import(import("inner"));
                 node.expression.type === "AwaitExpression",
             );
             expect(first).toBeGreaterThan(0);
-            tree.body.splice(first + 1, 0, {
-              type: "ImportDeclaration",
-              specifiers: [],
-              attributes: [],
-              source: { type: "Literal", value: "middle" },
-            });
+            tree.body.splice(first, 1);
           }),
         ],
       },
     });
-    const calls: string[] = [];
-    execute(code, { first: {}, middle: {}, last: {} }, undefined, calls);
-    expect(calls).toEqual(["first", "middle", "last"]);
-    expect(code).not.toMatch(/\bawait\b|_resolveDynamicMdxSpecifier|_importMetaUrl/);
+    expect(staticDependencies).toEqual(["https://example.test/docs/shared.mdx"]);
+    expect(String(compiledSource)).toContain('resolveDynamic("./dynamic-only.mdx"');
+    expect(compiledSource.data).not.toHaveProperty("staticDependencies");
+    expect((await compile(new VFile("# Next document"))).staticDependencies).toEqual([]);
   });
 
   it("requires a document base URL for a late relative import", async () => {

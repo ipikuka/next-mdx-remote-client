@@ -89,6 +89,8 @@ export type CompileResult = {
    * compiled source produced by the serialize function, which contains js code in string format.
    */
   compiledSource: VFile;
+  /** Canonical keys of static registry lookups emitted by the compiler. */
+  staticDependencies: readonly string[];
 };
 
 export type RunResult = {

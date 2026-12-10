@@ -288,6 +288,7 @@ function transform(
   tree: Program,
   proof: ReturnType<typeof observeLowering>,
   baseUrl: string | undefined,
+  staticDependencies: Set<string>,
 ) {
   const names = new Set<string>();
   const slots = topLevelAwaits(tree);
@@ -340,6 +341,7 @@ function transform(
           { ...literal(key), loc: node.source.loc, range: node.source.range },
         ]);
         replace(lowerLateImport(node, lookup));
+        staticDependencies.add(key);
       });
       return;
     }
@@ -394,6 +396,7 @@ function transform(
       };
       if (slot) slot.replace(replacement);
       else replace(replacement);
+      if (key !== undefined) staticDependencies.add(key);
     });
   });
 
@@ -479,6 +482,7 @@ export function moduleResolutionPlugins(options: CompileOptions) {
   let provenance: Provenance | undefined;
   let proof: ReturnType<typeof observeLowering>;
   let binding: string | undefined;
+  const staticDependencies = new Set<string>();
   const configuredBase = options.baseUrl || undefined;
   const baseUrl = typeof configuredBase === "object" ? configuredBase.href : configuredBase;
 
@@ -490,12 +494,13 @@ export function moduleResolutionPlugins(options: CompileOptions) {
     proof = observeLowering(tree, provenance, options);
   };
   const resolveRecma: Plugin<[], Program> = () => (tree) => {
-    binding = transform(tree, proof, baseUrl ?? undefined);
+    binding = transform(tree, proof, baseUrl ?? undefined, staticDependencies);
   };
 
   return {
     rehypePlugins: [...(options.rehypePlugins ?? []), observeHast],
     recmaPlugins: [observeRecma, ...(options.recmaPlugins ?? []), resolveRecma],
+    staticDependencies,
     // A trailer preserves MDX's directive prologue and generated source offsets.
     artifactMarker: () => binding && `/* nmrc:experimental:modules:v1 binding=${binding} */\n`,
   };
