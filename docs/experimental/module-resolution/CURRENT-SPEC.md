@@ -82,4 +82,4 @@ Registry lookup uses exact own keys. Unknown keys and invalid registries or name
 
 ## 6. Documentation and deferred work
 
-MR8 limits the README change to a small intro link and a standalone experimental section before Security/Types. Document verified package and asset imports, registry keys, `baseUrl`, RSC source preparation, CSR limits and trusted MDX. Preserve stable examples and sections. [ROADMAP.md](ROADMAP.md) distinguishes deferred research from implementation stages. Publishing and release decisions remain with the maintainer.
+The README keeps stable usage as its main focus and introduces the beta in a short experimental section. The [public experimental guide](../../experimental-module-resolution.md) documents verified usage, the trust model, CSR limits and representative benchmark results. [ROADMAP.md](ROADMAP.md) distinguishes deferred research from implementation stages. Publishing and release decisions remain with the maintainer.

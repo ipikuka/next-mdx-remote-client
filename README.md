@@ -163,6 +163,27 @@ The existing public entry points, functions and components are retained. In most
 
 If your project must remain on Node.js 20, you can continue using v1 with React 18 or v2 with React 19. These versions do not include the new v3 optimizations.
 
+
+## Experimental Module Resolution
+
+**Experimental `next-mdx-remote-client`** supports imports inside remote MDX using modules supplied by your application. **You can import npm packages, local JavaScript and TypeScript modules, application aliases, bundler-supported assets, and reusable MDX documents.**
+
+After the beta release is published, install it with:
+
+```bash
+npm install next-mdx-remote-client@beta
+```
+
+Use the `/experimental/*` entry points to opt in. The existing stable entry points remain available.
+
+```ts
+import { evaluate, MDXRemote } from "next-mdx-remote-client/experimental/rsc";
+import { serialize } from "next-mdx-remote-client/experimental/serialize";
+import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/experimental/csr";
+```
+
+**[Read the experimental module resolution guide](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and examples.
+
 ## Initial Security Concerns
 
 Before diving into **`next-mdx-remote-client`**, it’s important to highlight the security risks associated with rendering MDX content.

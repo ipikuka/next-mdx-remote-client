@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR7G.2 implementation complete and correctness validation GREEN, pending maintainer acceptance.** The accepted MR6.1C tarball remains the performance baseline. **Next stage: MR7G.3**, matched measurement of the baseline, MR7G.2A and the final compiler change.
+**MR8 public documentation complete, pending maintainer review.** The maintainer accepted MR7G.2B as the final implementation and confirmed that MR7 is complete, with React 19 benchmarks and separate React 18 behavior verification. The beta remains unpublished. Release timing and publication are maintainer decisions.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -261,3 +261,11 @@ Suggested commit `refactor(experimental): tighten CSR isolation and remove unuse
 - Preserved the A-only tarball at `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr7g.2a.tgz`. The MR6.1C tarball and existing benchmark runs were left intact. The current harness imports the removed `module-artifact` module and includes `artifact.read`. MR7G.3 should adapt the candidate loader, omit that retired case from the matched comparison and start with the imports-free E1 compile and serialize workload plus static, dynamic and late-import controls. No performance measurements were run in MR7G.2.
 
 Suggested commit `refactor(experimental): lazily initialize module resolution and skip unused proof work`.
+
+## MR8 public documentation and finalization
+
+- Added an experimental opt-in section to the README and a [public guide](../../experimental-module-resolution.md) covering the registry, URL keys, media, nested MDX, partials discovery and CSR. Kept the stable README examples and API reference intact.
+- Reused the accepted React 19 matched comparisons and React 18 behavior verification. The public summary uses the final stage in the local standard-profile reports under `../nmrc-module-resolution/benchmarks/results/` (`2026-12-11T11-42-04-765Z-10542-mr7g/report.json` for compilation and serialization and `2026-12-11T12-15-33-638Z-12365-mr7g/report.json` for the Vite bundle).
+- Reviewed the examples against the final export map, implementation and validated consumer. No new production checks, benchmark runs or packaging were needed for this documentation change.
+
+Suggested commit `docs(experimental): document module resolution for the beta`.

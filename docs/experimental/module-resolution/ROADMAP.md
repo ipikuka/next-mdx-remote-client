@@ -25,7 +25,7 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR7 | Benchmark and performance/memory audit | Stable unchanged; experimental cost separately measured; no leak or registry retention. |
 | MR7G.2 | Lazy resolver and targeted final compiler pass simplification | Eliminate artifact metadata and condition proof-dependent final recma work. Validate correctness under the existing production gates. |
 | MR7G.3 | Matched compiler benchmarks | Compare MR6.1C, the A-only build and the final MR7G.2 build with the same targeted compiler workloads and compatible harness. |
-| MR8 | Limited experimental README and final validation | Document verified behavior and CSR limits without rewriting stable examples. Consider a production example that discovers only reusable MDX partials and passes the root document directly. Meet required final quality gates and reuse applicable accepted checks. Publishing and release decisions stay with the maintainer. |
+| MR8 | Public documentation and finalization | Add a short README introduction and a [public experimental guide](../../experimental-module-resolution.md) with verified usage, CSR limits, partials-only discovery and a concise React 19 benchmark summary. Reuse completed validation. Publishing and release decisions stay with the maintainer. |
 
 ## Deferred research
 
