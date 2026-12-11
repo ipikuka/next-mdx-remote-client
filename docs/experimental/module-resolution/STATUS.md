@@ -269,3 +269,12 @@ Suggested commit `refactor(experimental): lazily initialize module resolution an
 - Reviewed the examples against the final export map, implementation and validated consumer. No new production checks, benchmark runs or packaging were needed for this documentation change.
 
 Suggested commit `docs(experimental): document module resolution for the beta`.
+
+### MR8 guide and developer experience refinement
+
+- Reworked the public guide from its first package import through manual registries, three URL identity approaches, automatic MDX and image discovery, and a dynamic Next.js article page. Kept the README introduction unchanged.
+- Used the accepted MR7G.2B tarball in an isolated consumer check with Next.js 16.5.1 and Turbopack. Development and production Chrome checks passed for both articles, direct `MDXRemote` and `evaluate` rendering, logical string bases, filesystem and module-relative URLs, manual and automatic raw MDX and image registries, the query-only text rule, and the CSR logical URL example. A new partial and nested JPEG were picked up without registry edits. Invalid and missing slugs returned 404. A targeted evaluation confirmed the two nested imports shared the same prepared dependency value. The consumer production build and strict TypeScript check passed.
+- The public performance summary reports the 487-byte average gzip increase across the four final CSR application fixtures. It separates the earlier registry and preparation measurements from the final React 19 comparisons and React 18 behavior verification. No NMRC production validation, benchmark, packaging, or publication was repeated.
+- Prettier, `git diff --check`, local links and heading anchors passed. Checked JS/TS snippet syntax and compiled the MDX examples with the experimental serializer. The complete page in the guide matches the browser-verified source.
+
+Suggested commit `docs(experimental): turn module resolution guide into a Next.js tutorial`.
