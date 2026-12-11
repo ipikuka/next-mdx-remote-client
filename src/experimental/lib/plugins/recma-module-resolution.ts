@@ -107,19 +107,18 @@ function resolveModules(
   baseUrl: string | undefined,
   staticDependencies: Set<string>,
 ) {
-  const names = new Set<string>();
-  const slots = topLevelAwaits(tree);
-  const seenImports = new Set<ImportExpression>();
-  const seenAwaits = new Set<AwaitExpression>();
+  const slots = proof && topLevelAwaits(tree);
+  const seenImports = proof && new Set<ImportExpression>();
+  const seenAwaits = proof && new Set<AwaitExpression>();
   const edits: ((binding: string) => void)[] = [];
   let needsRuntimeBase = false;
 
-  const lateImports = new Set<ImportDeclaration>();
+  let lateImports: Set<ImportDeclaration> | undefined;
   for (const node of tree.body) {
     if (node.type === "ReturnStatement") break;
-    if (node.type === "ImportDeclaration") lateImports.add(node);
+    if (node.type === "ImportDeclaration") (lateImports ??= new Set()).add(node);
   }
-  if (lateImports.size) {
+  if (lateImports) {
     // Plugins can prepend ESM declarations. Retain MDX's directive prologue
     // when those declarations become executable statements.
     const firstStatement = tree.body.findIndex(
@@ -135,10 +134,13 @@ function resolveModules(
     }
   }
 
+  const names = proof || lateImports ? new Set<string>() : undefined;
   visit(tree, (node, replace) => {
-    if (node.type === "Identifier" || node.type === "JSXIdentifier") names.add(node.name);
+    if (names && (node.type === "Identifier" || node.type === "JSXIdentifier")) {
+      names.add(node.name);
+    }
     if (node.type === "ImportDeclaration") {
-      if (!lateImports.delete(node)) {
+      if (!lateImports?.delete(node)) {
         unsupported(
           "late imports must be unique top-level declarations before the function-body return",
         );
@@ -169,18 +171,18 @@ function resolveModules(
     ) {
       unsupported("a recma plugin introduced a raw module declaration");
     }
-    if (node.type === "AwaitExpression") seenAwaits.add(node);
+    if (node.type === "AwaitExpression") seenAwaits?.add(node);
     if (node.type !== "ImportExpression") return;
 
     const evidence = proof?.imports.get(node);
-    if (!evidence || seenImports.has(node)) unsupported("unproven import after recma plugins");
-    seenImports.add(node);
+    if (!evidence || seenImports?.has(node)) unsupported("unproven import after recma plugins");
+    seenImports?.add(node);
     const { call, source, callee } = loweredSpecifier(node);
     if (call !== evidence.call || source !== evidence.source || callee !== evidence.callee) {
       unsupported("recma plugin replaced the lowered import source");
     }
     const original = evidence.staticImport;
-    const slot = original && slots.get(original.awaitNode);
+    const slot = original && slots?.get(original.awaitNode);
     if (
       original &&
       (!slot ||
@@ -222,7 +224,7 @@ function resolveModules(
   for (const [node, { staticImport }] of proof?.imports ?? []) {
     // A plugin may eliminate an entire import (for example, an asset replaced
     // with a literal URL). A surviving generated await must still be proven.
-    if (!seenImports.has(node) && staticImport && seenAwaits.has(staticImport.awaitNode)) {
+    if (!seenImports?.has(node) && staticImport && seenAwaits?.has(staticImport.awaitNode)) {
       unsupported("recma plugin left a partially replaced static import");
     }
   }
@@ -232,7 +234,7 @@ function resolveModules(
     }
   }
   let binding = "_nmrcModules";
-  for (let suffix = 1; names.has(binding); suffix++) binding = `_nmrcModules${suffix}`;
+  for (let suffix = 1; names?.has(binding); suffix++) binding = `_nmrcModules${suffix}`;
   const discard = new Set<Node>();
   if (proof) discard.add(proof.helper);
   if (needsRuntimeBase && !proof?.basePair.length)
@@ -292,14 +294,13 @@ function resolveModules(
       },
     ],
   });
-  return binding;
 }
 
 export function recmaModuleResolution(
-  state: Pick<ModuleCompilation, "proof" | "binding" | "staticDependencies">,
+  state: Pick<ModuleCompilation, "proof" | "staticDependencies">,
   baseUrl: string | undefined,
 ): Transformer<Program> {
   return (tree) => {
-    state.binding = resolveModules(tree, state.proof, baseUrl, state.staticDependencies);
+    resolveModules(tree, state.proof, baseUrl, state.staticDependencies);
   };
 }

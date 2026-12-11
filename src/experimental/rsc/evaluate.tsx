@@ -4,9 +4,8 @@
  */
 
 import { compile } from "../lib/compile.js";
-import { readModuleBinding } from "../lib/module-artifact.js";
 import { prepare } from "../lib/prepare.js";
-import { runSync, runAsync } from "../lib/run.js";
+import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import { prepareModules, type PrepareDependencies } from "./prepare-modules.js";
@@ -65,7 +64,7 @@ async function evaluateDocument<
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
 
     const code = String(compiledSource);
-    if (prepareDependencies && staticDependencies.length > 0) readModuleBinding(code, scope);
+    if (prepareDependencies && staticDependencies.length > 0) assertRuntimeScope(scope);
 
     const modules =
       prepareDependencies && (await prepareDependencies(staticDependencies)).modules;

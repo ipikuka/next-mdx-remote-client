@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR6.1C GREEN, pending maintainer acceptance.** The maintainer accepted MR6.1A at `8914fe8` and approved the MR6.1B audit. The safe cleanup strengthened CSR isolation coverage and simplified experimental code. **Next stage: MR7**, benchmark and performance/memory audit.
+**MR7G.2 implementation complete and correctness validation GREEN, pending maintainer acceptance.** The accepted MR6.1C tarball remains the performance baseline. **Next stage: MR7G.3**, matched measurement of the baseline, MR7G.2A and the final compiler change.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -34,6 +34,7 @@ The entries below record results at the time of each stage. Paths beginning with
 - MR6.1A separated experimental compiler passes and artifact handling while preserving the existing behavior and quality gates.
 - MR6.1B separated safe cleanup from candidates that require MR7 measurements.
 - MR6.1C completed the approved cleanup and strengthened the emitted CSR graph checks.
+- MR7G.2A removed artifact metadata and made resolver initialization lazy. MR7G.2B limited final recma allocations and scans to the paths that consume them.
 
 ## MR4B compiler contract
 
@@ -251,3 +252,12 @@ Suggested commit `refactor(experimental): separate compiler plugin and artifact 
 - The [MR7 benchmark plan](ROADMAP.md#benchmark-plan-mr7-formerly-b03) records the measurement candidates from MR6.1B. The cleanup made no performance changes.
 
 Suggested commit `refactor(experimental): tighten CSR isolation and remove unused code`.
+
+## MR7G.2 targeted simplification and compiler optimization
+
+- **A:** Removed trailer generation, parsing and compiler-to-runtime binding metadata. Generated code initializes the resolver on first access to the execution-local getter. The runtime checks the reserved `runMdxOptions` scope key before static preparation and at function construction. The existing serialization result and ordered static dependencies are unchanged. Use matching compiler and runtime versions for experimental `compiledSource`.
+- **B:** Without a lowering proof, the final pass skips the top-level await scan and its slot map, along with the seen-import and seen-await sets. With neither proof nor an eligible late import, it skips the binding-name set and identifier collection. The late-import set is allocated on first eligible declaration. The post-user recma traversal and the post-transformation checks remain in place.
+- A passed 68 focused tests and B passed 39 focused compiler tests. Six representative compiled outputs and dependency lists matched the prior build after removing only the A trailer. B matched A byte for byte on those fixtures. The final build, `tsc --noEmit` and ESLint passed. Type coverage was 100% (4114/4114). All 353 Vitest tests passed, including seven CSR and stable isolation tests. npm test lifecycle hooks were disabled to avoid an implicit pack.
+- Preserved the A-only tarball at `../nmrc-module-resolution/artifacts/next-mdx-remote-client-3.1.0-beta.0-mr7g.2a.tgz`. The MR6.1C tarball and existing benchmark runs were left intact. The current harness imports the removed `module-artifact` module and includes `artifact.read`. MR7G.3 should adapt the candidate loader, omit that retired case from the matched comparison and start with the imports-free E1 compile and serialize workload plus static, dynamic and late-import controls. No performance measurements were run in MR7G.2.
+
+Suggested commit `refactor(experimental): lazily initialize module resolution and skip unused proof work`.

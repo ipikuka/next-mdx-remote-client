@@ -23,8 +23,6 @@ async function compileSource(source: string, options?: CompileOptions) {
   return String((await compile(new VFile(source), options)).compiledSource);
 }
 
-const marker = /\/\* nmrc:experimental:modules:v1 binding=(_nmrcModules\d*) \*\/\n$/;
-
 function execute<T>(
   code: string,
   registry: Record<string, unknown>,
@@ -69,7 +67,8 @@ export const result = [one, alias, named, two, ns, only];
     );
     const code = String(compiledSource);
     expect(staticDependencies).toEqual(["both", "namespace", "side-effect"]);
-    expect(code).toMatch(marker);
+    expect(code).toContain("const _nmrcModules = arguments[0].moduleResolution;");
+    expect(code).not.toContain("nmrc:experimental:modules:");
     expect(code).not.toMatch(/await|_resolveDynamicMdxSpecifier|_importMetaUrl/);
     const namespace = { default: "two" };
     Object.defineProperty(namespace, "then", {
@@ -326,7 +325,6 @@ export const nested = () => import(import("inner"));
     expect(code).toMatch(
       /^"use strict";\nconst _nmrcModules1 = arguments\[0\]\.moduleResolution;/,
     );
-    expect(code.match(marker)?.[1]).toBe("_nmrcModules1");
     expect(code).toBe(withoutScope.compiledSource);
     expect(Object.keys(result).sort()).toEqual(["compiledSource", "frontmatter", "scope"]);
     expect(result.scope).toEqual({ _nmrcModules1: 1 });
@@ -453,7 +451,6 @@ export const nested = () => import(import("inner"));
     });
     if ("error" in result) throw result.error;
     expect(result.compiledSource).toMatch(/^"use strict";\nconst _nmrcModules1 =/);
-    expect(result.compiledSource.match(marker)?.[1]).toBe("_nmrcModules1");
     expect(result.compiledSource).not.toMatch(/\bawait\b|_resolveDynamicMdxSpecifier/);
 
     const namespace = { named: 3, default: 4 };

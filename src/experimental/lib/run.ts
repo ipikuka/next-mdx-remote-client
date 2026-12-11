@@ -9,7 +9,6 @@ import * as jsxDevRuntime from "react/jsx-dev-runtime";
 import type { Fragment, Jsx, JsxDev } from "@mdx-js/mdx";
 
 import { getConstructedFunction } from "./function-cache.js";
-import { readModuleBinding } from "./module-artifact.js";
 import { createModuleResolution } from "./module-registry.js";
 
 import type { RunOptions, RunResult } from "./types.js";
@@ -28,28 +27,39 @@ type JsxDevRuntime = {
 
 // TODO: use run and runSync function from "@mdx-js/mdx"
 
+export function assertRuntimeScope(scope: object): void {
+  if (Object.hasOwn(scope, "runMdxOptions")) {
+    throw new Error(
+      '[experimental modules] Scope conflicts with the internal runtime argument: "runMdxOptions"',
+    );
+  }
+}
+
 /**
  * creates an object to be used for the function construction
  *
- * @param compiledSource compiled MDX function body
  * @param options RunOptions
  * @returns keys and values of the object
  */
-function prepareConstruction(compiledSource: string, options: RunOptions) {
-  const binding = readModuleBinding(compiledSource, options.scope);
+function prepareConstruction({ mdxOptions, frontmatter, scope, modules }: RunOptions) {
+  assertRuntimeScope(scope);
+  let moduleResolution: ReturnType<typeof createModuleResolution> | undefined;
+
   const constructionScope = {
     runMdxOptions: {
-      useMDXComponents: options.mdxOptions?.useMDXComponents,
-      baseUrl: options.mdxOptions?.baseUrl,
+      useMDXComponents: mdxOptions?.useMDXComponents,
+      baseUrl: mdxOptions?.baseUrl,
       jsx: (jsxRuntime as JsxRuntime).jsx,
       jsxs: (jsxRuntime as JsxRuntime).jsxs,
       jsxDEV: (jsxDevRuntime as JsxDevRuntime).jsxDEV,
       Fragment: (jsxRuntime as JsxRuntime).Fragment, // doesn't matter
       React,
-      ...(binding && { moduleResolution: createModuleResolution(options.modules) }),
+      get moduleResolution() {
+        return (moduleResolution ??= createModuleResolution(modules));
+      },
     },
-    frontmatter: options.frontmatter,
-    ...options.scope,
+    frontmatter,
+    ...scope,
   };
 
   return {
@@ -62,7 +72,7 @@ function prepareConstruction(compiledSource: string, options: RunOptions) {
  * parses and runs the javascript code syncronously in the compiled MDX source.
  */
 export function runSync(compiledSource: string, options: RunOptions): RunResult {
-  const { keys, values } = prepareConstruction(compiledSource, options);
+  const { keys, values } = prepareConstruction(options);
 
   const hydrateFn = getConstructedFunction(
     "sync",
@@ -83,7 +93,7 @@ export async function runAsync(
   compiledSource: string,
   options: RunOptions,
 ): Promise<RunResult> {
-  const { keys, values } = prepareConstruction(compiledSource, options);
+  const { keys, values } = prepareConstruction(options);
 
   const hydrateFn = getConstructedFunction(
     "async",

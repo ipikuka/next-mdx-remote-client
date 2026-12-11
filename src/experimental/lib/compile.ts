@@ -8,7 +8,6 @@ import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
 import type { PluggableList } from "unified";
 import type { VFile } from "vfile";
 
-import { appendModuleArtifact } from "./module-artifact.js";
 import {
   recmaModuleProvenance,
   type LoweringProof,
@@ -21,7 +20,6 @@ import { createFormattedMDXError } from "./util.js";
 export type ModuleCompilation = {
   provenance?: Provenance;
   proof?: LoweringProof;
-  binding?: string;
   readonly staticDependencies: Set<string>;
 };
 
@@ -69,10 +67,6 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
   try {
     const state: ModuleCompilation = { staticDependencies: new Set() };
     const compiledSource = await compileMDX(vfile, composeCompileOptions(state, options));
-    if (state.binding) {
-      compiledSource.value = appendModuleArtifact(String(compiledSource), state.binding);
-    }
-
     if (options?.debugCompiledSource) {
       console.log(String(compiledSource));
     }

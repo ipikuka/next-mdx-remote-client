@@ -6,13 +6,12 @@
 import { createRequire } from "node:module";
 import { act, render, renderHook, within } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { expect, expectTypeOf, it, vi } from "vitest";
 import type { VFile } from "vfile";
 
 import * as heading from "./context/experimental-namespace.js";
-import { serialize as stableSerialize } from "../src/csr/serialize.js";
 import {
   hydrate,
   hydrateLazy,
@@ -21,6 +20,7 @@ import {
 } from "../src/experimental/csr/index.js";
 import type { Modules, ModuleNamespace } from "../src/experimental/csr/index.js";
 import { serialize } from "../src/experimental/csr/serialize.js";
+import * as moduleRegistry from "../src/experimental/lib/module-registry.js";
 import { evaluate, MDXRemote } from "../src/experimental/rsc/index.js";
 import type { MDXContent, Modules as RSCModules } from "../src/experimental/rsc/index.js";
 
@@ -63,6 +63,33 @@ it("renders the same imported component through both client entry points", async
   const lazy = render(<MDXClientLazy {...artifact} modules={modules} />);
   expect(eager.container).toHaveTextContent("Preloaded heading");
   expect(await within(lazy.container).findByText("Preloaded heading")).toBeInTheDocument();
+});
+
+it("hydrates lazy SSR markup with a static registry import", async () => {
+  const compiled = await serializeSource(headingSource);
+  const view = <MDXClientLazy {...compiled} modules={{ "@app/heading": heading }} />;
+  const container = document.createElement("div");
+  vi.stubGlobal("window", undefined);
+  try {
+    container.innerHTML = renderToString(view);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(container).toHaveTextContent("Preloaded heading");
+
+  const requestIdle = vi.fn<(callback: () => void) => number>(() => 1);
+  vi.stubGlobal("requestIdleCallback", requestIdle);
+  vi.stubGlobal("cancelIdleCallback", vi.fn());
+  try {
+    const onRecoverableError = vi.fn();
+    render(view, { container, hydrate: true, onRecoverableError });
+    const [[idle]] = requestIdle.mock.calls;
+    act(() => idle());
+    expect(container).toHaveTextContent("Preloaded heading");
+    expect(onRecoverableError).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("uses canonical URL keys without alternate raw root or relative lookups", async () => {
@@ -285,42 +312,60 @@ it("keeps request-local registries with a reused compiled source", async () => {
   expect(values[1]).toBe(other);
 });
 
-it("reports incompatible artifacts and late scope collisions before executing imports", async () => {
-  const artifact = await serializeSource('import "pkg";');
+it("initializes the resolver only when used and once per execution", async () => {
+  const plain = await serializeSource("# Plain");
+  const imports = await serializeSource(headingSource);
+  const modules = { "@app/heading": heading };
+  const create = vi.spyOn(moduleRegistry, "createModuleResolution");
+  try {
+    const withoutImports = hydrate({ ...plain, modules });
+    expect(withoutImports.error).toBeUndefined();
+    expect(create).not.toHaveBeenCalled();
+
+    const withImports = hydrate({ ...imports, modules });
+    expect(withImports.error).toBeUndefined();
+    expect(withImports.mod.original).toBe(heading);
+    expect(create).toHaveBeenCalledExactlyOnceWith(modules);
+  } finally {
+    create.mockRestore();
+  }
+});
+
+it("protects the internal runtime argument before import lookup and after preparation", async () => {
+  const source = 'import "pkg";';
+  const compiled = await serializeSource(source);
+  const conflict = 'Scope conflicts with the internal runtime argument: "runMdxOptions"';
   const lookup = vi.fn(() => heading);
   const modules = Object.defineProperty({}, "pkg", { get: lookup });
-  for (const compiledSource of [
-    artifact.compiledSource.replace(":v1 binding=", ":v9 binding="),
-    artifact.compiledSource.replace(/\/\* nmrc:experimental:modules:.*\*\/\n$/, ""),
-    artifact.compiledSource.replace("const _nmrcModules =", "const _different ="),
-  ]) {
-    expect(hydrate({ compiledSource, modules }).error?.message).toContain(
-      "Incompatible compiled MDX module artifact",
-    );
-  }
-  for (const scope of [{ _nmrcModules: "collision" }, { runMdxOptions: "collision" }]) {
-    expect(hydrate({ ...artifact, scope, modules }).error?.message).toContain(
-      "Scope conflicts with a generated module resolver binding",
-    );
-  }
+  expect(
+    hydrate({ ...compiled, scope: { runMdxOptions: {} }, modules }).error?.message,
+  ).toContain(conflict);
   const rsc = await evaluate({
-    source: 'import "pkg";',
+    source,
     options: {
       modules,
-      vfileDataIntoScope: "_nmrcModules",
+      vfileDataIntoScope: "runMdxOptions",
       mdxOptions: {
         remarkPlugins: [
           () => (_tree: unknown, file: VFile) => {
-            file.data._nmrcModules = "collision";
+            file.data.runMdxOptions = "collision";
           },
         ],
       },
     },
   });
-  expect(rsc.error?.message).toContain('resolver binding: "_nmrcModules"');
+  expect(rsc.error?.message).toContain(conflict);
   expect(lookup).not.toHaveBeenCalled();
 
-  const stable = await stableSerialize({ source: 'export const load = () => import("pkg");' });
-  if ("error" in stable) throw stable.error;
-  expect(hydrate(stable).error?.message).toContain("experimental serializer");
+  const scope: Record<string, unknown> = {};
+  const lateLookup = vi.fn(() => {
+    scope.runMdxOptions = "collision";
+    return heading;
+  });
+  const afterPreparation = await evaluate({
+    source,
+    options: { modules: Object.defineProperty({}, "pkg", { get: lateLookup }), scope },
+  });
+  expect(afterPreparation.error?.message).toContain(conflict);
+  expect(lateLookup).toHaveBeenCalledOnce();
 });
