@@ -55,11 +55,9 @@
     "pretest": "npm run build && npm pack --pack-destination ./dist",
     "test:watch": "vitest --pool=vmThreads",
     "test:file": "vitest --pool=vmThreads test.serialize-hydrate.spec.tsx",
-    "test": "npm run test:esm && npm run test:rest",
-    "test:esm": "vitest --pool=vmThreads run esm",
-    "test:rest": "vitest --pool=forks run --exclude 'tests/*esm*'",
+    "test": "vitest run",
     "test:react18": "bash scripts/test-react18.sh",
-    "test-coverage": "vitest --pool=vmThreads run --coverage",
+    "test-coverage": "npm run test -- --coverage",
     "prepublishOnly": "npm run format && npm run test-coverage"
   },
   "files": [
@@ -99,7 +97,7 @@
     "@eslint-react/eslint-plugin": "^5.30.8",
     "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/babel__code-frame": "^7.27.0",
     "@types/eslint-config-prettier": "^6.11.3",
@@ -108,7 +106,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^5.2.0-beta.2",
     "dedent": "^1.7.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
@@ -130,7 +128,7 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "unified": "^11.0.5",
-    "vitest": "^3.2.7"
+    "vitest": "^5.2.0-beta.2"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0",

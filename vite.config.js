@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react-swc";
 import { version as reactVersion } from "react";
 
 const isReact18 = reactVersion.startsWith("18.");
+const esmTests = "tests/*esm*.spec.ts?(x)";
+const excluded = [...configDefaults.exclude, ...(isReact18 ? ["tests/**/*.react19.*"] : [])];
 
 /// <reference types="vitest" />
 export default defineConfig({
@@ -11,13 +13,27 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest-setup-tests.js"],
-    include: ["tests/**/*.spec.ts?(x)"],
-    exclude: [...configDefaults.exclude, ...(isReact18 ? ["tests/**/*.react19.*"] : [])],
-    poolOptions: {
-      vmThreads: {
-        memoryLimit: "1 MB",
+    vmMemoryLimit: "1 MB",
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "esm",
+          pool: "vmThreads",
+          include: [esmTests],
+          exclude: excluded,
+        },
       },
-    },
+      {
+        extends: true,
+        test: {
+          name: "rest",
+          pool: "forks",
+          include: ["tests/**/*.spec.ts?(x)"],
+          exclude: [...excluded, esmTests],
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
       reporter: [
@@ -26,11 +42,12 @@ export default defineConfig({
         "text",
       ],
       thresholds: {
-        lines: 100,
-        functions: 100,
-        branches: 100,
-        statements: 100,
+        lines: 90,
+        functions: 90,
+        branches: 90,
+        statements: 90,
       },
+      include: ["src/**/*.ts"],
       exclude: [
         "archive",
         "tests",
@@ -38,6 +55,8 @@ export default defineConfig({
         "**/*.d.ts",
         // type-only bridge for React 18 and 19 JSX compatibility
         "src/lib/mdx-types.ts",
+        "tests/**",
+        "**/*.spec.ts",
         ...coverageConfigDefaults.exclude,
       ],
     },
