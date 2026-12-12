@@ -1,5 +1,7 @@
 # Research index and evidence handling
 
+[MR9 Next.js Webpack compatibility](WEBPACK-COMPATIBILITY.md) records the accepted consumer investigation and configuration. The [public Webpack guide](../../experimental-module-resolution-webpack.md) follows those results.
+
 Historical research, PoCs and the separate source and result ZIPs remain in the [local evidence directory](../../../archive/nmrc-module-resolution-handoff/evidence/). Links to the archive refer to Git-ignored, local-only material. A fresh Git clone does not contain these files. Consult them only for a specific historical question. Use `unzip -l` or `unzip -p` for targeted reads, and keep any necessary extraction in an authorized scratch directory away from the source tree. [CURRENT-SPEC.md](CURRENT-SPEC.md) governs accepted decisions and [STATUS.md](STATUS.md) records real-package validation.
 
 | Evidence | Findings |

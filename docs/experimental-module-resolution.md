@@ -2,20 +2,20 @@
 
 Use this guide to add imports to MDX you already render with `next-mdx-remote-client` **(NMRC)**. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
-## Why remote MDX imports need your application
+## Why imports are challenging in remote MDX and Why remote MDX imports work differently
 
-When a Next.js application imports a local MDX file as a module, a configured MDX loader compiles it and the bundler sees its imports. The bundler can resolve both of these the same way it would in a TypeScript file.
+When a Next.js application imports a **local MDX file** as a module, a configured MDX loader (`@next/mdx`) compiles it and the bundler sees its imports. The bundler can resolve both of these the same way it would in a TypeScript file.
 
 ```ts
 import { format } from "date-fns";
 import { Button } from "@/components/Button";
 ```
 
-Remote MDX is source text passed to NMRC. It can come from a local file, a CMS, a database, or an API. Even when the text comes from your own disk, reading the file and passing the text to NMRC leaves its imports outside the application's bundle graph.
+On the otherhand, **Remote MDX** is source text passed to `next-mdx-remote-client` (NMRC). It can come from a local file, a CMS, a database, or an API. Even when the text comes from your own disk, reading the file and passing the text to NMRC leaves its imports outside the application's bundle graph.
 
 Traditional MDX execution can use `baseUrl` to turn a relative path into a URL and let the runtime try to import it. That can work when the runtime already understands the target. A URL base provides a location. Framework aliases, TypeScript source, and imported image metadata depend on the host's resolution rules or transforms. Even a package name such as `date-fns` depends on which runtime does the loading and what it can see.
 
-With experimental NMRC, **the application supplies the module and MDX names it**. The `modules` option connects the name used in MDX to the value already supplied by your application. Your application handles installation, fetching source, filesystem reads, and bundling. NMRC looks up the supplied entries.
+With experimental NMRC, **the application supplies the module and MDX names it**. The new `modules` option connects the name used in MDX to the value already supplied by your application. Your application handles installation, fetching source, filesystem reads, and bundling. NMRC looks up the supplied entries.
 
 **Only execute trusted MDX**, including reusable documents from a CMS. MDX executes JavaScript. The registry controls import lookup only, so the normal [MDX security considerations](../README.md#security) still apply.
 
@@ -198,33 +198,56 @@ import { Button } from "@/components/Button";
 
 The application resolves the alias when it imports `ButtonModule`. Inside MDX, the alias is just the spelling of a registry key. These examples can omit `baseUrl` because they use only exact-key namespace imports and need no document URL.
 
-### Relative imports need a starting point
+### Relative imports need a starting point (Why relative imports need a baseUrl)
 
-Consider `import Utils from "./utils.js"`. In a document under `content/articles/`, that path refers to an article utility. The same spelling in a document under `content/partials/` refers to a different utility. An absolute URL key keeps those two modules distinct.
+Suppose both `article.mdx` (`content/articles/article.mdx`) and `Intro.mdx` (`content/partials/Intro.mdx`) contain the same relative import, but they are located in different directories.
 
-`mdxOptions.baseUrl` is the URL of the **MDX document being evaluated**. Its directory supplies the starting point for relative imports. A Next.js page URL, the application root, and the JavaScript caller's URL each describe a different location. Choose the one that actually identifies the MDX document, or assign the document a logical URL.
+```mdx
+import Utils from "./utils.js";
+```
 
-The next three examples all resolve `import Intro from "../partials/Intro.mdx"` from this layout.
+The same import statement refers to two different utility files:
+
+- `content/articles/article.mdx` → `content/articles/utils.js`
+- `content/partials/Intro.mdx` → `content/partials/utils.js`
+
+Using absolute URL keys in the registry allows NMRC to distinguish between these modules.
+
+`mdxOptions.baseUrl` is the URL of the **MDX document being evaluated**. Its directory supplies the starting point for relative imports. A Next.js page URL, the application root, and the JavaScript caller's URL each describe a different location. Choose a URL that identifies the MDX document itself, or assign the document a logical URL.
+
+Now consider `article.mdx` importing `Intro.mdx` as a reusable partial:
 
 ```text
 app/articles/[slug]/page.tsx
-content/articles/article-1.mdx
+content/articles/article.mdx
 content/partials/Intro.mdx
 ```
 
+**`content/articles/article.mdx`**
+
+```mdx
+import Intro from "../partials/Intro.mdx";
+
+<Intro />
+```
+
+The following three approaches (logical URL, filesystem URL, and `import.meta.url`) demonstrate how to establish the document's `baseUrl` and the corresponding registry key for the same import.
+
 ### A. Assign a logical URL
 
-For content from a CMS or a database, you may already have a stable way to identify documents. A URL can represent that identity without being a public address. Use a string base and write the resolved key directly.
+For content from a CMS or a database, you may already have a stable way to identify documents. A logical URL can represent that identity without being a public address. Use a string base and write the resolved key directly.
 
 ```ts
-const baseUrl = "https://example.com/content/articles/article-1.mdx";
+const baseUrl = "https://example.com/content/articles/article.mdx";
 
 const modules = {
   "https://example.com/content/partials/Intro.mdx": IntroModule,
 };
 ```
 
-`../` moves up from `content/articles/` to `content/`. The rest of the path identifies `partials/Intro.mdx`. NMRC uses the resulting string to find `IntroModule`. The address can exist solely in your application. Resolving it does not send a request.
+`../` moves up from `content/articles/` to `content/`. The rest of the path identifies `partials/Intro.mdx`. NMRC uses the resulting URL string to find `IntroModule` in the registry.
+
+These URLs can exist solely as identifiers within your application. Resolving them does not send a network request.
 
 ### Compute a URL key with .href
 
@@ -235,18 +258,18 @@ const introUrl = new URL("../partials/Intro.mdx", baseUrl);
 const introKey = introUrl.href; // "https://example.com/content/partials/Intro.mdx"
 ```
 
-`baseUrl` accepts a string or a `URL` object. A registry key uses the string form. You can write that string directly, as in the logical URL example above.
+`baseUrl` accepts a string or a `URL` object. A registry key uses the string form. You can write that string directly, as in the logical URL example above, or compute it programmatically.
 
 ### B. Derive a URL from a filesystem path
 
-When your Node.js code already reads a file, the file's path is a natural source of identity. `/my-project/content/articles/article-1.mdx` is a filesystem path. `file:///my-project/content/articles/article-1.mdx` is a URL that can be used as a document base.
+When your Node.js code already reads a file, the file's path is a natural source of identity. `/my-project/content/articles/article.mdx` is a filesystem path. `file:///my-project/content/articles/article.mdx` is a URL that can be used as a document base.
 
 ```ts
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const filePath = join(process.cwd(), "content/articles/article-1.mdx");
+const filePath = join(process.cwd(), "content/articles/article.mdx");
 const source = await readFile(filePath, "utf8");
 const baseUrl = pathToFileURL(filePath);
 
@@ -263,7 +286,7 @@ Your application reads the source explicitly. `pathToFileURL()` handles spaces a
 ```ts
 const moduleReference = import.meta.url;
 const moduleUrl = new URL(moduleReference);
-const baseUrl = new URL("../../../content/articles/article-1.mdx", moduleUrl);
+const baseUrl = new URL("../../../content/articles/article.mdx", moduleUrl);
 const modules = { [new URL("../partials/Intro.mdx", baseUrl).href]: IntroModule };
 ```
 
@@ -271,7 +294,7 @@ The three `../` segments go up from `[slug]/` through `articles/` and `app/` to 
 
 ### Which specifiers use the base URL?
 
-With `https://example.com/content/articles/article-1.mdx` as the document base, the core rules are as follows.
+With `https://example.com/content/articles/article.mdx` as the document base, the core rules are as follows.
 
 | Specifier type     | Specifier in MDX                               | Uses the base? | Registry key                                     |
 | ------------------ | ---------------------------------------------- | -------------- | ------------------------------------------------ |
@@ -586,6 +609,8 @@ Use [recma-mdx-change-imports](https://github.com/ipikuka/recma-mdx-change-impor
 ## Discover reusable files automatically
 
 When your reusable content grows, your bundler can supply entries for files that match a pattern. The MDX imports you wrote above stay the same.
+
+The discovery examples below use Turbopack. With Next.js 16.5.1 and its bundled Webpack 5.98.0, use `import.meta.webpackContext` to supply the same registry. The [Webpack guide](experimental-module-resolution-webpack.md) covers discovery and the verified raw and precompiled MDX setup.
 
 ### Learn import.meta.glob with ordinary modules
 

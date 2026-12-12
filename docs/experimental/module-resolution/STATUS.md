@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR8 public documentation complete, pending maintainer review.** The maintainer accepted MR7G.2B as the final implementation and confirmed that MR7 is complete, with React 19 benchmarks and separate React 18 behavior verification. The beta remains unpublished. Release timing and publication are maintainer decisions.
+**MR9 Webpack research accepted and public documentation complete.** The [public Webpack guide](../../experimental-module-resolution-webpack.md) follows the [verified consumer configuration](WEBPACK-COMPATIBILITY.md). The one-time development stream error remains unexplained. The beta remains unpublished.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -278,3 +278,16 @@ Suggested commit `docs(experimental): document module resolution for the beta`.
 - Prettier, `git diff --check`, local links and heading anchors passed. Checked JS/TS snippet syntax and compiled the MDX examples with the experimental serializer. The complete page in the guide matches the browser-verified source.
 
 Suggested commit `docs(experimental): turn module resolution guide into a Next.js tutorial`.
+
+## MR9 Next.js Webpack compatibility
+
+- The separate consumer verified Next.js 16.5.1 and its bundled Webpack 5.98.0 in development and production. Manual registries, automatic module/MDX/image discovery, combined RSC articles, and CSR in both routers passed with the verified Webpack configuration.
+- Native glob was unsupported. The stock precompiled RSC development fixture failed with and without NMRC, and a scoped `react-server` resolution condition resolved the failure. See the [compatibility matrix and reproduction](WEBPACK-COMPATIBILITY.md).
+- The public Webpack guide now covers context discovery, TypeScript declarations, and a complete configuration for the three MDX modes. It reuses MR9 development and production evidence.
+- Prettier, local documentation links, and `git diff --check` passed. Both public configuration examples match the consumer rules for the features they document.
+
+### Development stream error review
+
+- The local consumer's `.logs/dev-both.log:109` records `Error: The destination stream errored while writing data.` with digest `2612562235` and `at ignore-listed frames`. This was the combined Webpack development run after discovery of a new partial and JPEG. The message appeared between two `GET /csr-app/article-1` entries that both returned 200, after the first Pages Router CSR response. The log has no request identifier tying the error to either response. The browser assertions passed.
+- Next.js's vendored React DOM and React Server DOM development renderers use the same message in their destination stream `error` handlers. Both handlers abort with a new generic error and omit the original stream error. The saved log has no underlying error or useful stack that identifies the trigger, the affected request, or the renderer.
+- The targeted `dev csr-only` rerun and the production run did not reproduce the error. Its cause remains undetermined.
