@@ -2,7 +2,7 @@
 
 Use this guide to add imports to MDX you already render with `next-mdx-remote-client` **(NMRC)**. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
-## Why imports are challenging in remote MDX and Why remote MDX imports work differently
+## Why imports are challenging in remote MDX (Remote MDX imports work differently)
 
 When a Next.js application imports a **local MDX file** as a module, a configured MDX loader (`@next/mdx`) compiles it and the bundler sees its imports. The bundler can resolve both of these the same way it would in a TypeScript file.
 

@@ -1,27 +1,59 @@
-name: publish to npm
+name: Publish npm beta
 on:
   release:
     types: [published]
 jobs:
   publish:
-    # only publish stable GitHub releases.
-    if: github.event.release.prerelease == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write # for provenance
     steps:
-      - name: Checkout
+      - name: Checkout release tag
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
       - name: Setup Node 22
         uses: actions/setup-node@v6
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org/
           cache: npm
-      - run: npm install -g npm@latest
+      - name: Verify tagged beta prerelease
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+
+          const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+          const { action, release } = readJson(process.env.GITHUB_EVENT_PATH);
+          assert.equal(action, "published", "Expected a published GitHub release");
+          assert.equal(release.prerelease, true, "Mark the GitHub release as a prerelease");
+          assert.equal(release.draft, false, "The GitHub release must be published");
+
+          const pkg = readJson("package.json");
+          const lock = readJson("package-lock.json");
+          assert.equal(pkg.name, "next-mdx-remote-client", "Unexpected package name");
+          assert.match(
+            pkg.version,
+            /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.(0|[1-9][0-9]*)$/,
+            "Expected a package version of the form X.Y.Z-beta.N",
+          );
+          assert.equal(lock.version, pkg.version, "Lockfile version must match package.json");
+          assert.equal(lock.packages[""].version, pkg.version, "Lockfile root version must match package.json");
+          assert.equal(pkg.publishConfig?.access, "public", "Expected public package access");
+          assert.equal(pkg.publishConfig?.tag, "beta", "Expected the beta npm dist-tag");
+
+          const expectedTag = `v${pkg.version}`;
+          assert.equal(release.tag_name, expectedTag, "Release tag must match package.json");
+          assert.equal(process.env.GITHUB_REF, `refs/tags/${expectedTag}`, "Expected the release tag ref");
+          const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          assert.equal(head, process.env.GITHUB_SHA, "Checkout must match the tagged release commit");
+          NODE
       - run: npm ci
       - run: npm run build
-      - run: npm publish --provenance --access public --tag latest
+      - run: npm publish --provenance --access public --tag beta
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

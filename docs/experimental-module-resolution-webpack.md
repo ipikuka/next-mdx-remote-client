@@ -2,6 +2,8 @@
 
 This guide follows the [experimental module resolution tutorial](experimental-module-resolution.md) and uses the same articles, partials, and images. The examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**. The module registry works the same way with either bundler. The examples below show how Webpack discovers files and supplies their values to that registry.
 
+Once the beta is published, install it with `npm install next-mdx-remote-client@beta`. Use the [experimental entry points](experimental-module-resolution.md#experimental-entry-points-and-compatibility) to opt in.
+
 Select Webpack explicitly when you run Next.js. Start with the first command for development. Use the last two for a production run. [Next.js CLI](https://nextjs.org/docs/app/api-reference/cli/next)
 
 ```sh

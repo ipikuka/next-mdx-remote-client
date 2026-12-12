@@ -182,7 +182,7 @@ import { serialize } from "next-mdx-remote-client/experimental/serialize";
 import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/experimental/csr";
 ```
 
-**[Read the experimental module resolution guide](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and examples.
+Start with the **[experimental module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and usage. If your Next.js project uses Webpack, follow the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution-webpack.md) alongside the tutorial for Webpack-specific discovery and configuration.
 
 ## Initial Security Concerns
 

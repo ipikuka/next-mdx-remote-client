@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR9 Webpack research accepted and public documentation complete.** The [public Webpack guide](../../experimental-module-resolution-webpack.md) follows the [verified consumer configuration](WEBPACK-COMPATIBILITY.md). The one-time development stream error remains unexplained. The beta remains unpublished.
+**MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. MR10 opt-in integration follows separately. The beta remains unpublished.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -291,3 +291,11 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - The local consumer's `.logs/dev-both.log:109` records `Error: The destination stream errored while writing data.` with digest `2612562235` and `at ignore-listed frames`. This was the combined Webpack development run after discovery of a new partial and JPEG. The message appeared between two `GET /csr-app/article-1` entries that both returned 200, after the first Pages Router CSR response. The log has no request identifier tying the error to either response. The browser assertions passed.
 - Next.js's vendored React DOM and React Server DOM development renderers use the same message in their destination stream `error` handlers. Both handlers abort with a new generic error and omit the original stream error. The saved log has no underlying error or useful stack that identifies the trigger, the affected request, or the renderer.
 - The targeted `dev csr-only` rerun and the production run did not reproduce the error. Its cause remains undetermined.
+
+## Release preparation for 3.1.0-beta.0
+
+- The [beta workflow](../../../.github/workflows/publish.yml) validates the published prerelease, version, tag and checked-out commit before installing and building on Node.js 22. It keeps the repository's `NPM_TOKEN` authentication and publishes with provenance, public access and an explicit `beta` tag. The npm manifest also defaults to the `beta` tag.
+- The registry snapshot reported `latest` at `3.0.0` and `beta` at `3.0.0-beta.8`. The version `3.1.0-beta.0` was absent. No dist-tags were changed.
+- The [main experimental guide](../../experimental-module-resolution.md) and the [Webpack guide](../../experimental-module-resolution-webpack.md) document the published beta installation command and experimental entry points.
+- On Node.js 22.23.5, build, TypeScript and ESLint passed with 100% type coverage (4114/4114). All 353 tests passed, including seven experimental isolation tests, after directing SWC's native cache into the worktree.
+- The workflow guard passed one valid release and rejected ten invalid configurations in local checks. The dry run and local tarball matched at 207 entries. All eight package exports and their declaration files were present. The tarball contained only files under the existing whitelist and npm's required manifest.
