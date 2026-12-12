@@ -34,7 +34,8 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR10A   | Opt-in RSC, serialization and synchronous CSR on the existing entry points    | Unchanged v3.0.0 tests and standard output, experimental reference parity, separate MRF tests and compiler/runtime isolation.                                                                                                       |
 | MR10A.1 | Keep the integrated implementation and remove the duplicate beta entry points | Migrate distinct beta regressions, verify stable tests unchanged and inspect the clean package.                                                                                                                                     |
 | MR10A.2 | Close remaining coverage gaps                                                 | Add focused coverage for the consolidated implementation. Preserve the original tests and coverage rules.                                                                                                                           |
-| MR10B   | Measure the cost of integrated module resolution                              | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
+| MR10B   | [Measure the cost of integrated module resolution](MR10B-COST-ANALYSIS.md)      | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
+| MR10C   | Maintainer review of measured optimization candidates                        | Approve any follow-up based on MR10B. Implementation scope is open. |
 
 ## Deferred research
 

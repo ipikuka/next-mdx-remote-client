@@ -329,3 +329,10 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - Updated the result expectations in eight v3.0.0 test files for the approved contract change. Inputs, fixtures, inline snapshots and pending and error expectations were preserved. The integrated suite verifies that a component evaluated without a registry can be reused through its returned namespace with its layout, props and component mapping intact.
 - Build, TypeScript, ESLint and `git diff --check` passed. `npm run test-coverage` passed 375 tests in 33 files, including the four isolation checks. V8 coverage remained 100% for lines, statements, branches and functions. Type coverage was 100% (3245/3245).
 - The README, module resolution guide and migration guide describe the difference between the rendered element in `content` and the compiled component in `mod.default`.
+
+## MR10B minimum-cost opt-in measurements
+
+- Completed the [four-way cost analysis](MR10B-COST-ANALYSIS.md) with the published stable and beta tarballs and a local MR10A tarball from `4241ca4`. The 375-test baseline was reused. The accepted consumer applications and MR7 inputs were preserved.
+- Node load hooks, V8 counters and Vite SSR, Turbopack and Webpack traces confirm that OFF leaves the three emitted MRF server chunks unloaded. The retained synchronous registry module loaded in standard RSC and CSR without initializing a resolver. All 58 production browser checks passed, and the CSR graphs stayed clear of MRF compiler, preparation and Node-only code.
+- OFF added 417–458 gzip bytes to the initial plain CSR applications over stable. ON added 15–37 bytes over beta on the plain fixture and 97–102 bytes when the application executed a registered import. The warmed hydration confirmation found 0.998 µs for OFF versus 0.920 µs for stable and 2.209 µs for ON versus 2.228 µs for beta. Paired runs span parity in both comparisons. ON's medium serializing and evaluation cost was about 20–23% above OFF.
+- The report records the scope, variability, exact reproduction commands and evidence paths. MR10C is subject to maintainer review. This stage makes no implementation changes.
