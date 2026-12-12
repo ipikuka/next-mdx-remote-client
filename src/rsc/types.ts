@@ -101,7 +101,7 @@ export type EvaluateResult<
    */
   content: React.JSX.Element;
   /**
-   * An object which holds any value that is exported from the MDX file.
+   * The compiled component under `default` and named MDX exports. Empty on error.
    */
   mod: MDXExports;
   /**

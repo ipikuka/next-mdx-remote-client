@@ -102,14 +102,14 @@ describe("evaluate function with ESM imports", () => {
     expect(ReactDOMServer.renderToStaticMarkup(content)).toBe("");
   });
 
-  test("disabling exports is lead to 'mod' is empty object", async () => {
+  test("keeps the compiled component when exports are disabled", async () => {
     const source = dedent`
       export const number = Math.PI
     `;
 
     const { content, mod } = await evaluate({ source, options: { disableExports: true } });
 
-    expect(mod).toStrictEqual({});
+    expect(mod).toStrictEqual({ default: content.type });
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toBe("");
   });
@@ -375,7 +375,7 @@ describe("evaluate function with ESM exports", () => {
       },
     });
 
-    expect(mod).toStrictEqual({});
+    expect(mod).toStrictEqual({ default: content.type });
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`"<h1>Hi</h1>"`);
   });

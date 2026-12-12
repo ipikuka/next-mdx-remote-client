@@ -30,21 +30,6 @@
       "types": "./dist/utils/index.d.ts",
       "import": "./dist/utils/index.js",
       "default": "./dist/utils/index.js"
-    },
-    "./experimental/csr": {
-      "types": "./dist/experimental/csr/index.d.ts",
-      "import": "./dist/experimental/csr/index.js",
-      "default": "./dist/experimental/csr/index.js"
-    },
-    "./experimental/serialize": {
-      "types": "./dist/experimental/csr/serialize.d.ts",
-      "import": "./dist/experimental/csr/serialize.js",
-      "default": "./dist/experimental/csr/serialize.js"
-    },
-    "./experimental/rsc": {
-      "types": "./dist/experimental/rsc/index.d.ts",
-      "import": "./dist/experimental/rsc/index.js",
-      "default": "./dist/experimental/rsc/index.js"
     }
   },
   "scripts": {

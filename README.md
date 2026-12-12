@@ -185,7 +185,7 @@ export function Article({ source }: { source: string }) {
 }
 ```
 
-The example uses a build with integrated module resolution. The published `3.1.0-beta.0` uses the `/experimental/*` entry points. Start with the **[module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and usage. If you use Next.js with Webpack, read the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution-webpack.md) for bundler-specific configuration.
+The example uses a build with opt-in module resolution on the existing entry points. Start with the **[module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/module-resolution.md)** for setup and usage. If you use Next.js with Webpack, read the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/module-resolution-webpack.md) for bundler-specific configuration.
 
 ## Initial Security Concerns
 
@@ -505,12 +505,14 @@ type EvaluateProps<TScope> = {
 ```typescript
 type EvaluateResult<TFrontmatter, TScope> = {
   content: React.JSX.Element;
-  mod: Record<string, unknown>;
+  mod: Record<string, unknown> & { default?: MDXContent };
   frontmatter: TFrontmatter;
   scope: TScope;
   error?: Error;
 };
 ```
+
+On success, `mod.default` is the compiled MDX component. Use `content` as a ready-to-render element, or render the component from `mod.default` to pass your own props. The result includes `mod.default` with or without a module registry.
 
 The `evaluate` has **internal error handling mechanism** as much as it can, in order to do so, it returns an **`error`** object if it is catched.
 
@@ -1338,12 +1340,12 @@ The prop `disableRuntimeCache` defaults to `false` and has the same behavior as 
 ```typescript
 type HydrateResult = {
   content: React.JSX.Element;
-  mod: Record<string, unknown>;
+  mod: Record<string, unknown> & { default?: MDXContent };
   error?: Error;
 };
 ```
 
-The **`mod`** object is for exported information from MDX source.
+After execution succeeds, `mod` contains the compiled MDX component under `default` and the named exports. Pending hydration and error results have an empty `mod`.
 
 > [!TIP]
 > If you need to get the **exports** from MDX --> use **`hydrate`**\

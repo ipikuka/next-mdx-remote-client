@@ -264,7 +264,7 @@ Suggested commit `refactor(experimental): lazily initialize module resolution an
 
 ## MR8 public documentation and finalization
 
-- Added an experimental opt-in section to the README and a [public guide](../../experimental-module-resolution.md) covering the registry, URL keys, media, nested MDX, partials discovery and CSR. Kept the stable README examples and API reference intact.
+- Added an experimental opt-in section to the README and a [public guide](../../module-resolution.md) covering the registry, URL keys, media, nested MDX, partials discovery and CSR. Kept the stable README examples and API reference intact.
 - Reused the accepted React 19 matched comparisons and React 18 behavior verification. The public summary uses the final stage in the local standard-profile reports under `../nmrc-module-resolution/benchmarks/results/` (`2026-12-11T11-42-04-765Z-10542-mr7g/report.json` for compilation and serialization and `2026-12-11T12-15-33-638Z-12365-mr7g/report.json` for the Vite bundle).
 - Reviewed the examples against the final export map, implementation and validated consumer. No new production checks, benchmark runs or packaging were needed for this documentation change.
 
@@ -296,7 +296,7 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 
 - The [beta workflow](../../../.github/workflows/publish.yml) validates the published prerelease, version, tag and checked-out commit before installing and building on Node.js 22. It keeps the repository's `NPM_TOKEN` authentication and publishes with provenance, public access and an explicit `beta` tag. The npm manifest also defaults to the `beta` tag.
 - Before publication, the registry snapshot reported `latest` at `3.0.0` and `beta` at `3.0.0-beta.8`. The version `3.1.0-beta.0` was absent. No dist-tags were changed.
-- The [main experimental guide](../../experimental-module-resolution.md) and the [Webpack guide](../../experimental-module-resolution-webpack.md) document the published beta installation command and experimental entry points.
+- The [beta tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.0/docs/experimental-module-resolution.md) and its [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.0/docs/experimental-module-resolution-webpack.md) documented the published beta installation command and experimental entry points.
 - On Node.js 22.23.5, build, TypeScript and ESLint passed with 100% type coverage (4114/4114). All 353 tests passed, including seven experimental isolation tests, after directing SWC's native cache into the worktree.
 - The workflow guard passed one valid release and rejected ten invalid configurations in local checks. The dry run and local tarball matched at 207 entries. All eight package exports and their declaration files were present. The tarball contained only files under the existing whitelist and npm's required manifest.
 
@@ -307,4 +307,25 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - A Git comparison against `v3.0.0` found no changes to its 34 tracked test, fixture and helper files. The original serializer matched two representative baseline fixtures byte for byte. Native static and dynamic import tests passed on the standard path.
 - On Node.js 24.22.3, `npm run build`, `tsc --noEmit`, `npm run lint`, public guide formatting, local links and `git diff --check` passed. Type coverage is 100% (6106/6106).
 - `npm run test-coverage` passed 439 tests in 36 files, including 278 stable cases, 75 accepted experimental cases, and 86 new MRF cases. The three new and seven experimental isolation tests passed. V8 reports 99.69% lines and statements, 99.11% branches, and 98.95% functions under the existing configuration. The requested 100% test coverage remains open. The report includes a type-only experimental bridge and remaining defensive compiler paths.
-- MR10B is next after maintainer review. It will measure module loading, dependency and chunk sizes, tree shaking, compilation and execution for the four baselines. No MR10 cost result has been established.
+- MR10B was reserved for module loading, dependency and chunk sizes, tree shaking, compilation and execution across the four baselines.
+
+## MR10A.1 implementation consolidation
+
+- The integrated implementation is canonical. The 27 files under `src/experimental/` and the three beta subpath exports were removed. The five export mappings match `v3.0.0`. The published beta remains the historical MR10B reference.
+- The 39 beta compiler cases and eight raw-MDX preparation cases already had integrated equivalents. The consolidated suite keeps the distinct namespace, URL, dynamic coercion, authored await, SSR hydration, error and lifecycle assertions through the opt-in APIs. Imports-free parity and package and CSR graph checks now exercise the integrated implementation. Independent beta API and cache identity checks applied to the retired duplicate tree.
+- All 34 tracked v3.0.0 test-related files match Git. On Node.js 24.22.3, `npm run build`, `tsc --noEmit` and `npm run lint` passed. Type coverage was 100% (3269/3269). `npm run test-coverage` passed 372 tests in 33 files (278 stable and 94 MRF, including four isolation checks).
+- V8 reports 99.83% lines and statements, 99.43% branches, and 100% functions. The final recma transformation has three uncovered paths: a missing runtime base binding, a native import surviving transformation, and insertion when no non-directive statement exists. Coverage rules were retained. MR10A.2 owns any remaining coverage work.
+- The clean build and `npm pack --dry-run --json` contained no experimental JavaScript or declarations. The dry run listed 139 files and included every public target and declaration. The [main tutorial](../../module-resolution.md) and [Webpack supplement](../../module-resolution-webpack.md) passed formatting and link checks. `git diff --check` passed.
+
+## MR10A.2 compiler coverage closure
+
+- Added two compiler regressions for a missing runtime base URL binding and a native import restored during transformation. The resolver now counts leading directive statements before inserting its binding, preserving the insertion point for directive-only and ordinary bodies.
+- The two focused directive and late-import ordering checks passed. `npm run test-coverage` passed all 374 tests in 33 files and measured 100% lines, statements, branches and functions under the existing V8 configuration.
+- Build, TypeScript, ESLint, targeted formatting and `git diff --check` passed. Type coverage was 100% (3265/3265). The 34 original v3.0.0 test-related files still match Git. MR10B remains the next stage after maintainer review.
+
+## Unified MDX export results
+
+- Successful synchronous and asynchronous execution both return the compiled MDX component under `mod.default`, alongside the named exports. The import registry still controls opt-in module resolution. `content` keeps the existing render behavior, and error and pending hydration results have an empty `mod`.
+- Updated the result expectations in eight v3.0.0 test files for the approved contract change. Inputs, fixtures, inline snapshots and pending and error expectations were preserved. The integrated suite verifies that a component evaluated without a registry can be reused through its returned namespace with its layout, props and component mapping intact.
+- Build, TypeScript, ESLint and `git diff --check` passed. `npm run test-coverage` passed 375 tests in 33 files, including the four isolation checks. V8 coverage remained 100% for lines, statements, branches and functions. Type coverage was 100% (3245/3245).
+- The README, module resolution guide and migration guide describe the difference between the rendered element in `content` and the compiled component in `mod.default`.

@@ -659,14 +659,16 @@ type CompileMDXResult<TFrontmatter> = {
 
 **`🟩 next-mdx-remote-client`:**
 
-The `evaluate` returns `mod` object for the exports, `scope`, and `error` objects additional to MDX `content` and the `frontmatter`.
+If you used `compileMDX` to render `content`, you can render `evaluate().content` the same way. A successful `evaluate` call also exposes the compiled MDX component as `mod.default`, alongside any named exports. Render that component directly when you need to pass props or provide a different `components` mapping. This works with or without a `modules` registry.
+
+`evaluate` also returns `scope` and `frontmatter`. On failure it returns an `error` and an empty `mod`.
 
 ```typescript
 const { content, mod, frontmatter, scope, error } = await evaluate<Frontmatter, Scope>({source, options, components});
 
 type EvaluateResult<TFrontmatter, TScope> = {
   content: React.JSX.Element;
-  mod: Record<string, unknown>;
+  mod: Record<string, unknown> & { default?: MDXContent };
   frontmatter: TFrontmatter;
   scope: TScope;
   error?: Error;
@@ -833,10 +835,12 @@ type HydrateProps = {
 
 type HydrateResult = {
   content: React.JSX.Element;
-  mod: Record<string, unknown>;
+  mod: Record<string, unknown> & { default?: MDXContent };
   error?: Error;
 };
 ```
+
+After successful hydration, `mod.default` is the compiled MDX component and `mod` also contains the named exports. `hydrateLazy` exposes the same exports when ready. Pending and error results have an empty `mod`.
 
 ### Use `MDXClient` instead of `MDXRemote` in "pages" router
 

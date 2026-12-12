@@ -97,5 +97,5 @@ export type RunResult = {
   mod: MDXExports;
 };
 
-/** The default component is exposed on successful module-resolution runs. */
+/** The compiled component and named exports on success, or an empty object otherwise. */
 export type MDXExports = Record<string, unknown> & { default?: MDXContent };

@@ -23,7 +23,7 @@ describe("lazy hydration on the server", () => {
 
     function DirectLazy(props: HydrateProps) {
       const { content, mod, error } = hydrateLazy(props);
-      expect(mod).toEqual({ execution: "server" });
+      expect(mod).toEqual({ default: expect.any(Function), execution: "server" });
       expect(error).toBeUndefined();
       return content;
     }

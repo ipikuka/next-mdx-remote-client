@@ -141,7 +141,7 @@ export type HydrateResult = {
    */
   content: React.JSX.Element;
   /**
-   * An object which holds any value that is exported from the MDX file.
+   * The compiled component under `default` and named MDX exports. Empty while pending or on error.
    */
   mod: MDXExports;
   /**

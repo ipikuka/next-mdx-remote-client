@@ -1,8 +1,8 @@
-# Experimental Module Resolution with Webpack
+# Module Resolution with Webpack
 
-This guide follows the [experimental module resolution tutorial](experimental-module-resolution.md) and uses the same articles, partials, and images. The examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**. The module registry works the same way with either bundler. The examples below show how Webpack discovers files and supplies their values to that registry.
+This guide follows the [module resolution tutorial](module-resolution.md) and uses the same articles, partials, and images. The examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**. The module registry works the same way with either bundler. The examples below show how Webpack discovers files and supplies their values to that registry.
 
-Follow the main tutorial’s [entry points and opt-in instructions](experimental-module-resolution.md#entry-points-and-compatibility). The Webpack setup below supplies values for the same registry.
+Follow the main tutorial’s [entry points and opt-in instructions](module-resolution.md#entry-points-and-compatibility). The Webpack setup below supplies values for the same registry.
 
 Select Webpack explicitly when you run Next.js. Start with the first command for development. Use the last two for a production run. [Next.js CLI](https://nextjs.org/docs/app/api-reference/cli/next)
 
@@ -46,7 +46,7 @@ interface ImportMeta {
 
 ### Load the partials as source text
 
-Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as in the [main tutorial](experimental-module-resolution.md#write-the-reusable-documents-once). Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
+Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as in the [main tutorial](module-resolution.md#write-the-reusable-documents-once). Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
 
 ```js
 // next.config.mjs
@@ -117,7 +117,7 @@ const modules = {
 };
 ```
 
-Compute each article's logical base inside the page function, for example `https://example.com/content/articles/article-1.mdx`. The existing MDX imports, such as `../partials/Intro.mdx` and `../assets/logo.png`, resolve to the keys above and work with `MDXRemote` or `evaluate` from `next-mdx-remote-client/rsc`. See the [dynamic article page](experimental-module-resolution.md#build-a-dynamic-nextjs-article-page).
+Compute each article's logical base inside the page function, for example `https://example.com/content/articles/article-1.mdx`. The existing MDX imports, such as `../partials/Intro.mdx` and `../assets/logo.png`, resolve to the keys above and work with `MDXRemote` or `evaluate` from `next-mdx-remote-client/rsc`. See the [dynamic article page](module-resolution.md#build-a-dynamic-nextjs-article-page).
 
 When adapting the dynamic article page from the main tutorial, replace its module-relative `baseUrl` with the following logical URL inside the page function:
 
@@ -131,7 +131,7 @@ The verification covered nested partials, PNGs, and a nested `.jpg`. Adding a ma
 
 ## Use raw and precompiled MDX together
 
-Keep raw files in `content/partials/`. Put precompiled MDX for the client and its server render in `content/compiled/`, and MDX imported into App Router Server Components in `content/compiled-rsc/`. The files can reuse the same content and nested imports. Follow the main tutorial's [precompiled MDX setup](experimental-module-resolution.md#first-way-register-precompiled-mdx-namespaces-via-nextmdx) to install `@next/mdx` and add the App Router `mdx-components.tsx` provider. Replace the raw-only config above with this complete config for all three directories.
+Keep raw files in `content/partials/`. Put precompiled MDX for the client and its server render in `content/compiled/`, and MDX imported into App Router Server Components in `content/compiled-rsc/`. The files can reuse the same content and nested imports. Follow the main tutorial's [precompiled MDX setup](module-resolution.md#first-way-register-precompiled-mdx-namespaces-via-nextmdx) to install `@next/mdx` and add the App Router `mdx-components.tsx` provider. Replace the raw-only config above with this complete config for all three directories.
 
 ```js
 // next.config.mjs

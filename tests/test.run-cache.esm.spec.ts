@@ -30,8 +30,8 @@ describe("cached MDX ESM execution", () => {
       scope: { name: "Bob" },
       mdxOptions: { baseUrl: secondBase },
     });
-    expect(first.mod).toEqual({ answer: 3.14, location: firstBase });
-    expect(second.mod).toEqual({ answer: 3.14, location: secondBase });
+    expect(first.mod).toEqual({ default: first.Content, answer: 3.14, location: firstBase });
+    expect(second.mod).toEqual({ default: second.Content, answer: 3.14, location: secondBase });
     expect(first.Content).not.toBe(second.Content);
     expect(first.mod).not.toBe(second.mod);
   });

@@ -89,11 +89,8 @@ export function runSync(compiledSource: string, options: RunOptions): RunResult 
     options.disableRuntimeCache,
   );
 
-  const result = hydrateFn(...values) as MDXModule;
-  if (options.modules !== undefined) return { Content: result.default, mod: result };
-
-  const { default: Content, ...mod } = result;
-  return { Content, mod };
+  const mod = hydrateFn(...values) as MDXModule;
+  return { Content: mod.default, mod };
 }
 
 /**
@@ -112,9 +109,6 @@ export async function runAsync(
     options.disableRuntimeCache,
   );
 
-  const result = await (hydrateFn(...values) as Promise<MDXModule>);
-  if (options.modules !== undefined) return { Content: result.default, mod: result };
-
-  const { default: Content, ...mod } = result;
-  return { Content, mod };
+  const mod = await (hydrateFn(...values) as Promise<MDXModule>);
+  return { Content: mod.default, mod };
 }

@@ -15,9 +15,6 @@ import { VFile } from "vfile";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ModuleCompilation } from "../src/lib/module-resolution/compile.js";
-import { recmaModuleProvenance as experimentalRecma } from "../src/experimental/lib/plugins/recma-module-provenance.js";
-import { rehypeModuleProvenance as experimentalRehype } from "../src/experimental/lib/plugins/rehype-module-provenance.js";
-import { recmaModuleResolution as experimentalResolve } from "../src/experimental/lib/plugins/recma-module-resolution.js";
 import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";
@@ -42,20 +39,7 @@ function hast(estree: Program): Root {
   return { type: "root", children: [], data: { estree } };
 }
 
-describe.each([
-  {
-    name: "integrated",
-    rehype: rehypeModuleProvenance,
-    recma: recmaModuleProvenance,
-    resolve: recmaModuleResolution,
-  },
-  {
-    name: "experimental reference",
-    rehype: experimentalRehype,
-    recma: experimentalRecma,
-    resolve: experimentalResolve,
-  },
-])("$name lowering provenance", ({ rehype, recma, resolve }) => {
+describe("module lowering provenance", () => {
   const file = new VFile();
   const sourceImport: ImportDeclaration = {
     type: "ImportDeclaration",
@@ -66,8 +50,8 @@ describe.each([
 
   it("rejects missing provenance, reused source nodes, and missing compiler awaits", () => {
     const state: ModuleCompilation = { staticDependencies: new Set() };
-    const observeHast = rehype(state);
-    const observeEstree = recma(state, {});
+    const observeHast = rehypeModuleProvenance(state);
+    const observeEstree = recmaModuleProvenance(state, {});
     const done = vi.fn();
     expect(() => observeEstree(program(), file, done)).toThrow("missing pre-lowering");
     expect(() => observeHast(hast(program(sourceImport, sourceImport)), file, done)).toThrow(
@@ -93,15 +77,19 @@ describe.each([
       attributes: [],
     });
     expect(() =>
-      rehype(state)(hast(program(declaration("one"), declaration("two"))), file, vi.fn()),
+      rehypeModuleProvenance(state)(
+        hast(program(declaration("one"), declaration("two"))),
+        file,
+        vi.fn(),
+      ),
     ).toThrow("ambiguous layout source location");
   });
 
   it("rejects missing or incompatible upstream transformations", () => {
     const state: ModuleCompilation = { staticDependencies: new Set() };
     const done = vi.fn();
-    rehype(state)(hast(program()), file, done);
-    const observe = recma(state, { jsxRuntime: "classic" });
+    rehypeModuleProvenance(state)(hast(program()), file, done);
+    const observe = recmaModuleProvenance(state, { jsxRuntime: "classic" });
     const imported = loweredImport();
     const awaited: AwaitExpression = { type: "AwaitExpression", argument: imported };
     const expression = program({ type: "ExpressionStatement", expression: awaited });
@@ -130,7 +118,7 @@ describe.each([
     const name = { type: "Identifier", name: "value" } as const;
     const state: ModuleCompilation = { staticDependencies: new Set() };
     const done = vi.fn();
-    rehype(state)(
+    rehypeModuleProvenance(state)(
       hast(
         program({
           type: "ExportNamedDeclaration",
@@ -150,14 +138,14 @@ describe.each([
       expression: { type: "AwaitExpression", argument: imported },
     } as const;
     const duplicate = { ...statement, expression: { ...statement.expression } };
-    expect(() => recma(state, {})(program(statement, duplicate), file, done)).toThrow(
-      "shared lowered import node",
-    );
+    expect(() =>
+      recmaModuleProvenance(state, {})(program(statement, duplicate), file, done),
+    ).toThrow("shared lowered import node");
   });
 
   it("rejects late imports with incompatible parser extensions", () => {
     const state: ModuleCompilation = { staticDependencies: new Set() };
-    const rewrite = resolve(state, undefined);
+    const rewrite = recmaModuleResolution(state, undefined);
     const done = vi.fn();
     for (const extension of [{ assertions: [] }, { phase: "source" }, { importKind: "type" }]) {
       const declaration = { ...sourceImport, ...extension };

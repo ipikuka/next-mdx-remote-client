@@ -1,4 +1,4 @@
-# Experimental Module Resolution
+# Module Resolution
 
 Use this guide to add imports to MDX you already render with `next-mdx-remote-client` **(NMRC)**. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
@@ -21,7 +21,7 @@ With module resolution enabled, **the application supplies the module and MDX na
 
 ### Why baseUrl alone was not enough
 
-Before experimental module resolution, consider the following import in `content/articles/article-1.mdx`:
+To see where `baseUrl` alone falls short, consider this import in `content/articles/article-1.mdx`:
 
 ```mdx
 import { Button } from "../../components/Button.tsx";
@@ -61,7 +61,7 @@ This makes it possible to use application components, TypeScript modules, framew
 
 ## Your first import
 
-Use an NMRC build with integrated module resolution and install the package this example uses. The published `3.1.0-beta.0` uses the separate [experimental entry points](#entry-points-and-compatibility).
+Use an NMRC build that includes opt-in module resolution on the existing entry points. Install the package this example imports.
 
 ```bash
 npm install date-fns
@@ -169,8 +169,6 @@ import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-
 Pass `options.modules` to `evaluate` or `MDXRemote` to opt in. An empty registry enables module resolution, while omission or `modules: undefined` uses the standard compiler. For CSR, pass `options.enableModuleResolution: true` to `serialize`, then supply `modules` where the MDX executes. Omission, `undefined` and `false` keep standard serialization. Passing a registry at execution does not transform already compiled MDX.
 
 You can render output from the opted-in serializer without a registry when no registry import runs. A static lookup that needs a registry reports the error during execution. A dynamic lookup rejects its Promise when called.
-
-The published `3.1.0-beta.0` uses `/experimental/rsc`, `/experimental/serialize`, and `/experimental/csr`. Those entry points are still available and use module resolution without the serialize flag.
 
 The ESM package requires Node.js `^22.18.0 || >=24.11.0` and matching React and React DOM versions in `^18.3.0 || ^19.0.0`. Your framework may have additional requirements. Use the same NMRC version to serialize and execute `compiledSource`. Regenerate stored compiled output when upgrading.
 
@@ -610,7 +608,7 @@ Use [recma-mdx-change-imports](https://github.com/ipikuka/recma-mdx-change-impor
 
 When your reusable content grows, your bundler can supply entries for files that match a pattern. The MDX imports you wrote above stay the same.
 
-The discovery examples below use Turbopack. With Next.js 16.5.1 and its bundled Webpack 5.98.0, use `import.meta.webpackContext` to supply the same registry. The [Webpack guide](experimental-module-resolution-webpack.md) covers discovery and the verified raw and precompiled MDX setup.
+The discovery examples below use Turbopack. With Next.js 16.5.1 and its bundled Webpack 5.98.0, use `import.meta.webpackContext` to supply the same registry. The [Webpack guide](module-resolution-webpack.md) covers discovery and the verified raw and precompiled MDX setup.
 
 ### Learn import.meta.glob with ordinary modules
 
@@ -841,7 +839,9 @@ if (result.error) throw result.error;
 return result.content;
 ```
 
-Use `MDXRemote` when you want a rendering component. Use `evaluate` when you also need the evaluation result or want to handle errors yourself. `content` is a React element. With `modules` supplied, `mod` exposes the compiled component under `default` alongside the named exports. Standard execution continues to return only the named exports in `mod`. `frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
+Use `MDXRemote` when you want a rendering component. Use `evaluate` when you also need the evaluation result or want to handle errors yourself. A successful `evaluate` call returns a ready-to-render React element in `content` and the compiled MDX component in `mod.default`, alongside any named exports. Render that component directly when you want to pass props or provide a different `components` mapping. The `modules` option controls import resolution. `mod.default` is available with or without a registry.
+
+`frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
 
 ## Dynamic imports
 
@@ -917,6 +917,8 @@ export function ClientArticle(
 ```
 
 Use the same top-level `modules` prop with `MDXClientLazy`. With the direct APIs, supply it with the hydration inputs, for example `hydrate({ compiledSource, frontmatter, scope, modules })` or `hydrateLazy({ compiledSource, frontmatter, scope, modules })`. For reusable MDX in CSR, supply a precompiled namespace that the browser can load. Raw source preparation runs in RSC only. Lazy hydration defers execution, and that execution is still synchronous. Await dynamic imports inside async handlers or functions rather than at the top level.
+
+`hydrate` and `hydrateLazy` expose the compiled component in `mod.default` once execution succeeds, with or without a registry. Pending `hydrateLazy` results and error results have an empty `mod`.
 
 ## Render serialized MDX in the browser (in Pages router)
 
@@ -1035,7 +1037,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 ## Performance and compatibility
 
-The published experimental beta was measured with React 19.3.1 and Node.js 24.22.3. The following numbers compare the experimental and stable paths of the same beta on Markdown without imports. Integrated module resolution has yet to be measured. The ratios shown are the median of paired timing ratios across two local runs with 20 samples per case per run, rounded to the nearest percent.
+The historical experimental beta was measured with React 19.3.1 and Node.js 24.22.3. The following numbers compare the experimental and stable paths of the same beta on Markdown without imports. Integrated module resolution has yet to be measured. The ratios shown are the median of paired timing ratios across two local runs with 20 samples per case per run, rounded to the nearest percent.
 
 | Fixture | Additional compile time | Additional serialize time |
 | ------- | ----------------------: | ------------------------: |

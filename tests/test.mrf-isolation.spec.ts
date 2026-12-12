@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 import { expect, it, vi } from "vitest";
 
@@ -14,6 +14,7 @@ import { serialize } from "../src/csr/serialize.js";
 import { evaluate } from "../src/rsc/index.js";
 
 const calls = vi.hoisted(() => ({ compilerLoads: 0, resolvers: 0 }));
+const dist = resolve("dist");
 
 vi.mock("../src/lib/module-resolution/compile.js", async (original) => {
   calls.compilerLoads++;
@@ -46,6 +47,9 @@ it("loads the MRF compiler on demand and initializes a resolver only for transfo
   expect(hydrate(probe).mod.hasResolver).toBe(false);
   expect(calls).toEqual({ compilerLoads: 0, resolvers: 0 });
 
+  expect((await evaluate({ source, options: { modules: {} } })).error).toBeUndefined();
+  expect(calls).toEqual({ compilerLoads: 1, resolvers: 0 });
+
   const on = await serialize({ source, options: { enableModuleResolution: true } });
   if ("error" in on) throw on.error;
   expect(hydrate({ ...on, modules: {} }).error).toBeUndefined();
@@ -63,6 +67,47 @@ it("loads the MRF compiler on demand and initializes a resolver only for transfo
   expect(calls.resolvers).toBe(1);
 });
 
+function importsFrom(code: string) {
+  return ts.preProcessFile(code, true, true).importedFiles.map(({ fileName }) => fileName);
+}
+
+it("emits the existing public export targets in one implementation tree", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+    exports: Record<string, { types: string; import: string; default: string }>;
+  };
+  const entries = {
+    ".": "csr/index",
+    "./csr": "csr/index",
+    "./serialize": "csr/serialize",
+    "./rsc": "rsc/index",
+    "./utils": "utils/index",
+  };
+  expect(Object.keys(pkg.exports).sort()).toEqual(Object.keys(entries).sort());
+  for (const [name, target] of Object.entries(entries)) {
+    const entry = pkg.exports[name];
+    expect(entry, name).toEqual({
+      types: `./dist/${target}.d.ts`,
+      import: `./dist/${target}.js`,
+      default: `./dist/${target}.js`,
+    });
+    for (const file of Object.values(entry)) expect(existsSync(file), file).toBe(true);
+  }
+  expect(existsSync(resolve(dist, "experimental"))).toBe(false);
+  for (const path of readdirSync(dist, { encoding: "utf8", recursive: true })) {
+    if (!path.endsWith(".js") && !path.endsWith(".d.ts")) continue;
+    const file = resolve(dist, path);
+    for (const specifier of importsFrom(readFileSync(file, "utf8"))) {
+      const reason = `${path} -> ${specifier}`;
+      expect(specifier, reason).not.toMatch(/(?:^|\/)experimental\//);
+      if (specifier.startsWith(".")) {
+        const target = relative(dist, resolve(dirname(file), specifier));
+        expect(target, reason).not.toBe("..");
+        expect(target.startsWith(`..${sep}`), reason).toBe(false);
+      }
+    }
+  }
+});
+
 function walkImports(entry: string, browser: boolean) {
   const seen = new Set<string>();
   const pending = [resolve(entry)];
@@ -72,7 +117,7 @@ function walkImports(entry: string, browser: boolean) {
     seen.add(file);
     const code = readFileSync(file, "utf8");
     const imports = browser
-      ? ts.preProcessFile(code, true, true).importedFiles.map(({ fileName }) => fileName)
+      ? importsFrom(code)
       : ts.createSourceFile(file, code, ts.ScriptTarget.ESNext).statements.flatMap((node) => {
           if (
             (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
@@ -87,7 +132,7 @@ function walkImports(entry: string, browser: boolean) {
       if (browser) {
         expect(isBuiltin(specifier), `${file} -> ${specifier}`).toBe(false);
         expect(specifier).not.toMatch(
-          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|remark-mdx-remove-esm|serialize-error)$/,
+          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
         );
       }
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));

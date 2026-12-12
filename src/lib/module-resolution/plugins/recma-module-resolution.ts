@@ -306,8 +306,12 @@ function resolveModules(
   if (!edits.length) return;
 
   // Retain the directive prologue even if a user plugin inserted directives.
-  const index = tree.body.findIndex((node) => !isDirective(node));
-  tree.body.splice(index < 0 ? tree.body.length : index, 0, {
+  let index = 0;
+  for (const statement of tree.body) {
+    if (!isDirective(statement)) break;
+    index++;
+  }
+  tree.body.splice(index, 0, {
     type: "VariableDeclaration",
     kind: "const",
     declarations: [

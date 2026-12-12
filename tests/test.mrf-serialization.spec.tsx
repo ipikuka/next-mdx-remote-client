@@ -8,18 +8,17 @@ import type { Plugin } from "unified";
 import { VFile } from "vfile";
 import { expect, it, vi } from "vitest";
 
-import { MDXClient } from "../src/experimental/csr/index.js";
-import { serialize } from "../src/experimental/csr/serialize.js";
-import { evaluate, MDXRemote, type Modules } from "../src/experimental/rsc/index.js";
-import { createModuleResolution } from "../src/experimental/lib/module-registry.js";
-import { getConstructedFunction } from "../src/experimental/lib/function-cache.js";
+import { MDXClient } from "../src/csr/index.js";
+import { serialize } from "../src/csr/serialize.js";
+import { evaluate, MDXRemote, type Modules } from "../src/rsc/index.js";
+import { createModuleResolution } from "../src/lib/module-resolution/module-registry.js";
 
 const source = "---\ntitle: Example\n---\n# Hello";
 const addData: Plugin = () => (_tree, file) => {
   file.data.label = "Hello";
 };
 
-it("preserves experimental serialization of VFiles, copied scope and formatted errors", async () => {
+it("preserves opted-in serialization of VFiles, copied scope and formatted errors", async () => {
   const scopeModes = [
     { option: true as const, expected: { label: "Hello", matter: { title: "Example" } } },
     {
@@ -33,6 +32,7 @@ it("preserves experimental serialization of VFiles, copied scope and formatted e
     const result = await serialize({
       source: file,
       options: {
+        enableModuleResolution: true,
         parseFrontmatter: true,
         mdxOptions: { remarkPlugins: [addData] },
         vfileDataIntoScope: option,
@@ -43,16 +43,22 @@ it("preserves experimental serialization of VFiles, copied scope and formatted e
     expect(result.scope).toEqual(expected);
     expect(result).toHaveProperty("compiledSource", String(file));
   }
-  const fileOptions = await serialize({ source: { value: "# Options" } });
+  const fileOptions = await serialize({
+    source: { value: "# Options" },
+    options: { enableModuleResolution: true },
+  });
   expect(fileOptions).toHaveProperty("compiledSource");
-  const broken = await serialize({ source: "<Open>" });
+  const broken = await serialize({
+    source: "<Open>",
+    options: { enableModuleResolution: true },
+  });
   expect(broken).toHaveProperty("error.message", expect.stringMatching(/error compiling MDX/));
   const fail: Plugin = () => () => {
     throw new Error("Plugin failed without source coordinates");
   };
   const failed = await serialize({
     source: "# Input",
-    options: { mdxOptions: { recmaPlugins: [fail] } },
+    options: { enableModuleResolution: true, mdxOptions: { recmaPlugins: [fail] } },
   });
   expect(failed).toHaveProperty(
     "error.message",
@@ -60,7 +66,7 @@ it("preserves experimental serialization of VFiles, copied scope and formatted e
   );
 });
 
-it("preserves experimental RSC and CSR error rendering and debug output", async () => {
+it("preserves opted-in RSC and CSR error rendering and debug output", async () => {
   const error = "No preloaded module";
   const source = 'import "missing";';
   const onError = ({ error }: { error: Error }) => <p>{error.message}</p>;
@@ -72,19 +78,27 @@ it("preserves experimental RSC and CSR error rendering and debug output", async 
   const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
   try {
     expect(
-      (await evaluate({ source: "# Debug", options: { debug: { compiledSource: true } } }))
-        .error,
+      (
+        await evaluate({
+          source: "# Debug",
+          options: { modules: {}, debug: { compiledSource: true } },
+        })
+      ).error,
     ).toBeUndefined();
     expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("function MDXContent"));
   } finally {
     log.mockRestore();
   }
 
-  const result = await serialize({ source });
+  const result = await serialize({ source, options: { enableModuleResolution: true } });
   if ("error" in result) throw result.error;
-  expect(() => renderToStaticMarkup(<MDXClient {...result} />)).toThrow(error);
-  expect(renderToStaticMarkup(<MDXClient {...result} onError={onError} />)).toContain(error);
-  expect(renderToStaticMarkup(<MDXClient compiledSource="throw 0;" />)).toContain("mdx-empty");
+  expect(() => renderToStaticMarkup(<MDXClient {...result} modules={{}} />)).toThrow(error);
+  expect(
+    renderToStaticMarkup(<MDXClient {...result} modules={{}} onError={onError} />),
+  ).toContain(error);
+  expect(renderToStaticMarkup(<MDXClient compiledSource="throw 0;" modules={{}} />)).toContain(
+    "mdx-empty",
+  );
 });
 
 it("reports invalid RSC registries and resolves dynamic keys supplied with a runtime URL", async () => {
@@ -100,16 +114,4 @@ it("reports invalid RSC registries and resolves dynamic keys supplied with a run
   await expect(
     resolver.resolveDynamic("/asset", new URL("https://example.test/article.mdx")),
   ).resolves.toBe(ns);
-});
-
-it("bounds the independent experimental constructed-function cache", () => {
-  const first = getConstructedFunction("sync", [], "return 0;");
-  for (let index = 1; index <= 64; index++) {
-    expect(getConstructedFunction("sync", [], `return ${index};`)()).toBe(index);
-  }
-  expect(getConstructedFunction("sync", [], "return 0;")).not.toBe(first);
-  const fullBudget = " ".repeat(1024 * 1024);
-  expect(getConstructedFunction("sync", [], fullBudget)).not.toBe(
-    getConstructedFunction("sync", [], fullBudget),
-  );
 });

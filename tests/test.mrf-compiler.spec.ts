@@ -11,13 +11,15 @@ import { jsx, jsxs, Fragment } from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Plugin } from "unified";
 import { VFile } from "vfile";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { serialize } from "../src/csr/serialize.js";
 import { hydrate } from "../src/csr/hydrate.js";
-import { compile as compileExperimental } from "../src/experimental/lib/compile.js";
-import { compile } from "../src/lib/module-resolution/compile.js";
+import { compile, type ModuleCompilation } from "../src/lib/module-resolution/compile.js";
 import { visit } from "../src/lib/module-resolution/plugins/module-ast.js";
+import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
+import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
+import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";
 import type { CompileOptions } from "../src/lib/types.js";
 import { evaluate } from "../src/rsc/evaluate.js";
 
@@ -55,10 +57,61 @@ const recma =
   () =>
     edit;
 
-describe.each([
-  { name: "integrated", compiler: compile },
-  { name: "experimental reference", compiler: compileExperimental },
-])("$name plugin diagnostics", ({ compiler }) => {
+describe("module resolution plugin diagnostics", () => {
+  it("rejects a dynamic import when the resolver expects a runtime base URL binding MDX did not emit", async () => {
+    const state: ModuleCompilation = { staticDependencies: new Set() };
+    const options = {
+      outputFormat: "function-body",
+      baseUrl: "https://docs.example/page.mdx",
+    } as const;
+
+    await expect(
+      compileMdx('export const load = () => import("./later");', {
+        ...options,
+        rehypePlugins: [[rehypeModuleProvenance, state]],
+        recmaPlugins: [
+          [recmaModuleProvenance, state, options],
+          [recmaModuleResolution, state, undefined],
+        ],
+      }),
+    ).rejects.toThrow("missing MDX runtime baseUrl binding");
+  });
+
+  it("rejects a recma plugin that restores a native import during replacement", async () => {
+    const setter = vi.fn();
+    const restoreNativeImport = recma((tree) => {
+      visit(tree, (node) => {
+        if (node.type === "AwaitExpression" && node.argument.type === "ImportExpression") {
+          let imported = node.argument;
+          Object.defineProperty(node, "argument", {
+            get: () => imported,
+            set(replacement: unknown) {
+              setter(replacement);
+              imported = {
+                type: "ImportExpression",
+                source: { type: "Literal", value: "pkg" },
+              };
+            },
+          });
+        }
+      });
+    });
+
+    await expect(
+      compileSource('export const value = await import("pkg");', {
+        mdxOptions: { recmaPlugins: [restoreNativeImport] },
+      }),
+    ).rejects.toThrow("a native import survived transformation");
+    expect(setter).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "CallExpression",
+        callee: expect.objectContaining({
+          property: expect.objectContaining({ name: "resolveDynamic" }),
+        }),
+      }),
+    );
+  });
+
   it.each([
     {
       name: "replaces the lowered call",
@@ -109,7 +162,7 @@ describe.each([
     },
   ])("rejects a recma plugin that $name", async ({ source, change, error }) => {
     await expect(
-      compiler(new VFile(source ?? 'import "pkg";'), {
+      compile(new VFile(source ?? 'import "pkg";'), {
         mdxOptions: { recmaPlugins: [recma(change)] },
       }),
     ).rejects.toThrow(error);

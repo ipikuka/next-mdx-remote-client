@@ -8,11 +8,11 @@ import { useState } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { expect, it, vi } from "vitest";
 
-import * as heading from "./context/experimental-namespace.js";
-import { hydrate, MDXClient, MDXClientLazy } from "../src/experimental/csr/index.js";
-import type { ModuleNamespace } from "../src/experimental/csr/index.js";
-import { serialize } from "../src/experimental/csr/serialize.js";
-import { evaluate } from "../src/experimental/rsc/index.js";
+import * as heading from "./context/module-namespace.js";
+import { hydrate, MDXClient, MDXClientLazy } from "../src/csr/index.js";
+import type { ModuleNamespace } from "../src/csr/index.js";
+import { serialize } from "../src/csr/serialize.js";
+import { evaluate } from "../src/rsc/index.js";
 
 it("reuses one async construction across overlapping RSC registries and honors cache opt-out", async () => {
   const source = `
@@ -81,6 +81,7 @@ export { before, after };
 it("reuses a sync construction after a registry getter throws and evaluates each lookup afresh", async () => {
   const artifact = await serialize({
     source: 'import * as pkg from "cached-registry";\nexport const marker = { pkg };',
+    options: { enableModuleResolution: true },
   });
   if ("error" in artifact) throw artifact.error;
   const failure = new Error("registry getter failed");
@@ -121,7 +122,10 @@ it("preserves eager client state on unrelated renders and reexecutes on a regist
   const observe = vi.fn((pkg: ModuleNamespace) => (pkg === heading ? "first" : "second"));
   const source =
     'import * as pkg from "pkg";\nexport const label = observe(pkg);\n\n<Counter label={label} />';
-  const serialized = await serialize({ source, options: { scope: { observe } } });
+  const serialized = await serialize({
+    source,
+    options: { enableModuleResolution: true, scope: { observe } },
+  });
   if ("error" in serialized) throw serialized.error;
 
   function Counter({ label }: { label: string }) {
@@ -167,7 +171,10 @@ it("uses the latest lazy registry at idle and handles registry errors and recove
   );
   const source =
     'import * as pkg from "pkg";\nexport const label = observe(pkg);\n\n<p>{label}</p>';
-  const serialized = await serialize({ source, options: { scope: { observe } } });
+  const serialized = await serialize({
+    source,
+    options: { enableModuleResolution: true, scope: { observe } },
+  });
   if ("error" in serialized) throw serialized.error;
 
   const requestIdle = vi.fn<(callback: IdleRequestCallback) => number>(() => 1);

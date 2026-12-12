@@ -26,7 +26,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -51,7 +51,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -78,7 +78,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -103,7 +103,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -133,7 +133,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -171,7 +171,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`
@@ -213,7 +213,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`
@@ -248,7 +248,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -282,7 +282,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -314,7 +314,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`
@@ -345,7 +345,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -382,7 +382,7 @@ describe("serialize & hydrate", () => {
       frontmatter: mdxSource.frontmatter,
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -397,7 +397,7 @@ describe("serialize & hydrate", () => {
       compiledSource: mdxSource.compiledSource,
     });
 
-    expect(mod_).toEqual({});
+    expect(mod_).toEqual({ default: content_.type });
     expect(error_).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content_)).toMatchInlineSnapshot(
@@ -422,7 +422,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -447,7 +447,7 @@ describe("serialize & hydrate", () => {
       },
     });
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: expect.any(Function) });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -467,7 +467,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -487,7 +487,7 @@ describe("serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(
@@ -606,7 +606,7 @@ describe("serialize & hydrate function with ESM exports", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`"<h1>Hi</h1>"`);
@@ -831,7 +831,7 @@ describe("error handling in serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(content).toMatchInlineSnapshot(`<MDXContent />`);
@@ -882,7 +882,7 @@ describe("error handling in serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(content).toMatchInlineSnapshot(`<MDXContent />`);
@@ -911,7 +911,7 @@ describe("error handling in serialize & hydrate", () => {
 
     const { content, mod, error } = hydrate(mdxSource);
 
-    expect(mod).toEqual({});
+    expect(mod).toEqual({ default: content.type });
     expect(error).toBeUndefined();
 
     expect(content).toMatchInlineSnapshot(`<MDXContent />`);
@@ -969,9 +969,13 @@ describe("hydrate execution isolation", () => {
     expect(first.error).toBeUndefined();
     expect(second.error).toBeUndefined();
     expect(third.error).toBeUndefined();
-    expect(first.mod).toEqual({ execution: 1, data: frontmatter });
-    expect(second.mod).toEqual({ execution: 2, data: frontmatter });
-    expect(third.mod).toEqual({ execution: 3, data: frontmatter });
+    expect(first.mod).toEqual({ default: first.content.type, execution: 1, data: frontmatter });
+    expect(second.mod).toEqual({
+      default: second.content.type,
+      execution: 2,
+      data: frontmatter,
+    });
+    expect(third.mod).toEqual({ default: third.content.type, execution: 3, data: frontmatter });
     expect(first.mod.data).toBe(frontmatter);
     expect(first.mod).not.toBe(second.mod);
     expect(first.content.type).not.toBe(second.content.type);
