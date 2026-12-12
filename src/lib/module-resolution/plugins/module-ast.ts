@@ -15,7 +15,7 @@ export const specifierHelper = "_resolveDynamicMdxSpecifier";
 export const metaUrl = "_importMetaUrl";
 
 export function unsupported(reason: string): never {
-  throw new Error(`[experimental modules] Unsupported MDX compiler shape: ${reason}`);
+  throw new Error(`[module resolution] Unsupported MDX compiler shape: ${reason}`);
 }
 
 const metadata = new Set([

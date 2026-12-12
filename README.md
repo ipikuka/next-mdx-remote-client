@@ -54,6 +54,7 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 + **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
 + **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](#disableruntimecache).
 + **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
++ **Opt-in module resolution (3.1.0+):** remote MDX can import packages, local modules, assets, and reusable MDX that your application supplies. See [Module Resolution](#module-resolution).
 
 ### Performance improvements in v3
 
@@ -91,7 +92,7 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | support _export-from-MDX_ in `app` router | ❌ | ✅ |
 | support _export-from-MDX_ in `pages` router | ❌ | ✅ |
 | support _import-into-MDX_ in `app` router | ❌ | ✅ |
-| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [module resolution](#module-resolution) |
+| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [module resolution](#module-resolution) in 3.1.0+ |
 | get frontmatter and mutated scope in `app` router | ❌ | ✅ |
 | get frontmatter and mutated scope in `pages` router | ✅ | ✅ |
 | support options for disabling imports and exports in MDX | ✅ | ✅ |
@@ -133,7 +134,7 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 - **All functions take named parameters**
 - Supports `import statements` and `export statements` in MDX
 - Export statements in MDX work for **both** `app` and `pages` router
-- Imports in remote MDX can use an application-supplied registry in both the App Router and the Pages Router.
+- Starting in 3.1.0, imports in remote MDX can use an application-supplied registry in both the App Router and the Pages Router.
 
 > [!IMPORTANT]
 > The standard RSC compiler uses native imports, so the target must be loadable by the server runtime. With [module resolution](#module-resolution) enabled, the application can supply bundled JSX, TypeScript modules and assets. RSC can also prepare reusable MDX directly from source strings.
@@ -149,7 +150,7 @@ npm install next-mdx-remote-client
 ```
 
 > [!WARNING]
-> **`next-mdx-remote`** users may follow the [migration guide](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/migration_guide.md).
+> **`next-mdx-remote`** users may follow the [migration guide](migration_guide.md).
 
 ### Migrating from v1 or v2 to v3
 
@@ -160,13 +161,14 @@ The existing public entry points, functions and components are retained. In most
 + Treat `scope` and `frontmatter` as immutable execution inputs. In React compositions, keep their references stable when their values do not change, and provide new objects when they do. The execution result is memoized when possible; a new input reference can cause a new execution and remount.
 + With `hydrateLazy` and `MDXClientLazy`, browser-side execution (including MDX initialization and exports) now takes place after the deferred callback. Server rendering is still immediate.
 + The runtime cache is enabled by default. You can opt out with [`disableRuntimeCache`](#disableruntimecache) if your application mostly executes unique sources or needs fresh constructed functions. This does not disable React execution memoization.
++ Starting in 3.1.0, successful evaluation and hydration include the compiled component in `mod.default`. If you compare exact `mod` results, include the default export in those comparisons. [Module resolution](#module-resolution) is optional and uses the existing entry points.
 
 If your project must remain on Node.js 20, you can continue using v1 with React 18 or v2 with React 19. These versions do not include the new v3 optimizations.
 
 
 ## Module Resolution
 
-Opt in to resolving imports in remote MDX by supplying modules from your application. The registry can contain npm packages, local modules, assets, and reusable MDX documents.
+Starting in 3.1.0, opt in to resolving imports in remote MDX by supplying modules from your application. The registry can contain npm packages, local modules, assets, and reusable MDX documents.
 
 ```mdx
 import { format } from "date-fns";
@@ -185,7 +187,7 @@ export function Article({ source }: { source: string }) {
 }
 ```
 
-The example uses a build with opt-in module resolution on the existing entry points. Start with the **[module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/module-resolution.md)** for setup and usage. If you use Next.js with Webpack, read the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/module-resolution-webpack.md) for bundler-specific configuration.
+Start with the **[module resolution tutorial](docs/module-resolution.md)** for setup and usage with the existing entry points. If you use Next.js with Webpack, also follow the [Webpack supplement](docs/module-resolution-webpack.md) for bundler-specific configuration.
 
 ## Initial Security Concerns
 

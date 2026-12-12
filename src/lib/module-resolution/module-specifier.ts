@@ -22,7 +22,7 @@ export function resolveStaticSpecifier(
     return new URL(specifier, baseUrl).href;
   } catch {
     const error = new Error(
-      `[experimental modules] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
+      `[module resolution] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
     );
     if (source.loc) {
       Object.assign(error, {

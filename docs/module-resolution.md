@@ -1,6 +1,6 @@
 # Module Resolution
 
-Use this guide to add imports to MDX you already render with `next-mdx-remote-client` **(NMRC)**. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
+Starting in `next-mdx-remote-client` **v3.1.0**, you can opt in to module resolution for remote MDX. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
 ## Why imports are challenging in remote MDX (Remote MDX imports work differently)
 
@@ -29,13 +29,13 @@ import { Button } from "../../components/Button.tsx";
 <Button>Browser article</Button>
 ```
 
-With the stable RSC API, providing a `baseUrl` such as:
+Without opting in to module resolution, the RSC API uses native imports. A `baseUrl` such as the following gives the runtime a location to resolve against.
 
 ```ts
 const baseUrl = "file:///my-project/content/articles/article-1.mdx";
 ```
 
-would resolve the import to:
+That base URL resolves the import to the following file URL.
 
 ```text
 file:///my-project/components/Button.tsx
@@ -61,10 +61,10 @@ This makes it possible to use application components, TypeScript modules, framew
 
 ## Your first import
 
-Use an NMRC build that includes opt-in module resolution on the existing entry points. Install the package this example imports.
+Install NMRC 3.1.0 or later and `date-fns` for this example.
 
 ```bash
-npm install date-fns
+npm install next-mdx-remote-client@^3.1.0 date-fns
 ```
 
 Put this import and expression in an MDX document.
@@ -93,6 +93,54 @@ export function Article({ source }: { source: string }) {
 3. NMRC finds that key, reads the named export `format` from `DateFns`, and the expression calls it.
 
 This example needs only the package name and its namespace. You can start using imports with this one entry.
+
+### Register only the exports you need
+
+You do not have to register an entire module namespace. If your MDX documents only use specific exports from a package, you can register an object containing those exports instead.
+
+For example, instead of registering the entire `date-fns` namespace:
+
+```ts
+import * as DateFns from "date-fns";
+
+const modules = {
+  "date-fns": DateFns,
+};
+```
+
+You can register only the `format` function:
+
+```ts
+import { format } from "date-fns";
+
+const modules = {
+  "date-fns": { format },
+};
+```
+
+The MDX import statement remains unchanged:
+
+```mdx
+import { format } from "date-fns";
+
+Today is {format(new Date(), "yyyy-MM-dd")}.
+```
+
+You can also register multiple selected exports:
+
+```ts
+import { format, addDays, parseISO } from "date-fns";
+
+const modules = {
+  "date-fns": { format, addDays, parseISO },
+};
+```
+
+Passing an entire module namespace to the registry may prevent bundlers from eliminating unused exports because the exports accessed by remote MDX are not necessarily known at build time.
+
+Registering selected exports helps bundlers perform tree shaking and may reduce the resulting bundle size, especially when using the CSR APIs.
+
+Only the registered exports are available to MDX through that registry entry. Use the entire namespace when your documents need unrestricted access to the package's exports.
 
 ### What a module namespace contains
 
@@ -158,7 +206,7 @@ Use `components` to supply JSX tags or override Markdown elements such as `h2`. 
 
 ### Entry points and compatibility
 
-Integrated module resolution uses the [existing package entry points](../README.md).
+Module resolution uses the [existing package entry points](../README.md#the-packages-exported-subpaths).
 
 ```ts
 import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
@@ -1039,7 +1087,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 With module resolution off, standard RSC evaluation and serialization leave the module-resolution compiler unloaded. The CSR bundle still includes the synchronous resolver code. The runtime initializes a resolver when compiled MDX reads the registry binding and a registry is available.
 
-In production fixtures built with Vite and Next.js using Turbopack and Webpack, the integrated APIs with module resolution off added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
+During 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 
 Opting in added about **20–23%** to compile, serialize, and RSC evaluation times for the measured 10 KiB imports-free fixture compared with the same integrated build with the feature off. Raw MDX preparation compiles reachable dependencies. Eager discovery can still add every matched file to the application build.
 

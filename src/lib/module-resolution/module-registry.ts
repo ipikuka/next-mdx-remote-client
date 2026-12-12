@@ -14,15 +14,15 @@ export type Modules = Readonly<Record<string, ModuleNamespace>>;
 export function createModuleResolution(modules: Modules) {
   function resolveStatic(key: string): ModuleNamespace {
     if (!isNamespaceObject(modules)) {
-      throw new TypeError("[experimental modules] Expected a registry of preloaded namespaces");
+      throw new TypeError("[module resolution] Expected a registry of preloaded namespaces");
     }
     if (!Object.hasOwn(modules, key)) {
-      throw new Error(`[experimental modules] No preloaded module for ${JSON.stringify(key)}`);
+      throw new Error(`[module resolution] No preloaded module for ${JSON.stringify(key)}`);
     }
     const namespace = modules[key];
     if (!isNamespaceObject(namespace)) {
       throw new TypeError(
-        `[experimental modules] Expected a preloaded namespace for ${JSON.stringify(key)}`,
+        `[module resolution] Expected a preloaded namespace for ${JSON.stringify(key)}`,
       );
     }
     return namespace;
@@ -37,7 +37,7 @@ export function createModuleResolution(modules: Modules) {
     ) {
       if (baseUrl == null || !URL.canParse(key, baseUrl)) {
         throw new TypeError(
-          `[experimental modules] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(key)}`,
+          `[module resolution] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(key)}`,
         );
       }
       key = new URL(key, baseUrl).href;

@@ -11,7 +11,7 @@ import { hydrate } from "../src/csr/index.js";
 import { serialize } from "../src/csr/serialize.js";
 
 const missingRegistry =
-  "[experimental modules] No module registry supplied. Pass modules to execute this import.";
+  "[module resolution] No module registry supplied. Pass modules to execute this import.";
 
 async function compile(source: string) {
   const result = await serialize({ source, options: { enableModuleResolution: true } });

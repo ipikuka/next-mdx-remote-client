@@ -659,7 +659,7 @@ type CompileMDXResult<TFrontmatter> = {
 
 **`🟩 next-mdx-remote-client`:**
 
-If you used `compileMDX` to render `content`, you can render `evaluate().content` the same way. A successful `evaluate` call also exposes the compiled MDX component as `mod.default`, alongside any named exports. Render that component directly when you need to pass props or provide a different `components` mapping. This works with or without a `modules` registry.
+If you used `compileMDX` to render `content`, you can render `evaluate().content` the same way. Starting in 3.1.0, a successful `evaluate` call also exposes the compiled MDX component as `mod.default`, alongside any named exports. Render that component directly when you need to pass props or provide a different `components` mapping. This works with or without a `modules` registry.
 
 `evaluate` also returns `scope` and `frontmatter`. On failure it returns an `error` and an empty `mod`.
 
@@ -702,7 +702,7 @@ The `evaluate` and `MDXRemote` options:
 ```typescript
 {
   mdxOptions?: /* mdx options to be passed into @mdx-js/mdx */
-  modules?: Modules;
+  modules?: Modules; // since 3.1.0
   disableExports?: boolean; // <---
   disableImports?: boolean; // <---
   disableRuntimeCache?: boolean; // <--- (v3)
@@ -725,7 +725,7 @@ const { content, mod, frontmatter, scope, error } = await evaluate({
 
 The same option can be passed in the `options` prop of `MDXRemote` in the app router. See [`disableRuntimeCache`](./README.md#disableruntimecache) for more details and recommended use cases.
 
-To resolve MDX imports through modules your application supplies, pass `options.modules` to `evaluate` or `MDXRemote`. For CSR, set `options.enableModuleResolution: true` on `serialize` and pass `modules` where the compiled MDX executes. See the [module resolution guide](docs/module-resolution.md).
+Starting in 3.1.0, MDX can import modules your application supplies. In the App Router, opt in by passing `options.modules` to `evaluate` or `MDXRemote`. Existing content that uses `components` or `scope` can continue using those options. See the [module resolution guide](docs/module-resolution.md).
 
 ## The part associated with Next.js `pages` router
 
@@ -762,7 +762,7 @@ type SerializeOptions = {
 ```typescript
 type SerializeOptions<TScope> = {
   mdxOptions?: SerializeMdxOptions;
-  enableModuleResolution?: boolean;
+  enableModuleResolution?: boolean; // since 3.1.0
   disableExports?: boolean; // <---
   disableImports?: boolean; // <---
   parseFrontmatter?: boolean;
@@ -770,6 +770,8 @@ type SerializeOptions<TScope> = {
   vfileDataIntoScope?: VfileDataIntoScope; // <---
 };
 ```
+
+Starting in 3.1.0, the Pages Router can opt in to registry-backed imports. Set `options.enableModuleResolution: true` when calling `serialize` and supply a `modules` registry where the compiled MDX executes, such as on `MDXClient`. See the [Pages Router example](docs/module-resolution.md#render-serialized-mdx-in-the-browser-in-pages-router).
 
 ### Serialize function accepts the generic type parameters in reverse
 
@@ -847,7 +849,7 @@ type HydrateResult = {
 };
 ```
 
-After successful hydration, `mod.default` is the compiled MDX component and `mod` also contains the named exports. `hydrateLazy` exposes the same exports when ready. Pending and error results have an empty `mod`.
+Starting in 3.1.0, after successful hydration `mod.default` is the compiled MDX component and `mod` also contains the named exports. `hydrateLazy` exposes the same exports when ready. Pending and error results have an empty `mod`.
 
 ### Use `MDXClient` instead of `MDXRemote` in "pages" router
 
