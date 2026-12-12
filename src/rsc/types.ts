@@ -7,7 +7,12 @@ import type { EvaluateOptions as OriginalEvaluateOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
+import type { ModuleNamespace } from "../lib/module-resolution/module-registry.js";
+import type { MDXExports } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
+
+/** Preloaded module namespaces and raw MDX source keyed by canonical document URLs. */
+export type Modules = Readonly<Record<string, ModuleNamespace | string>>;
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
 
@@ -36,6 +41,8 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: EvaluateMdxOptions;
+    /** Enables module resolution when provided, including an empty registry. */
+    modules?: Modules;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */
@@ -96,7 +103,7 @@ export type EvaluateResult<
   /**
    * An object which holds any value that is exported from the MDX file.
    */
-  mod: Record<string, unknown> | { [key: string]: never };
+  mod: MDXExports;
   /**
    * the parsed frontmatter found in the MDX source if parseFrontmatter is set to true.
    */

@@ -27,8 +27,16 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR7G.3  | Matched compiler benchmarks                                                                          | Compare MR6.1C, the A-only build and the final MR7G.2 build with the same targeted compiler workloads and compatible harness.                                                                                                                                                                                            |
 | MR8     | Public documentation and finalization                                                                | Add a short README introduction and a [public experimental guide](../../experimental-module-resolution.md) with verified usage, CSR limits, partials-only discovery and a concise React 19 benchmark summary. Reuse completed validation. Publishing and release decisions stay with the maintainer.                     |
 
+## Integrated module resolution
+
+| Stage | Deliverable | Gate |
+| --- | --- | --- |
+| MR10A | Opt-in RSC, serialization and synchronous CSR on the existing entry points | Unchanged v3.0.0 tests and standard output, experimental reference parity, separate MRF tests and compiler/runtime isolation. |
+| MR10B | Measure the cost of integrated module resolution | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
+
 ## Deferred research
 
+- **Hybrid Module Resolution — Registry-first + Native Import Fallback.** Research separately from the current registry-only contract.
 - B01 covers on-demand loaders, including potential client-side loading. A custom loader also remains a research option and requires a separate decision.
 - B02 covers a possible shared core after maturity, subject to maintainer approval.
 - AST-based MDX composition remains a standalone Unified plugin research idea outside NMRC implementation stages. The historical B03 benchmark item is scheduled as MR7.
@@ -39,7 +47,7 @@ Compiler: default, named, aliased, namespace, combined, side-effect imports; re-
 
 Runtime: own keys incl. `__proto__`, `constructor`, `toString`; empty/absent registry; missing module; namespace identity, real callable then export, proxy without enumeration/then access; reject loader/Promise misuse without invoking it; dynamic rejection and coercion; lazy resolver creation and runtime scope integrity; same function different registry, concurrent requests; no extra module cache. React: unrelated rerenders and components change, registry changes, scope/frontmatter changes, lazy cancellation, imported layout, error boundaries, RSC references/hydration. Inspect actual v3 implementation and preserve its lifecycle. Do not loosen tests for compatibility.
 
-For production implementation milestones, run targeted tests followed by the required build, strict TypeScript, ESLint, full regression and 100% type-coverage gates in AGENTS.md. The full suite includes `tests/test.experimental-module-isolation.spec.ts`, which checks stable export parity, isolation of emitted graphs and exclusion of compiler and Node dependencies from experimental CSR. Keep stable source, tests and workflows within their existing isolation boundary. Use read-only Git comparisons against the stable baseline when investigating a change or regression. Consumer-only and documentation-only stages use the validation scope defined in AGENTS.md.
+For production implementation milestones, run targeted tests followed by the required build, strict TypeScript, ESLint, full regression and 100% type-coverage gates in AGENTS.md. The full suite includes `tests/test.experimental-module-isolation.spec.ts`, which checks stable export parity, isolation of emitted graphs and exclusion of compiler and Node dependencies from experimental CSR. MR4–MR9 kept stable source, tests and workflows isolated. MR10A integrates opt-in behavior into the existing entry points while preserving the original test files and the independent experimental reference. Use read-only Git comparisons against the stable baseline when investigating a change or regression. Consumer-only and documentation-only stages use the validation scope defined in AGENTS.md.
 
 ## Two-root local pack workflow
 

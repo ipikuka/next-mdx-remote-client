@@ -164,25 +164,28 @@ The existing public entry points, functions and components are retained. In most
 If your project must remain on Node.js 20, you can continue using v1 with React 18 or v2 with React 19. These versions do not include the new v3 optimizations.
 
 
-## Experimental Module Resolution
+## Module Resolution
 
-**Experimental `next-mdx-remote-client`** supports imports inside remote MDX using modules supplied by your application. **You can import npm packages, local JavaScript and TypeScript modules, application aliases, bundler-supported assets, and reusable MDX documents.**
+Opt in to resolving imports in remote MDX by supplying modules from your application. The registry can contain npm packages, local modules, assets, and reusable MDX documents.
 
-After the beta release is published, install it with:
+```mdx
+import { format } from "date-fns";
 
-```bash
-npm install next-mdx-remote-client@beta
+Today is {format(new Date(), "yyyy-MM-dd")}.
 ```
 
-Use the `/experimental/*` entry points to opt in. The existing stable entry points remain available.
+Pass the MDX above as `source` in a Server Component.
 
-```ts
-import { evaluate, MDXRemote } from "next-mdx-remote-client/experimental/rsc";
-import { serialize } from "next-mdx-remote-client/experimental/serialize";
-import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/experimental/csr";
+```tsx
+import * as DateFns from "date-fns";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+export function Article({ source }: { source: string }) {
+  return <MDXRemote source={source} options={{ modules: { "date-fns": DateFns } }} />;
+}
 ```
 
-Start with the **[experimental module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and usage. If your Next.js project uses Webpack, follow the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution-webpack.md) alongside the tutorial for Webpack-specific discovery and configuration.
+The example uses a build with integrated module resolution. The published `3.1.0-beta.0` uses the `/experimental/*` entry points. Start with the **[module resolution tutorial](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution.md)** for setup and usage. If you use Next.js with Webpack, read the [Webpack supplement](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/docs/experimental-module-resolution-webpack.md) for bundler-specific configuration.
 
 ## Initial Security Concerns
 
@@ -578,6 +581,7 @@ All options are optional.
 ```typescript
 type EvaluateOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
+  modules?: Modules;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
@@ -586,6 +590,8 @@ type EvaluateOptions<TScope> = {
   vfileDataIntoScope?: VfileDataIntoScope;
 };
 ```
+
+Supply `modules` to opt in to [module resolution](#module-resolution). An empty registry also opts in.
 
 #### `mdxOptions`
 
@@ -879,6 +885,7 @@ All options are optional.
 ```typescript
 type MDXRemoteOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
+  modules?: Modules;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
@@ -1240,6 +1247,7 @@ All options are optional.
 ```typescript
 type SerializeOptions<TScope> = {
   mdxOptions?: SerializeMdxOptions;
+  enableModuleResolution?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   parseFrontmatter?: boolean;
@@ -1248,7 +1256,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Except for `mdxOptions` and the absence of `disableRuntimeCache`, the details are the same as the [EvaluateOptions](#the-evaluate-options-evaluateoptions).
+Set `enableModuleResolution: true` to compile registry lookups. Supply the registry when running the compiled MDX. The remaining options follow the [evaluate options](#the-evaluate-options-evaluateoptions), with a compiler-specific `mdxOptions`.
 
 #### `mdxOptions`
 
@@ -1312,6 +1320,7 @@ The `hydrate` function takes `HydrateProps` and returns `HydrateResult`. The `hy
 ```typescript
 type HydrateProps = {
   compiledSource: string;
+  modules?: Modules;
   frontmatter?: Record<string, unknown>;
   scope?: Record<string, unknown>;
   components?: MDXComponents;
@@ -1410,6 +1419,7 @@ The `MDXClient` component takes `MDXClientProps` and returns `React.JSX.Element`
 ```typescript
 type MDXClientProps = {
   compiledSource: string;
+  modules?: Modules;
   frontmatter?: Record<string, unknown>;
   scope?: Record<string, unknown>;
   components?: MDXComponents;

@@ -10,6 +10,8 @@ import type {
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
+import type { Modules } from "../lib/module-resolution/module-registry.js";
+import type { MDXExports } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -32,6 +34,8 @@ export type SerializeOptions<TScope extends Record<string, unknown> = Record<str
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: SerializeMdxOptions;
+    /** Compiles imports as module registry lookups when true. */
+    enableModuleResolution?: boolean;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */
@@ -98,6 +102,8 @@ export type SerializeResult<
 >;
 
 export type HydrateProps = {
+  /** Enables registry resolution when provided, including an empty registry. */
+  modules?: Modules;
   /**
    * The compiledSource, generated from the serialize function
    */
@@ -137,7 +143,7 @@ export type HydrateResult = {
   /**
    * An object which holds any value that is exported from the MDX file.
    */
-  mod: Record<string, unknown> | { [key: string]: never };
+  mod: MDXExports;
   /**
    * The error object if construction of the compiled source is failed.
    */
@@ -151,7 +157,7 @@ export type MDXClientProps = Prettify<
 >;
 
 export type HydrateAsyncProps = Prettify<
-  HydrateProps & {
+  Omit<HydrateProps, "modules"> & {
     /**
      * hydrate options which is experimental for hydrateAsync only. It is INEFFECTIVE for hydrate and hydrateLazy.
      */

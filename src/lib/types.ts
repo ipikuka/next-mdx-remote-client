@@ -10,6 +10,7 @@ import type {
 import type { Compatible, VFile } from "vfile";
 
 import type { MDXContent } from "./mdx-types.js";
+import type { Modules } from "./module-resolution/module-registry.js";
 
 export type PrepareProps = {
   /**
@@ -56,6 +57,7 @@ export type CompileOptions = {
 export type CompileMdxOptions = Omit<OriginalCompileOptions, "outputFormat">;
 
 export type RunOptions = {
+  modules?: Modules;
   /**
    * Whether or not to bypass the internal runtime cache. Defaults to false.
    */
@@ -92,7 +94,8 @@ export type RunResult = {
   /**
    * An object which holds any value that is exported from the MDX file.
    */
-  mod: {
-    [key: string]: unknown;
-  };
+  mod: MDXExports;
 };
+
+/** The default component is exposed on successful module-resolution runs. */
+export type MDXExports = Record<string, unknown> & { default?: MDXContent };

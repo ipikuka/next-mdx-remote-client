@@ -27,6 +27,12 @@ export async function serialize<
   source,
   options = {},
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
+  if (options.enableModuleResolution === true) {
+    const { serializeWithModuleResolution } =
+      await import("./serializeWithModuleResolution.js");
+    return serializeWithModuleResolution<TFrontmatter, TScope>({ source, options });
+  }
+
   const {
     mdxOptions = {},
     disableExports,

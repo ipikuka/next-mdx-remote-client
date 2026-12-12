@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. MR10 opt-in integration follows separately. The beta remains unpublished.
+**MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
 
@@ -295,7 +295,16 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 ## Release preparation for 3.1.0-beta.0
 
 - The [beta workflow](../../../.github/workflows/publish.yml) validates the published prerelease, version, tag and checked-out commit before installing and building on Node.js 22. It keeps the repository's `NPM_TOKEN` authentication and publishes with provenance, public access and an explicit `beta` tag. The npm manifest also defaults to the `beta` tag.
-- The registry snapshot reported `latest` at `3.0.0` and `beta` at `3.0.0-beta.8`. The version `3.1.0-beta.0` was absent. No dist-tags were changed.
+- Before publication, the registry snapshot reported `latest` at `3.0.0` and `beta` at `3.0.0-beta.8`. The version `3.1.0-beta.0` was absent. No dist-tags were changed.
 - The [main experimental guide](../../experimental-module-resolution.md) and the [Webpack guide](../../experimental-module-resolution-webpack.md) document the published beta installation command and experimental entry points.
 - On Node.js 22.23.5, build, TypeScript and ESLint passed with 100% type coverage (4114/4114). All 353 tests passed, including seven experimental isolation tests, after directing SWC's native cache into the worktree.
 - The workflow guard passed one valid release and rejected ten invalid configurations in local checks. The dry run and local tarball matched at 207 entries. All eight package exports and their declaration files were present. The tarball contained only files under the existing whitelist and npm's required manifest.
+
+## MR10A integrated opt-in module resolution
+
+- The existing RSC and serialization APIs load the MRF compiler only on opt-in. Synchronous CSR keeps a small resolver dependency and installs a lazy getter only when supplied with a registry. The compiled output and runtime use no new marker or metadata. The published experimental reference implementation and its entry points are unchanged.
+- The stable tests explicitly expect named exports only in `mod`. Standard execution keeps that shape. Successful opted-in evaluation and hydration also expose the compiled component as `mod.default`.
+- A Git comparison against `v3.0.0` found no changes to its 34 tracked test, fixture and helper files. The original serializer matched two representative baseline fixtures byte for byte. Native static and dynamic import tests passed on the standard path.
+- On Node.js 24.22.3, `npm run build`, `tsc --noEmit`, `npm run lint`, public guide formatting, local links and `git diff --check` passed. Type coverage is 100% (6106/6106).
+- `npm run test-coverage` passed 439 tests in 36 files, including 278 stable cases, 75 accepted experimental cases, and 86 new MRF cases. The three new and seven experimental isolation tests passed. V8 reports 99.69% lines and statements, 99.11% branches, and 98.95% functions under the existing configuration. The requested 100% test coverage remains open. The report includes a type-only experimental bridge and remaining defensive compiler paths.
+- MR10B is next after maintainer review. It will measure module loading, dependency and chunk sizes, tree shaking, compilation and execution for the four baselines. No MR10 cost result has been established.

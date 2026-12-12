@@ -24,6 +24,15 @@ export async function evaluate<
   options = {},
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
+  const { modules } = options;
+  if (modules !== undefined) {
+    const { evaluateWithModuleResolution } = await import("./evaluateWithModuleResolution.js");
+    return evaluateWithModuleResolution<TFrontmatter, TScope>(
+      { source, options, components },
+      modules,
+    );
+  }
+
   const {
     mdxOptions = {},
     disableExports,

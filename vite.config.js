@@ -55,8 +55,9 @@ export default defineConfig({
         "tests",
         "**/types.ts",
         "**/*.d.ts",
-        // type-only bridge for React 18 and 19 JSX compatibility
         "src/lib/mdx-types.ts",
+        "src/experimental/lib/mdx-types.ts",
+        // type-only bridge for React 18 and 19 JSX compatibility
         "tests/**",
         "**/*.spec.ts",
         ...coverageConfigDefaults.exclude,

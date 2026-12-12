@@ -9,6 +9,7 @@ import * as jsxDevRuntime from "react/jsx-dev-runtime";
 import type { Fragment, Jsx, JsxDev } from "@mdx-js/mdx";
 
 import { getConstructedFunction } from "./function-cache.js";
+import { createModuleResolution } from "./module-resolution/module-registry.js";
 
 import type { RunOptions, RunResult } from "./types.js";
 import type { MDXModule } from "./mdx-types.js";
@@ -26,6 +27,14 @@ type JsxDevRuntime = {
 
 // TODO: use run and runSync function from "@mdx-js/mdx"
 
+export function assertRuntimeScope(scope: object): void {
+  if (Object.hasOwn(scope, "runMdxOptions")) {
+    throw new Error(
+      '[experimental modules] Scope conflicts with the internal runtime argument: "runMdxOptions"',
+    );
+  }
+}
+
 /**
  * creates an object to be used for the function construction
  *
@@ -33,18 +42,32 @@ type JsxDevRuntime = {
  * @returns keys and values of the object
  */
 function prepareConstruction(options: RunOptions) {
+  const runMdxOptions = {
+    useMDXComponents: options.mdxOptions?.useMDXComponents,
+    baseUrl: options.mdxOptions?.baseUrl,
+    jsx: (jsxRuntime as JsxRuntime).jsx,
+    jsxs: (jsxRuntime as JsxRuntime).jsxs,
+    jsxDEV: (jsxDevRuntime as JsxDevRuntime).jsxDEV,
+    Fragment: (jsxRuntime as JsxRuntime).Fragment, // doesn't matter
+    React,
+  };
+
+  const { modules, scope } = options;
+  if (modules !== undefined) {
+    assertRuntimeScope(scope);
+    let moduleResolution: ReturnType<typeof createModuleResolution> | undefined;
+    Object.defineProperty(runMdxOptions, "moduleResolution", {
+      enumerable: true,
+      get() {
+        return (moduleResolution ??= createModuleResolution(modules));
+      },
+    });
+  }
+
   const constructionScope = {
-    runMdxOptions: {
-      useMDXComponents: options.mdxOptions?.useMDXComponents,
-      baseUrl: options.mdxOptions?.baseUrl,
-      jsx: (jsxRuntime as JsxRuntime).jsx,
-      jsxs: (jsxRuntime as JsxRuntime).jsxs,
-      jsxDEV: (jsxDevRuntime as JsxDevRuntime).jsxDEV,
-      Fragment: (jsxRuntime as JsxRuntime).Fragment, // doesn't matter
-      React,
-    },
+    runMdxOptions,
     frontmatter: options.frontmatter,
-    ...options.scope,
+    ...scope,
   };
 
   return {
@@ -66,8 +89,10 @@ export function runSync(compiledSource: string, options: RunOptions): RunResult 
     options.disableRuntimeCache,
   );
 
-  const { default: Content, ...mod } = hydrateFn(...values) as MDXModule;
+  const result = hydrateFn(...values) as MDXModule;
+  if (options.modules !== undefined) return { Content: result.default, mod: result };
 
+  const { default: Content, ...mod } = result;
   return { Content, mod };
 }
 
@@ -87,7 +112,9 @@ export async function runAsync(
     options.disableRuntimeCache,
   );
 
-  const { default: Content, ...mod } = await (hydrateFn(...values) as Promise<MDXModule>);
+  const result = await (hydrateFn(...values) as Promise<MDXModule>);
+  if (options.modules !== undefined) return { Content: result.default, mod: result };
 
+  const { default: Content, ...mod } = result;
   return { Content, mod };
 }

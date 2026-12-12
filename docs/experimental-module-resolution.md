@@ -15,7 +15,7 @@ On the otherhand, **Remote MDX** is source text passed to `next-mdx-remote-clien
 
 Traditional MDX execution can use `baseUrl` to turn a relative path into a URL and let the runtime try to import it. That can work when the runtime already understands the target. A URL base provides a location. Framework aliases, TypeScript source, and imported image metadata depend on the host's resolution rules or transforms. Even a package name such as `date-fns` depends on which runtime does the loading and what it can see.
 
-With experimental NMRC, **the application supplies the module and MDX names it**. The new `modules` option connects the name used in MDX to the value already supplied by your application. Your application handles installation, fetching source, filesystem reads, and bundling. NMRC looks up the supplied entries.
+With module resolution enabled, **the application supplies the module and MDX names it**. The new `modules` option connects the name used in MDX to the value already supplied by your application. Your application handles installation, fetching source, filesystem reads, and bundling. NMRC looks up the supplied entries.
 
 **Only execute trusted MDX**, including reusable documents from a CMS. MDX executes JavaScript. The registry controls import lookup only, so the normal [MDX security considerations](../README.md#security) still apply.
 
@@ -45,7 +45,7 @@ However, resolving a module's URL does not mean that the runtime can load and ex
 
 This could work if the target module were already transpiled into JavaScript and accessible to the runtime through a supported module URL.
 
-The experimental `modules` option solves this problem by letting the application import the module through its normal bundling process and supply its namespace to NMRC:
+The `modules` option solves this problem by letting the application import the module through its normal bundling process and supply its namespace to NMRC:
 
 ```ts
 import * as ButtonModule from "../../components/Button";
@@ -61,10 +61,9 @@ This makes it possible to use application components, TypeScript modules, framew
 
 ## Your first import
 
-After the beta is published, install NMRC and the package this example uses.
+Use an NMRC build with integrated module resolution and install the package this example uses. The published `3.1.0-beta.0` uses the separate [experimental entry points](#entry-points-and-compatibility).
 
 ```bash
-npm install next-mdx-remote-client@beta
 npm install date-fns
 ```
 
@@ -80,7 +79,7 @@ In a Server Component, pass that text as `source`.
 
 ```tsx
 import * as DateFns from "date-fns";
-import { MDXRemote } from "next-mdx-remote-client/experimental/rsc";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
 
 const modules = { "date-fns": DateFns };
 
@@ -157,22 +156,23 @@ return (
 
 Use `components` to supply JSX tags or override Markdown elements such as `h2`. Use `scope` for values MDX can reference directly. Use optional `modules` for imports. Server execution takes the registry under `options.modules` and can also accept raw MDX strings for [reusable documents](#second-way-register-raw-mdx-source-in-rsc). Client execution accepts preloaded namespaces only.
 
-### Experimental entry points and compatibility
+### Entry points and compatibility
 
-Use the `/experimental/*` paths to opt in. Your [existing stable imports](../README.md) continue to work.
+Integrated module resolution uses the [existing package entry points](../README.md).
 
 ```ts
-import { evaluate, MDXRemote } from "next-mdx-remote-client/experimental/rsc";
-import { serialize } from "next-mdx-remote-client/experimental/serialize";
-import {
-  MDXClient,
-  MDXClientLazy,
-  hydrate,
-  hydrateLazy,
-} from "next-mdx-remote-client/experimental/csr";
+import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
+import { serialize } from "next-mdx-remote-client/serialize";
+import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/csr";
 ```
 
-These beta APIs target `3.1.0-beta.0`. The ESM package requires Node.js `^22.18.0 || >=24.11.0` and matching React and React DOM versions in `^18.3.0 || ^19.0.0`. Your framework may have additional requirements. Use the same NMRC version to serialize and execute experimental `compiledSource`. Regenerate stored compiled output when upgrading.
+Pass `options.modules` to `evaluate` or `MDXRemote` to opt in. An empty registry enables module resolution, while omission or `modules: undefined` uses the standard compiler. For CSR, pass `options.enableModuleResolution: true` to `serialize`, then supply `modules` where the MDX executes. Omission, `undefined` and `false` keep standard serialization. Passing a registry at execution does not transform already compiled MDX.
+
+You can render output from the opted-in serializer without a registry when no registry import runs. A static lookup that needs a registry reports the error during execution. A dynamic lookup rejects its Promise when called.
+
+The published `3.1.0-beta.0` uses `/experimental/rsc`, `/experimental/serialize`, and `/experimental/csr`. Those entry points are still available and use module resolution without the serialize flag.
+
+The ESM package requires Node.js `^22.18.0 || >=24.11.0` and matching React and React DOM versions in `^18.3.0 || ^19.0.0`. Your framework may have additional requirements. Use the same NMRC version to serialize and execute `compiledSource`. Regenerate stored compiled output when upgrading.
 
 ## Module specifiers and baseUrl
 
@@ -481,7 +481,7 @@ export function useMDXComponents(): MDXComponents {
 From `app/articles/[slug]/page.tsx`, register the partials imported directly by the article. The bundler resolves their nested imports, so `Note.mdx` is already available to them.
 
 ```tsx
-import { MDXRemote } from "next-mdx-remote-client/experimental/rsc";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
 
 import * as IntroModule from "../../../content/partials/Intro.mdx";
 import * as DisclaimerModule from "../../../content/partials/Disclaimer.mdx";
@@ -506,7 +506,7 @@ You can instead supply source strings and let NMRC prepare the modules. Start by
 ```tsx
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { MDXRemote } from "next-mdx-remote-client/experimental/rsc";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
 
 export async function Article() {
   const [source, introSource, disclaimerSource, noteSource] = await Promise.all(
@@ -762,7 +762,7 @@ import { join } from "node:path";
 import * as DateFns from "date-fns";
 import Image, { type StaticImageData } from "next/image";
 import { notFound } from "next/navigation";
-import { MDXRemote } from "next-mdx-remote-client/experimental/rsc";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
 import * as ButtonModule from "../../../components/Button";
 
 const moduleReference = import.meta.url;
@@ -828,7 +828,7 @@ Add another article under `content/articles/` to give it a route without adding 
 
 ### Use evaluate when you need the result
 
-For the same page, import `evaluate` from `next-mdx-remote-client/experimental/rsc` in place of `MDXRemote` and replace the final return with this block.
+For the same page, import `evaluate` from `next-mdx-remote-client/rsc` in place of `MDXRemote` and replace the final return with this block.
 
 ```tsx
 const result = await evaluate({
@@ -841,7 +841,7 @@ if (result.error) throw result.error;
 return result.content;
 ```
 
-Use `MDXRemote` when you want a rendering component. Use `evaluate` when you also need the evaluation result or want to handle errors yourself. `content` is a React element. On success, `mod` exposes the actual compiled component under `default` plus any explicit named exports. `frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
+Use `MDXRemote` when you want a rendering component. Use `evaluate` when you also need the evaluation result or want to handle errors yourself. `content` is a React element. With `modules` supplied, `mod` exposes the compiled component under `default` alongside the named exports. Standard execution continues to return only the named exports in `mod`. `frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
 
 ## Dynamic imports
 
@@ -872,17 +872,20 @@ import { Button } from "../../components/Button.tsx";
 <Button>Browser article</Button>
 ```
 
-The server uses a logical article URL when serializing.
+The server enables module resolution and uses a logical article URL when serializing.
 
 ```tsx
 // Article.tsx (a server component in app router)
-import { serialize } from "next-mdx-remote-client/experimental/serialize";
+import { serialize } from "next-mdx-remote-client/serialize";
 import { ClientArticle } from "./client-article";
 
 export async function Article({ source }: { source: string }) {
   const result = await serialize({
     source,
-    options: { mdxOptions: { baseUrl: "https://example.com/content/articles/article-1.mdx" } },
+    options: {
+      enableModuleResolution: true,
+      mdxOptions: { baseUrl: "https://example.com/content/articles/article-1.mdx" },
+    },
   });
 
   if ("error" in result) throw new Error(result.error.message);
@@ -901,7 +904,7 @@ The browser registry uses the absolute key that the server compiler gets from re
 // client-article.tsx (client component)
 "use client";
 
-import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/experimental/csr";
+import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
 import * as ButtonModule from "../../../components/Button";
 
 const modules = { "https://example.com/components/Button.tsx": ButtonModule };
@@ -945,8 +948,8 @@ import { Button } from "../../components/Button.tsx";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { GetServerSideProps, InferGetServerSidePropsType } from "next";
-import { MDXClient } from "next-mdx-remote-client/experimental/csr";
-import { serialize } from "next-mdx-remote-client/experimental/serialize";
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize } from "next-mdx-remote-client/serialize";
 
 import * as ButtonModule from "../../components/Button";
 
@@ -974,7 +977,10 @@ export const getServerSideProps = (async ({ params }) => {
     throw error;
   }
 
-  const result = await serialize({ source, options: { mdxOptions: { baseUrl } } });
+  const result = await serialize({
+    source,
+    options: { enableModuleResolution: true, mdxOptions: { baseUrl } },
+  });
   if ("error" in result) throw new Error(result.error.message);
 
   const { compiledSource, frontmatter, scope } = result;
@@ -1008,10 +1014,10 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 - **Module availability and exports.** Your application supplies the module namespaces. NMRC performs registry lookups without a native import fallback. Package installation, filesystem loading, bundling, and network fetching belong to your application. Pass the exports as supplied by the module or bundler. NMRC adds no default-export wrappers or asset-specific normalization.
 - **URL keys.** Relative, root-relative, and protocol-relative imports need a usable document `baseUrl`. Register the [resolved URL key](#which-specifiers-use-the-base-url), since lookup uses that key without trying the original relative spelling.
-- **Raw MDX.** Automatic source preparation is experimental RSC only. It follows reachable static dependencies and rejects cycles. Dynamic imports can access namespaces prepared through the static graph. For dependencies reached only dynamically, and for MDX imports in CSR, supply precompiled namespaces.
+- **Raw MDX.** Only RSC with module resolution enabled prepares raw MDX. It follows reachable static dependencies and rejects cycles. Dynamic imports can access namespaces prepared through the static graph. For dependencies reached only dynamically, and for MDX imports in CSR, supply precompiled namespaces.
 - **CSR execution and transport.** CSR execution is synchronous. Await dynamic imports inside async functions or event handlers. Supply namespaces where the MDX executes and keep the registry out of serialized props because namespaces can hold non-serializable values.
 - **Discovery and bundling.** Globs, raw imports, asset loading, and MDX precompilation depend on your application's bundler and configuration. Eager discovery includes every match in the build even though NMRC prepares only reachable raw MDX dependencies during evaluation.
-- **Compatibility.** Pair the experimental compiler and runtime from the same NMRC version. Regenerate persisted `compiledSource` when upgrading.
+- **Compatibility.** Use a compiler and runtime from the same NMRC build. Regenerate persisted `compiledSource` when upgrading.
 - **Trust.** Execute only trusted MDX. The registry controls import lookup, and MDX retains its ability to execute JavaScript. See the [security considerations](../README.md#security).
 
 ## Troubleshooting
@@ -1025,11 +1031,11 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 | The raw glob fails or returns modules with unexpected shapes                 | Check the Turbopack `?raw` text rule, `eager: true`, and `import: "default"`. For images, keep the full namespace and omit the raw query.                                                 |
 | Raw MDX fails during browser execution                                       | Register a browser-compatible precompiled MDX namespace, or prepare the raw documents through RSC.                                                                                        |
 | `Circular MDX dependency`                                                    | Follow the URL chain in the error to find and remove the import that closes the cycle.                                                                                                    |
-| Serialized MDX fails after upgrading                                         | Serialize and hydrate with matching experimental NMRC versions and regenerate saved compiled output.                                                                                      |
+| Serialized MDX fails after upgrading                                         | Serialize and hydrate with matching NMRC builds and regenerate saved compiled output.                                                                                                     |
 
 ## Performance and compatibility
 
-The final beta was measured with React 19.3.1 and Node.js 24.22.3. The following numbers compare the experimental and stable paths of the same beta on Markdown without imports. They are the median of paired timing ratios across two local runs with 20 samples per case per run, rounded to the nearest percent.
+The published experimental beta was measured with React 19.3.1 and Node.js 24.22.3. The following numbers compare the experimental and stable paths of the same beta on Markdown without imports. Integrated module resolution has yet to be measured. The ratios shown are the median of paired timing ratios across two local runs with 20 samples per case per run, rounded to the nearest percent.
 
 | Fixture | Additional compile time | Additional serialize time |
 | ------- | ----------------------: | ------------------------: |
