@@ -1037,19 +1037,10 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 ## Performance and compatibility
 
-The historical experimental beta was measured with React 19.3.1 and Node.js 24.22.3. The following numbers compare the experimental and stable paths of the same beta on Markdown without imports. Integrated module resolution has yet to be measured. The ratios shown are the median of paired timing ratios across two local runs with 20 samples per case per run, rounded to the nearest percent.
+With module resolution off, standard RSC evaluation and serialization leave the module-resolution compiler unloaded. The CSR bundle still includes the synchronous resolver code. The runtime initializes a resolver when compiled MDX reads the registry binding and a registry is available.
 
-| Fixture | Additional compile time | Additional serialize time |
-| ------- | ----------------------: | ------------------------: |
-| XS      |                     29% |                       27% |
-| S       |                      8% |                       26% |
-| M       |                     11% |                       22% |
-| L       |                     21% |                       18% |
-| XL      |                      9% |                        7% |
+In production fixtures built with Vite and Next.js using Turbopack and Webpack, the integrated APIs with module resolution off added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 
-- **Execution and lookup.** Imports-free execution leaves the resolver idle. Both RSC paths evaluated the same imports-free MDX with the same `scope` and no registry. With compilation included, the median of two run medians was about 0.95 ms for experimental and 0.92 ms for stable. In separate fixtures on an earlier beta build, executing cached code with three static registry lookups took a few microseconds per call. Timings showed no consistent increase as the tested registry grew from 10 to 10,000 entries.
-- **Client bundle.** The final registry-enabled experimental fixtures averaged **487 additional gzip-compressed bytes** of application JavaScript over stable across `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. That is a Vite production application measurement.
-- **Raw preparation and discovery.** Earlier beta fixtures took roughly 4 ms to evaluate a root with three reachable dependencies and 12–14 ms with twelve. Adding unused raw entries barely changed the fixed-graph timings in that fixture. Eager discovery can still add every matched file to a bundle. The discovery-size measurements used Vite SSR. Next.js and Turbopack can produce different costs.
-- **Memory and concurrency.** In the final Node.js fixtures, concurrent evaluations kept their registries isolated. Discarded results allowed the tracked registries and payloads to be collected in the tested cases. A retained dynamic import closure can keep its registry reachable until the closure is released.
+Opting in added about **20–23%** to compile, serialize, and RSC evaluation times for the measured 10 KiB imports-free fixture compared with the same integrated build with the feature off. Raw MDX preparation compiles reachable dependencies. Eager discovery can still add every matched file to the application build.
 
-These results describe specific fixtures, runtimes, and machines. Your document sizes, plugins, imports, and deployment environment affect performance. React 18 was verified for behavior separately. Performance measurements were taken with React 19 only.
+These measurements use React 19 and Node.js 24.22.3 with specific fixtures and toolchain versions. See the [cost analysis](experimental/module-resolution/MR10B-COST-ANALYSIS.md) for the comparison, variability, and reproduction commands.

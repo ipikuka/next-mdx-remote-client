@@ -91,7 +91,7 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | support _export-from-MDX_ in `app` router | ❌ | ✅ |
 | support _export-from-MDX_ in `pages` router | ❌ | ✅ |
 | support _import-into-MDX_ in `app` router | ❌ | ✅ |
-| support _import-into-MDX_ in `pages` router | ❌ | ❌ |
+| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [module resolution](#module-resolution) |
 | get frontmatter and mutated scope in `app` router | ❌ | ✅ |
 | get frontmatter and mutated scope in `pages` router | ✅ | ✅ |
 | support options for disabling imports and exports in MDX | ✅ | ✅ |
@@ -133,10 +133,10 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 - **All functions take named parameters**
 - Supports `import statements` and `export statements` in MDX
 - Export statements in MDX work for **both** `app` and `pages` router
-- Import statements in MDX work for **only** `app` router
+- Imports in remote MDX can use an application-supplied registry in both the App Router and the Pages Router.
 
 > [!IMPORTANT]
-> **Imported modules in MDX with relative path should be transpiled into javascript before or during build process, otherwise will not work.** I believe the community can find a solution to import reqular **`.jsx`** or **`.tsx`** modules into MDX. With the support of the **`next/mdx`**, it is viable to import **`.mdx`** into MDX, but not tested yet.
+> The standard RSC compiler uses native imports, so the target must be loadable by the server runtime. With [module resolution](#module-resolution) enabled, the application can supply bundled JSX, TypeScript modules and assets. RSC can also prepare reusable MDX directly from source strings.
 
 ## Installation
 
@@ -149,7 +149,7 @@ npm install next-mdx-remote-client
 ```
 
 > [!WARNING]
-> **`next-mdx-remote`** users may follow the [migration guide](/migration_guide.md).
+> **`next-mdx-remote`** users may follow the [migration guide](https://github.com/ipikuka/next-mdx-remote-client/blob/experimental/migration_guide.md).
 
 ### Migrating from v1 or v2 to v3
 
@@ -646,7 +646,7 @@ const options: EvaluateOptions = {
 };
 ```
 
-Now, the `export statements` will be stripped out from the MDX.
+This strips authored export declarations. A successful evaluation still returns the compiled component as `mod.default`.
 
 #### `disableImports`
 
@@ -660,7 +660,7 @@ const options: EvaluateOptions = {
 };
 ```
 
-Now, the `import statements` will be stripped out from the MDX.
+This strips static import declarations. Authored `import()` expressions remain.
 
 #### `disableRuntimeCache`
 
@@ -1258,7 +1258,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Set `enableModuleResolution: true` to compile registry lookups. Supply the registry when running the compiled MDX. The remaining options follow the [evaluate options](#the-evaluate-options-evaluateoptions), with a compiler-specific `mdxOptions`.
+Set `enableModuleResolution: true` to compile registry lookups. Supply `modules` when running the compiled MDX. Serialization shares the `disableExports`, `disableImports`, `parseFrontmatter`, `scope`, and `vfileDataIntoScope` options with [evaluate](#the-evaluate-options-evaluateoptions).
 
 #### `mdxOptions`
 
@@ -1536,18 +1536,11 @@ The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when 
 
 ### The `hydrateAsync` function and the `MDXClientAsync` component
 
-**`next-mdx-remote-client`** exports additional versions, say, the `hydrateAsync` and the `MDXClientAsync`.
-
-These have additional props and options, but here, I don't want to give the details since **I created them for experimental** to show the `import statements` on the client side don't work. You can have a look at the github repository for the code and the tests.
-
-**The main difference is that the eval of the compiled source takes place in a useEffect** on the browser, since the compile source has `await` keyword for `import statements`.
+These APIs execute compiled MDX asynchronously in a browser effect after mount. For registry-backed imports in CSR, use `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy` with [module resolution](#module-resolution).
 
 ```typescript
 import { hydrateAsync, MDXClientAsync } from "next-mdx-remote-client/csr";
 ```
-
-> [!NOTE]  
-> I believe, it is viable somehow using `dynamic` API if the `vercel` supports for a solution for the `pages` router via `import.meta` APIs. During the compilation of the MDX in the `serialize`, a remark/recma plugin can register the imported modules into the `import.meta.url` via a nextjs API (needs support of vercel) for them will be available to download/import on the client side via `dynamic` api. This is my imagination.
 
 ### The `MDXProvider` component
 
@@ -1768,7 +1761,7 @@ import remarkMdxRemoveExpressions from "remark-mdx-remove-expressions";
 
 Allowing **`import` declarations** and **`export` declarations** inside MDX can introduce serious risks if the content is not strictly controlled. **`next-mdx-remote-client`** provides options to disable ESM blocks (`mdxjsEsm`) for this reason.
 
-But *dynamic import expressions*, such as `await import("some-module")` are JavaScript expressions and require a **custom recma plugin** to block or transform them. [**`remark-mdx-remove-expressions`**](https://github.com/ipikuka/remark-mdx-remove-expressions) can also remove import expressions, **`next-mdx-remote-client`** does not modify or restrict these automatically.
+Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution) enabled, NMRC resolves them through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
 
 ### Runtime Evaluation (`eval` / `new Function`)
 

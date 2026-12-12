@@ -27,6 +27,17 @@ type JsxDevRuntime = {
 
 // TODO: use run and runSync function from "@mdx-js/mdx"
 
+const missingModuleRegistry = Object.freeze({
+  resolveStatic(): never {
+    throw new Error(
+      "[experimental modules] No module registry supplied. Pass modules to execute this import.",
+    );
+  },
+  async resolveDynamic() {
+    return missingModuleRegistry.resolveStatic();
+  },
+});
+
 export function assertRuntimeScope(scope: object): void {
   if (Object.hasOwn(scope, "runMdxOptions")) {
     throw new Error(
@@ -50,6 +61,7 @@ function prepareConstruction(options: RunOptions) {
     jsxDEV: (jsxDevRuntime as JsxDevRuntime).jsxDEV,
     Fragment: (jsxRuntime as JsxRuntime).Fragment, // doesn't matter
     React,
+    missingModuleRegistry,
   };
 
   const { modules, scope } = options;
@@ -69,6 +81,8 @@ function prepareConstruction(options: RunOptions) {
     frontmatter: options.frontmatter,
     ...scope,
   };
+  // The first argument belongs to the runner, even without a registry.
+  constructionScope.runMdxOptions = runMdxOptions;
 
   return {
     keys: Object.keys(constructionScope),

@@ -35,11 +35,12 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR10A.1 | Keep the integrated implementation and remove the duplicate beta entry points | Migrate distinct beta regressions, verify stable tests unchanged and inspect the clean package.                                                                                                                                     |
 | MR10A.2 | Close remaining coverage gaps                                                 | Add focused coverage for the consolidated implementation. Preserve the original tests and coverage rules.                                                                                                                           |
 | MR10B   | [Measure the cost of integrated module resolution](MR10B-COST-ANALYSIS.md)      | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
-| MR10C   | Maintainer review of measured optimization candidates                        | Approve any follow-up based on MR10B. Implementation scope is open. |
+| MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                 | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers. |
 
 ## Deferred research
 
 - **Hybrid Module Resolution — Registry-first + Native Import Fallback.** Research separately from the current registry-only contract.
+- **Imports-free resolver getter setup.** Revisit only if opt-in with an empty registry becomes a meaningful cost in a real workload. The measured cost does not justify an implementation change at present.
 - B01 covers on-demand loaders, including potential client-side loading. A custom loader also remains a research option and requires a separate decision.
 - B02 covers a possible shared core after maturity, subject to maintainer approval.
 - AST-based MDX composition remains a standalone Unified plugin research idea outside NMRC implementation stages. The historical B03 benchmark item is scheduled as MR7.

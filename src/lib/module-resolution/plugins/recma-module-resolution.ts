@@ -14,9 +14,9 @@ import type {
   ImportDeclaration,
   ImportExpression,
   Literal,
+  MemberExpression,
   Node,
   Program,
-  Property,
   VariableDeclarator,
 } from "estree-jsx";
 import type { Transformer } from "unified";
@@ -42,38 +42,19 @@ function isDirective(node: Node): boolean {
   );
 }
 
-function missingRegistryMethod(name: "resolveStatic" | "resolveDynamic"): Property {
+function runtimeOption(name: "moduleResolution" | "missingModuleRegistry"): MemberExpression {
   return {
-    type: "Property",
-    key: identifier(name),
-    computed: false,
-    kind: "init",
-    method: true,
-    shorthand: false,
-    value: {
-      type: "FunctionExpression",
-      id: null,
-      params: [],
-      generator: false,
-      async: name === "resolveDynamic",
-      body: {
-        type: "BlockStatement",
-        body: [
-          {
-            type: "ThrowStatement",
-            argument: {
-              type: "NewExpression",
-              callee: identifier("Error"),
-              arguments: [
-                literal(
-                  "[experimental modules] No module registry supplied. Pass modules to execute this import.",
-                ),
-              ],
-            },
-          },
-        ],
-      },
+    type: "MemberExpression",
+    object: {
+      type: "MemberExpression",
+      object: identifier("arguments"),
+      property: literal(0),
+      computed: true,
+      optional: false,
     },
+    property: identifier(name),
+    computed: false,
+    optional: false,
   };
 }
 
@@ -321,27 +302,9 @@ function resolveModules(
         init: {
           type: "LogicalExpression",
           operator: "??",
-          left: {
-            type: "MemberExpression",
-            object: {
-              type: "MemberExpression",
-              object: identifier("arguments"),
-              property: literal(0),
-              computed: true,
-              optional: false,
-            },
-            property: identifier("moduleResolution"),
-            computed: false,
-            optional: false,
-          },
+          left: runtimeOption("moduleResolution"),
           // Delay the missing-registry error until an import is actually executed.
-          right: {
-            type: "ObjectExpression",
-            properties: [
-              missingRegistryMethod("resolveStatic"),
-              missingRegistryMethod("resolveDynamic"),
-            ],
-          },
+          right: runtimeOption("missingModuleRegistry"),
         },
       },
     ],
