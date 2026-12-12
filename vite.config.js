@@ -13,7 +13,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest-setup-tests.js"],
-    vmMemoryLimit: "1 MB",
+    poolOptions: {
+      vmThreads: { memoryLimit: "1 MB" },
+    },
     projects: [
       {
         extends: true,
