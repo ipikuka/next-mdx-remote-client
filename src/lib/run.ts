@@ -70,9 +70,20 @@ function prepareConstruction(options: RunOptions) {
     let moduleResolution: ReturnType<typeof createModuleResolution> | undefined;
     Object.defineProperty(runMdxOptions, "moduleResolution", {
       enumerable: true,
-      get() {
-        return (moduleResolution ??= createModuleResolution(modules));
-      },
+      value: {
+        resolveStatic(key, bindings) {
+          return (moduleResolution ??= createModuleResolution(modules)).resolveStatic(
+            key,
+            bindings,
+          );
+        },
+        resolveDynamic(value, baseUrl) {
+          return (moduleResolution ??= createModuleResolution(modules)).resolveDynamic(
+            value,
+            baseUrl,
+          );
+        },
+      } satisfies ReturnType<typeof createModuleResolution>,
     });
   }
 

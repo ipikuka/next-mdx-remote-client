@@ -37,11 +37,11 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR10B   | [Measure the cost of integrated module resolution](MR10B-COST-ANALYSIS.md)          | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
 | MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                       | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers.                                                                                             |
 | MR11    | [Validate explicit static export bindings](STATUS.md#mr11-static-export-validation) | Check named and default binding availability in RSC and CSR, retain namespace behavior, and compare targeted costs with MR10.                                                                                                       |
+| MR12    | [Reduce opted-in resolver setup cost](MR12-GETTER-COST.md)                          | Compare import-free, static and dynamic execution against beta.1. Preserve compiled output, invocation isolation and lazy initialization.                                                                                           |
 
 ## Deferred research
 
 - **Hybrid Module Resolution — Registry-first + Native Import Fallback.** Research separately from the current registry-only contract.
-- **Imports-free resolver getter setup.** Revisit only if opt-in with an empty registry becomes a meaningful cost in a real workload. The measured cost does not justify an implementation change at present.
 - B01 covers on-demand loaders, including potential client-side loading. A custom loader also remains a research option and requires a separate decision.
 - B02 covers a possible shared core after maturity, subject to maintainer approval.
 - AST-based MDX composition remains a standalone Unified plugin research idea outside NMRC implementation stages. The historical B03 benchmark item is scheduled as MR7.

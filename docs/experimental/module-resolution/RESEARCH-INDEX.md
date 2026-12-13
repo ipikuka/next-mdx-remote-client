@@ -8,6 +8,8 @@ The [MR10B cost analysis](MR10B-COST-ANALYSIS.md) compares the two published rel
 
 The [MR11 cost check](MR11-COST-CHECK.md) compares the static binding validation with the accepted MR10 implementation using targeted Vite builds, synchronous execution, and compiled-source byte counts.
 
+The [MR12 resolver setup study](MR12-GETTER-COST.md) compares runtime adapter candidates with `v3.1.0-beta.1` using warmed execution, V8 allocation samples, and production Vite bundles.
+
 Historical research, PoCs and the separate source and result ZIPs remain in the [local evidence directory](../../../archive/nmrc-module-resolution-handoff/evidence/). Links to the archive refer to Git-ignored, local-only material. A fresh Git clone does not contain these files. Consult them only for a specific historical question. Use `unzip -l` or `unzip -p` for targeted reads, and keep any necessary extraction in an authorized scratch directory away from the source tree. [CURRENT-SPEC.md](CURRENT-SPEC.md) governs accepted decisions and [STATUS.md](STATUS.md) records real-package validation.
 
 | Evidence                                                                                                     | Findings                                                                                                                                                                                                                                                                 |

@@ -67,6 +67,31 @@ it("loads the MRF compiler on demand and initializes a resolver only for transfo
   expect(calls.resolvers).toBe(1);
 });
 
+it("initializes a resolver only at the first lookup, with separate registries per execution", async () => {
+  const compiled = await serialize({
+    source: 'export const load = () => import("pkg");',
+    options: { enableModuleResolution: true },
+  });
+  if ("error" in compiled) throw compiled.error;
+
+  const initialResolvers = calls.resolvers;
+  const firstNamespace = { label: "first" };
+  const secondNamespace = { label: "second" };
+  const first = hydrate({ ...compiled, modules: { pkg: firstNamespace } });
+  const second = hydrate({ ...compiled, modules: { pkg: secondNamespace } });
+  expect(first.error).toBeUndefined();
+  expect(second.error).toBeUndefined();
+  expect(calls.resolvers).toBe(initialResolvers);
+
+  const loadFirst = first.mod.load as () => Promise<unknown>;
+  const loadSecond = second.mod.load as () => Promise<unknown>;
+  const [left, right, repeated] = await Promise.all([loadFirst(), loadSecond(), loadFirst()]);
+  expect(left).toBe(firstNamespace);
+  expect(right).toBe(secondNamespace);
+  expect(repeated).toBe(firstNamespace);
+  expect(calls.resolvers).toBe(initialResolvers + 2);
+});
+
 function importsFrom(code: string) {
   return ts.preProcessFile(code, true, true).importedFiles.map(({ fileName }) => fileName);
 }

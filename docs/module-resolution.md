@@ -1091,7 +1091,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 ## Performance and compatibility
 
-With module resolution off, standard RSC evaluation and serialization leave the module-resolution compiler unloaded. The CSR bundle still includes the synchronous resolver code. The runtime initializes a resolver when compiled MDX reads the registry binding and a registry is available.
+With module resolution off, standard RSC evaluation and serialization leave the module-resolution compiler unloaded. The CSR bundle still includes the synchronous resolver code. With a registry supplied, the first import lookup initializes the resolver for that execution.
 
 During 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 
