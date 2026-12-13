@@ -138,7 +138,7 @@ const modules = {
 
 The bundler can see that your application imports only `format`. That can help it remove unused package code through tree shaking, particularly in a client bundle. Passing the entire namespace gives the bundler less information about which exports remote MDX will use.
 
-When the MDX executes, NMRC checks every explicit named and default import, including unused bindings and named re-exports. An alias such as `import { addDays as shift } from "date-fns"` still requires an `addDays` property. An own property with value `undefined` counts as registered. If the entry only contains `format`, importing `addDays` or a default gives the corresponding error.
+For registered modules, NMRC checks every explicit named and default import when the MDX executes, including unused bindings and named re-exports. An alias such as `import { addDays as shift } from "date-fns"` still requires an `addDays` property. An own property with value `undefined` counts as registered. If the entry only contains `format`, importing `addDays` or a default gives the corresponding error.
 
 ```text
 [module resolution in mdx] "addDays" is not registered for module "date-fns"
@@ -204,7 +204,7 @@ export async function Article() {
 | Provided               | Omitted or `false` | `false`                      | Registry only                           |
 | Provided               | `true`             | Any                          | Registry only for surviving lookups     |
 
-Passing `{}` enables module resolution with an empty registry. Add `nativeModuleImportFallback: false` to require every surviving lookup to have a registry entry. When `modules` is omitted, the option has no effect and native imports follow the standard MDX pipeline. When `disableImports` is enabled, the compiler retains its existing import removal rules and fallback stays off for any remaining static or dynamic lookups.
+Passing `{}` enables module resolution with an empty registry. Add `nativeModuleImportFallback: false` to require every surviving lookup to have a registry entry. When `modules` is omitted, the option has no effect and native imports follow the standard MDX pipeline. That pipeline can require `mdxOptions.baseUrl` even when an opted-in RSC import of the same bare specifier would work without it. When `disableImports` is enabled, the compiler retains its existing import removal rules and fallback stays off for any remaining static or dynamic lookups.
 
 An own registry key always takes precedence. With `{ "date-fns": { format } }`, even an unused `import { addDays } from "date-fns"` throws the missing-binding error above. The server attempts native loading only for an absent module key. Native misses use the same `import()` behavior as standard MDX. For example, a missing named binding can evaluate to `undefined` on the native path because MDX reads it from the loaded namespace. A native module with a callable export named `then` can yield the value supplied by that function because `import()` resolves a Promise. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
 
@@ -1152,6 +1152,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 - **Module availability and exports.** The application installs and bundles modules and supplies namespaces. RSC can [fall back to the native loader](#let-the-server-load-unregistered-modules) on a registry miss. CSR uses registry lookup. Supply exports in the shape produced by the module or bundler.
 - **URL keys.** Relative, root-relative, and protocol-relative imports need a usable document `baseUrl`. Register the [resolved URL key](#which-specifiers-use-the-base-url), since lookup uses that key without trying the original relative spelling.
 - **Raw MDX.** Only RSC with module resolution enabled prepares raw MDX. It follows reachable static dependencies and rejects cycles. Dynamic imports can access namespaces prepared through the static graph. For dependencies reached only dynamically, and for MDX imports in CSR, supply precompiled namespaces.
+- **Namespace re-exports.** MDX 3.1.1 lowers `export * as Dates from "date-fns"` like a wildcard re-export when compiling to a function body. To export the namespace under `Dates`, use `import * as Dates from "date-fns"` followed by `export { Dates }`.
 - **CSR execution and transport.** CSR execution is synchronous. Await dynamic imports inside async functions or event handlers. Supply namespaces where the MDX executes and keep the registry out of serialized props because namespaces can hold non-serializable values.
 - **Discovery and bundling.** Globs, raw imports, asset loading, and MDX precompilation depend on your application's bundler and configuration. Eager discovery includes every match in the build even though NMRC prepares only reachable raw MDX dependencies during evaluation.
 - **Compatibility.** Use a compiler and runtime from the same NMRC build. Regenerate persisted `compiledSource` when upgrading.

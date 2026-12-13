@@ -40,7 +40,7 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR12    | [Reduce opted-in resolver setup cost](MR12-GETTER-COST.md)                          | Compare import-free, static and dynamic execution against beta.1. Preserve compiled output, invocation isolation and lazy initialization.                                                                                           |
 | MR13A   | [Validate RSC hybrid resolution](MR13A-RSC-HYBRID.md)                               | Compare the beta.2 standard path and prototype on Node.js and both Next.js bundlers. Record native referrers, evaluation order and deployment limits.                                                                               |
 | MR13B   | [Implement ordered RSC-only native fallback](MR13B-HYBRID-VALIDATION.md)            | Preserve MR11 validation, the MR12 resolver, and CSR and serialization contracts. Verify ordered execution, registry-only behavior under `disableImports`, and Node.js and Next.js compatibility.                                   |
-| MR13C   | Final review of RSC hybrid resolution                                               | Start after maintainer acceptance of MR13B.                                                                                                                                                                                         |
+| MR13C   | [Audit RSC hybrid resolution for beta.3](MR13C-RELEASE-AUDIT.md)                    | Complete. Fresh packed consumer, deployment, performance, CSR isolation, and release workflow checks passed. Release versioning and publication remain with the maintainer.                                                         |
 
 ## Deferred research
 

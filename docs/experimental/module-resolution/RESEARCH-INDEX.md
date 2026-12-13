@@ -14,6 +14,8 @@ The [MR12 resolver setup study](MR12-GETTER-COST.md) compares runtime adapter ca
 
 [MR13B hybrid validation](MR13B-HYBRID-VALIDATION.md) records execution ordering, real Node.js and Next.js tests, deployment traces, compiled output parity, and targeted cost relative to beta.2.
 
+[MR13C release audit](MR13C-RELEASE-AUDIT.md) covers the final packed artifact, engine floors, browser matrix, standalone deployment, performance and allocation evidence, and the beta publication guard.
+
 Historical research, PoCs and the separate source and result ZIPs remain in the [local evidence directory](../../../archive/nmrc-module-resolution-handoff/evidence/). Links to the archive refer to Git-ignored, local-only material. A fresh Git clone does not contain these files. Consult them only for a specific historical question. Use `unzip -l` or `unzip -p` for targeted reads, and keep any necessary extraction in an authorized scratch directory away from the source tree. [CURRENT-SPEC.md](CURRENT-SPEC.md) governs accepted decisions and [STATUS.md](STATUS.md) records real-package validation.
 
 | Evidence                                                                                                     | Findings                                                                                                                                                                                                                                                                 |
