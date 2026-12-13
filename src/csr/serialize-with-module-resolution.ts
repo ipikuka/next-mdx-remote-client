@@ -8,7 +8,7 @@ import { serializeError } from "serialize-error";
 import type { CompileMdxOptions } from "../lib/types.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
-import { compile } from "../lib/module-resolution/compile.js";
+import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
 

@@ -10,6 +10,7 @@ import type {
   AssignmentProperty,
   AwaitExpression,
   CallExpression,
+  Expression,
   Identifier,
   ImportDeclaration,
   ImportExpression,
@@ -21,7 +22,7 @@ import type {
 } from "estree-jsx";
 import type { Transformer } from "unified";
 
-import type { ModuleCompilation } from "../compile.js";
+import type { ModuleCompilation } from "../compile-with-module-resolution.js";
 import { resolveStaticSpecifier } from "../module-specifier.js";
 import {
   exportName,
@@ -30,8 +31,8 @@ import {
   topLevelAwaits,
   unsupported,
   visit,
-} from "./module-ast.js";
-import { loweredSpecifier, type LoweringProof } from "./recma-module-provenance.js";
+} from "./mdx-module-ast.js";
+import { loweredSpecifier } from "./recma-module-provenance.js";
 
 function identifier(name: string): Identifier {
   return { type: "Identifier", name };
@@ -67,7 +68,7 @@ function runtimeOption(name: "moduleResolution" | "missingModuleRegistry"): Memb
 
 function resolutionCall(
   binding: string,
-  method: "resolveStatic" | "resolveDynamic",
+  method: "resolveStatic" | "resolveDynamic" | "importNative",
   args: CallExpression["arguments"],
 ): CallExpression {
   return {
@@ -84,11 +85,35 @@ function resolutionCall(
   };
 }
 
+function staticResolution(
+  binding: string,
+  args: [Literal, ...CallExpression["arguments"]],
+  nativeFallback: boolean,
+): Expression {
+  const lookup = resolutionCall(binding, "resolveStatic", args);
+  if (!nativeFallback) return lookup;
+  return {
+    type: "LogicalExpression",
+    operator: "??",
+    left: lookup,
+    right: {
+      type: "AwaitExpression",
+      argument: resolutionCall(binding, "importNative", [{ ...args[0] }]),
+    },
+  };
+}
+
 function lowerLateImport(
   node: ImportDeclaration,
-  lookup: CallExpression,
+  binding: string,
+  key: string,
+  nativeFallback: boolean,
 ): Program["body"][number] {
   const { loc, range } = node;
+  const args: [Literal, ...CallExpression["arguments"]] = [
+    { ...literal(key), loc: node.source.loc, range: node.source.range },
+  ];
+  const lookup = staticResolution(binding, args, nativeFallback);
   if (!node.specifiers.length)
     return { type: "ExpressionStatement", expression: lookup, loc, range };
 
@@ -116,7 +141,7 @@ function lowerLateImport(
     });
   }
   if (properties.length) {
-    lookup.arguments.push({
+    args.push({
       type: "ArrayExpression",
       elements: properties.map(({ key }) => literal(exportName(key))),
     });
@@ -129,11 +154,15 @@ function lowerLateImport(
   return { type: "VariableDeclaration", kind: "const", declarations, loc, range };
 }
 
+type ResolutionState = Pick<
+  ModuleCompilation,
+  "proof" | "staticDependencies" | "nativeFallback"
+>;
+
 function resolveModules(
   tree: Program,
-  proof: LoweringProof | undefined,
+  { proof, staticDependencies, nativeFallback = false }: ResolutionState,
   baseUrl: string | undefined,
-  staticDependencies: Set<string>,
 ) {
   const slots = proof && topLevelAwaits(tree);
   const seenImports = proof && new Set<ImportExpression>();
@@ -184,10 +213,7 @@ function resolveModules(
       }
       const key = resolveStaticSpecifier(node.source.value, baseUrl, node.source);
       edits.push((binding) => {
-        const lookup = resolutionCall(binding, "resolveStatic", [
-          { ...literal(key), loc: node.source.loc, range: node.source.range },
-        ]);
-        replace(lowerLateImport(node, lookup));
+        replace(lowerLateImport(node, binding, key, nativeFallback));
         staticDependencies.add(key);
       });
       return;
@@ -210,41 +236,45 @@ function resolveModules(
       unsupported("recma plugin replaced the lowered import source");
     }
     const original = evidence.staticImport;
-    const slot = original && slots?.get(original.awaitNode);
+    const { loc, range } = node;
+    if (!original) {
+      if (baseUrl === undefined) needsRuntimeBase = true;
+      edits.push((binding) => {
+        replace({
+          ...resolutionCall(binding, "resolveDynamic", [
+            // Read the argument after replacing nested imports.
+            call.arguments[0],
+            baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
+          ]),
+          loc,
+          range,
+        });
+      });
+      return;
+    }
+
+    const slot = slots?.get(original.awaitNode);
     if (
-      original &&
-      (!slot ||
-        slot.owner !== original.slot.owner ||
-        slot.statement !== original.slot.statement ||
-        original.awaitNode.argument !== node ||
-        source.type !== "Literal" ||
-        source.value !== original.key)
+      !slot ||
+      slot.owner !== original.slot.owner ||
+      slot.statement !== original.slot.statement ||
+      original.awaitNode.argument !== node ||
+      source.type !== "Literal" ||
+      source.value !== original.key
     ) {
       unsupported("recma plugin changed a compiler-generated static await");
     }
 
-    const key = original && resolveStaticSpecifier(original.key, baseUrl, source);
-    if (key === undefined && baseUrl === undefined) needsRuntimeBase = true;
+    const key = resolveStaticSpecifier(original.key, baseUrl, source);
     edits.push((binding) => {
-      const args: CallExpression["arguments"] =
-        key === undefined
-          ? [
-              // Read the argument after replacing nested imports.
-              call.arguments[0],
-              baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
-            ]
-          : [{ ...literal(key), loc: source.loc, range: source.range }];
-      if (original?.bindings) {
+      const args: [Literal, ...CallExpression["arguments"]] = [
+        { ...literal(key), loc: source.loc, range: source.range },
+      ];
+      if (original.bindings) {
         args.push({ type: "ArrayExpression", elements: original.bindings.map(literal) });
       }
-      const replacement: CallExpression = {
-        ...resolutionCall(binding, slot ? "resolveStatic" : "resolveDynamic", args),
-        loc: node.loc,
-        range: node.range,
-      };
-      if (slot) slot.replace(replacement);
-      else replace(replacement);
-      if (key !== undefined) staticDependencies.add(key);
+      slot.replace({ ...staticResolution(binding, args, nativeFallback), loc, range });
+      staticDependencies.add(key);
     });
   });
 
@@ -324,10 +354,10 @@ function resolveModules(
 }
 
 export function recmaModuleResolution(
-  state: Pick<ModuleCompilation, "proof" | "staticDependencies">,
+  state: ResolutionState,
   baseUrl: string | undefined,
 ): Transformer<Program> {
   return (tree) => {
-    resolveModules(tree, state.proof, baseUrl, state.staticDependencies);
+    resolveModules(tree, state, baseUrl);
   };
 }

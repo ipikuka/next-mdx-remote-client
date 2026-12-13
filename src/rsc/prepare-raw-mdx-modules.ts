@@ -15,7 +15,7 @@ export type PrepareDependencies = (
   dependencies: readonly string[],
 ) => Promise<{ modules: RuntimeModules }>;
 
-export function prepareModules(
+export function prepareRawMdxModules(
   entries: Modules,
   { mdxOptions, parseFrontmatter, disableRuntimeCache }: EvaluateOptions,
   evaluateDocument: (

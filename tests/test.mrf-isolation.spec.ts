@@ -16,7 +16,7 @@ import { evaluate } from "../src/rsc/index.js";
 const calls = vi.hoisted(() => ({ compilerLoads: 0, resolvers: 0 }));
 const dist = resolve("dist");
 
-vi.mock("../src/lib/module-resolution/compile.js", async (original) => {
+vi.mock("../src/lib/module-resolution/compile-with-module-resolution.js", async (original) => {
   calls.compilerLoads++;
   return original();
 });
@@ -166,25 +166,25 @@ function walkImports(entry: string, browser: boolean) {
   return [...seen];
 }
 
-it("keeps compiler code and Node builtins out of the emitted CSR dependency graph", () => {
+it("keeps compiler code, the native runner and Node builtins out of the emitted CSR graph", () => {
   const files = walkImports("dist/csr/index.js", true);
   expect(files.some((file) => file.endsWith("/module-resolution/module-registry.js"))).toBe(
     true,
   );
   for (const file of files) {
     expect(file.replaceAll("\\", "/")).not.toMatch(
-      /\/dist\/(?:.*(?:compile|prepare|serialize)[^/]*\.js$|.*\/plugins\/)/,
+      /\/dist\/(?:.*(?:compile|prepare|serialize)[^/]*\.js$|.*\/plugins\/|.*\/run-with-native-module-resolution\.js$)/,
     );
   }
 });
 
-it("keeps the MRF compiler behind the public async import boundaries", () => {
+it("keeps the MRF compiler and RSC-only modules behind the public async import boundaries", () => {
   for (const entry of ["dist/rsc/index.js", "dist/csr/serialize.js"]) {
     const files = walkImports(entry, false);
     expect(
       files.some((file) =>
-        /module-resolution\/(?:compile|plugins)|prepare-modules|WithModuleResolution/.test(
-          file,
+        /module-resolution\/plugins\/|(?:-with-module-resolution|prepare-raw-mdx-modules|run-with-native-module-resolution)\.js$/.test(
+          file.replaceAll("\\", "/"),
         ),
       ),
     ).toBe(false);

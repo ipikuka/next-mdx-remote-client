@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { compile } from "../lib/module-resolution/compile.js";
+import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
+import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import { prepareModules, type PrepareDependencies } from "./prepare-modules.js";
+import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Modules } from "./types.js";
 
 /** Evaluates the root and its reachable raw MDX modules using one registry. */
@@ -19,8 +20,16 @@ export async function evaluateWithModuleResolution<
   props: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   modules: Modules,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  const prepareDependencies = prepareModules(modules, props.options, evaluateDocument);
-  return evaluateDocument<TFrontmatter, TScope>(props, prepareDependencies);
+  const { disableImports, nativeModuleImportFallback } = props.options;
+  const nativeFallback = !disableImports && nativeModuleImportFallback !== false;
+  const prepareDependencies = prepareRawMdxModules(
+    modules,
+    props.options,
+    nativeFallback
+      ? (child, prepare) => evaluateDocument(child, prepare, true)
+      : evaluateDocument,
+  );
+  return evaluateDocument<TFrontmatter, TScope>(props, prepareDependencies, nativeFallback);
 }
 
 /** Evaluates one document and optionally prepares its static registry dependencies. */
@@ -34,6 +43,7 @@ async function evaluateDocument<
     components = {},
   }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   prepareDependencies: PrepareDependencies,
+  nativeFallback = false,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
     mdxOptions = {},
@@ -56,6 +66,7 @@ async function evaluateDocument<
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
+      nativeFallback,
     });
 
     if (vfileDataIntoScope)
@@ -74,7 +85,7 @@ async function evaluateDocument<
           scope,
           disableRuntimeCache,
         })
-      : await runAsync(code, {
+      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(code, {
           modules,
           mdxOptions: { baseUrl },
           frontmatter,

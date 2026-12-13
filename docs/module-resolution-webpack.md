@@ -129,6 +129,10 @@ This keeps the article's base URL consistent with the logical URL keys used in t
 
 The verification covered nested partials, PNGs, and a nested `.jpg`. Adding a matching partial and JPEG updated discovery in development. A production rebuild picked up both files. Separate `.jpeg` and `.webp` files were outside the tested fixtures.
 
+### Native fallback in Webpack's server build
+
+With Next.js 16.5.1's bundled Webpack, registry misses in a Server Component used native imports from generated server modules. The tested package, package subpath, Node.js built-in, and deployed `.mjs` file loaded in development and production. The logical `https:` base used in this guide works for registry keys. To import a local file natively, use a base that resolves to its deployed `file:` URL. The production trace omitted runtime-only packages and files in the test. See [native imports in production](module-resolution.md#native-imports-in-production) for deployment configuration.
+
 ## Use raw and precompiled MDX together
 
 Keep raw files in `content/partials/`. Put precompiled MDX for the client and its server render in `content/compiled/`, and MDX imported into App Router Server Components in `content/compiled-rsc/`. The files can reuse the same content and nested imports. Follow the main tutorial's [precompiled MDX setup](module-resolution.md#first-way-register-precompiled-mdx-namespaces-via-nextmdx) to install `@next/mdx` and add the App Router `mdx-components.tsx` provider. Replace the raw-only config above with this complete config for all three directories.

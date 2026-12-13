@@ -15,8 +15,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { serialize } from "../src/csr/serialize.js";
 import { hydrate } from "../src/csr/hydrate.js";
-import { compile, type ModuleCompilation } from "../src/lib/module-resolution/compile.js";
-import { visit } from "../src/lib/module-resolution/plugins/module-ast.js";
+import {
+  compile,
+  type ModuleCompilation,
+} from "../src/lib/module-resolution/compile-with-module-resolution.js";
+import { visit } from "../src/lib/module-resolution/plugins/mdx-module-ast.js";
 import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";
@@ -334,6 +337,7 @@ export * from "values";
       source: 'import "./logo.png";',
       options: {
         modules: {},
+        nativeModuleImportFallback: false,
         mdxOptions: { baseUrl: new URL("https://docs.example/doc.mdx") },
       },
     });

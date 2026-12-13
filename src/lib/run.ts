@@ -52,7 +52,10 @@ export function assertRuntimeScope(scope: object): void {
  * @param options RunOptions
  * @returns keys and values of the object
  */
-function prepareConstruction(options: RunOptions) {
+export function prepareConstruction(options: RunOptions): {
+  keys: string[];
+  values: unknown[];
+} {
   const runMdxOptions = {
     useMDXComponents: options.mdxOptions?.useMDXComponents,
     baseUrl: options.mdxOptions?.baseUrl,

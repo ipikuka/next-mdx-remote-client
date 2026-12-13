@@ -19,10 +19,13 @@ import { createFormattedMDXError } from "../util.js";
 
 type ModuleCompileResult = CompileResult & { staticDependencies: readonly string[] };
 
+type ModuleCompileOptions = CompileOptions & { nativeFallback?: boolean };
+
 export type ModuleCompilation = {
   provenance?: Provenance;
   proof?: LoweringProof;
   readonly staticDependencies: Set<string>;
+  readonly nativeFallback?: boolean;
 };
 
 /**
@@ -67,10 +70,13 @@ function composeCompileOptions(
  */
 export async function compile(
   vfile: VFile,
-  options?: CompileOptions,
+  options?: ModuleCompileOptions,
 ): Promise<ModuleCompileResult> {
   try {
-    const state: ModuleCompilation = { staticDependencies: new Set() };
+    const state: ModuleCompilation = {
+      staticDependencies: new Set(),
+      nativeFallback: options?.nativeFallback,
+    };
     const compiledSource = await compileMDX(vfile, composeCompileOptions(state, options));
     if (options?.debugCompiledSource) {
       console.log(String(compiledSource));

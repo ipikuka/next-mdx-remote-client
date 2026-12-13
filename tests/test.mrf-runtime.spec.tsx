@@ -49,14 +49,15 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
   expect(renderToStaticMarkup(on.content)).toBe(renderToStaticMarkup(off.content));
 
   const sourceWithImport = 'import "node:path";';
-  const failed = await evaluate({ source: sourceWithImport, options: { modules: {} } });
+  const registryOnly = { modules: {}, nativeModuleImportFallback: false };
+  const failed = await evaluate({ source: sourceWithImport, options: registryOnly });
   expect(failed.error?.message).toContain('Module "node:path" is not registered');
-  await expect(
-    MDXRemote({ source: sourceWithImport, options: { modules: {} } }),
-  ).rejects.toThrow('Module "node:path" is not registered');
+  await expect(MDXRemote({ source: sourceWithImport, options: registryOnly })).rejects.toThrow(
+    'Module "node:path" is not registered',
+  );
   const handled = await MDXRemote({
     source: sourceWithImport,
-    options: { modules: {} },
+    options: registryOnly,
     onError: ({ error }) => <span>{error.message}</span>,
   });
   expect(renderToStaticMarkup(handled)).toContain(

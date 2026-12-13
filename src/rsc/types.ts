@@ -44,6 +44,16 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
     /** Enables module resolution when provided, including an empty registry. */
     modules?: Modules;
     /**
+     * Whether to fall back to native module imports when a module
+     * is not registered in `modules`.
+     *
+     * Only applicable when `modules` is provided and
+     * `disableImports` is not enabled.
+     *
+     * @default true
+     */
+    nativeModuleImportFallback?: boolean;
+    /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */
     disableExports?: boolean;

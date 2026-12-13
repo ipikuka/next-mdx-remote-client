@@ -14,7 +14,7 @@ import type { Root } from "hast";
 import { VFile } from "vfile";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ModuleCompilation } from "../src/lib/module-resolution/compile.js";
+import type { ModuleCompilation } from "../src/lib/module-resolution/compile-with-module-resolution.js";
 import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";

@@ -41,6 +41,20 @@ it("keeps native RSC imports for omitted and undefined modules", async () => {
   }
 });
 
+it("ignores the fallback flag without a registry, including for a relative native import", async () => {
+  const source =
+    'import { double } from "./context/hybrid-native.mjs?standard";\nexport const value = double(10);';
+  const mdxOptions = { baseUrl: import.meta.url };
+  for (const options of [
+    { mdxOptions, nativeModuleImportFallback: false },
+    { mdxOptions, modules: undefined, nativeModuleImportFallback: true },
+  ]) {
+    const result = await evaluate({ source, options });
+    expect(result.error).toBeUndefined();
+    expect(result.mod.value).toBe(20);
+  }
+});
+
 it("uses native dynamic imports in standard output even when CSR receives a registry", async () => {
   const result = await serialize({
     source: 'export const load = () => import("node:path");',

@@ -7,7 +7,7 @@ import type { CompileOptions } from "@mdx-js/mdx";
 import type { AwaitExpression, ImportExpression, Literal, Node, Program } from "estree-jsx";
 import type { Transformer } from "unified";
 
-import type { ModuleCompilation } from "../compile.js";
+import type { ModuleCompilation } from "../compile-with-module-resolution.js";
 import {
   metaUrl,
   positionless,
@@ -16,7 +16,7 @@ import {
   unsupported,
   visit,
   type AwaitSlot,
-} from "./module-ast.js";
+} from "./mdx-module-ast.js";
 import type { Provenance } from "./rehype-module-provenance.js";
 
 export function loweredSpecifier(node: ImportExpression) {

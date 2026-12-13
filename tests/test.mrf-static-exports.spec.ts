@@ -16,10 +16,11 @@ async function executeBoth(
   source: string,
   modules: Modules,
   mdxOptions?: SerializeOptions["mdxOptions"],
+  nativeModuleImportFallback?: boolean,
 ) {
   const [serialized, rsc] = await Promise.all([
     serialize({ source, options: { enableModuleResolution: true, mdxOptions } }),
-    evaluate({ source, options: { modules, mdxOptions } }),
+    evaluate({ source, options: { modules, mdxOptions, nativeModuleImportFallback } }),
   ]);
   // A missing binding must not prevent serialization.
   if ("error" in serialized) throw serialized.error;
@@ -79,9 +80,12 @@ export { format as reexported } from "date-fns";
 });
 
 it("reports a missing exact module key before checking its bindings", async () => {
-  const { rsc, csr } = await executeBoth('import { enUS } from "date-fns/locale";', {
-    "date-fns": dateFns,
-  });
+  const { rsc, csr } = await executeBoth(
+    'import { enUS } from "date-fns/locale";',
+    { "date-fns": dateFns },
+    undefined,
+    false,
+  );
   for (const result of [rsc, csr]) {
     expect(result.error?.message).toBe(
       '[module resolution in mdx] Module "date-fns/locale" is not registered',
@@ -97,11 +101,12 @@ export const missing = dateFns.addDays;
 export { dateFns };
 export const load = () => import("date-fns");
 export const loadMissing = () => import("date-fns/locale");`;
-  const { rsc, csr, serialized } = await executeBoth(source, {
-    "date-fns": dateFns,
-    "side-effect": {},
-    star: { flag: true },
-  });
+  const { rsc, csr, serialized } = await executeBoth(
+    source,
+    { "date-fns": dateFns, "side-effect": {}, star: { flag: true } },
+    undefined,
+    false,
+  );
   for (const key of ["date-fns", "side-effect", "star"]) {
     expect(serialized.compiledSource).toContain(`resolveStatic("${key}")`);
   }

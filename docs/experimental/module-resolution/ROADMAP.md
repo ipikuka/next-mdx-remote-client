@@ -38,10 +38,12 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                       | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers.                                                                                             |
 | MR11    | [Validate explicit static export bindings](STATUS.md#mr11-static-export-validation) | Check named and default binding availability in RSC and CSR, retain namespace behavior, and compare targeted costs with MR10.                                                                                                       |
 | MR12    | [Reduce opted-in resolver setup cost](MR12-GETTER-COST.md)                          | Compare import-free, static and dynamic execution against beta.1. Preserve compiled output, invocation isolation and lazy initialization.                                                                                           |
+| MR13A   | [Validate RSC hybrid resolution](MR13A-RSC-HYBRID.md)                               | Compare the beta.2 standard path and prototype on Node.js and both Next.js bundlers. Record native referrers, evaluation order and deployment limits.                                                                               |
+| MR13B   | [Implement ordered RSC-only native fallback](MR13B-HYBRID-VALIDATION.md)            | Preserve MR11 validation, the MR12 resolver, and CSR and serialization contracts. Verify ordered execution, registry-only behavior under `disableImports`, and Node.js and Next.js compatibility.                                   |
+| MR13C   | Final review of RSC hybrid resolution                                               | Start after maintainer acceptance of MR13B.                                                                                                                                                                                         |
 
 ## Deferred research
 
-- **Hybrid Module Resolution — Registry-first + Native Import Fallback.** Research separately from the current registry-only contract.
 - B01 covers on-demand loaders, including potential client-side loading. A custom loader also remains a research option and requires a separate decision.
 - B02 covers a possible shared core after maturity, subject to maintainer approval.
 - AST-based MDX composition remains a standalone Unified plugin research idea outside NMRC implementation stages. The historical B03 benchmark item is scheduled as MR7.

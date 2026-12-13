@@ -586,6 +586,7 @@ All options are optional.
 type EvaluateOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
   modules?: Modules;
+  nativeModuleImportFallback?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
@@ -595,7 +596,7 @@ type EvaluateOptions<TScope> = {
 };
 ```
 
-Supply `modules` to opt in to [module resolution](#module-resolution). An empty registry also opts in.
+Supply `modules` to opt in to [module resolution](#module-resolution). An empty registry also opts in. RSC tries a native import on a registry miss by default. Set `nativeModuleImportFallback: false` to use only the registry. This option applies when `modules` is supplied and `disableImports` is off. See [RSC fallback in the module resolution tutorial](docs/module-resolution.md#let-the-server-load-unregistered-modules).
 
 #### `mdxOptions`
 
@@ -1763,7 +1764,7 @@ import remarkMdxRemoveExpressions from "remark-mdx-remove-expressions";
 
 Allowing **`import` declarations** and **`export` declarations** inside MDX can introduce serious risks if the content is not strictly controlled. **`next-mdx-remote-client`** provides options to disable ESM blocks (`mdxjsEsm`) for this reason.
 
-Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution) enabled, NMRC resolves them through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
+Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution) enabled and `disableImports: true`, NMRC resolves surviving lookups through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
 
 ### Runtime Evaluation (`eval` / `new Function`)
 
