@@ -3,7 +3,7 @@
 archive
 coverage
 dist
-migration_guide.md
+docs/*.md
 node_modules
 package-lock.json
 README.md

@@ -1,5 +1,7 @@
 # Migration guide from `next-mdx-remote`
 
+If you already use `next-mdx-remote-client` v1 or v2, see the [v3 upgrade guide](migration_guide_v1_v2_to_v3.md).
+
 ## Migration examples for "pages" router
 
 All examples have been taken from **`next-mdx-remote`** to show exactly how to migrate the code.
@@ -723,9 +725,9 @@ const { content, mod, frontmatter, scope, error } = await evaluate({
 });
 ```
 
-The same option can be passed in the `options` prop of `MDXRemote` in the app router. See [`disableRuntimeCache`](./README.md#disableruntimecache) for more details and recommended use cases.
+The same option can be passed in the `options` prop of `MDXRemote` in the app router. See [`disableRuntimeCache`](../README.md#disableruntimecache) for more details and recommended use cases.
 
-Starting in 3.1.0, MDX can import modules your application supplies. In the App Router, opt in by passing `options.modules` to `evaluate` or `MDXRemote`. Existing content that uses `components` or `scope` can continue using those options. See the [module resolution guide](docs/module-resolution.md).
+Starting in 3.1.0, MDX can import modules your application supplies. In the App Router, opt in by passing `options.modules` to `evaluate` or `MDXRemote`. Existing content that uses `components` or `scope` can continue using those options. See the [module resolution guide](module-resolution.md).
 
 ## The part associated with Next.js `pages` router
 
@@ -771,7 +773,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Starting in 3.1.0, the Pages Router can opt in to registry-backed imports. Set `options.enableModuleResolution: true` when calling `serialize` and supply a `modules` registry where the compiled MDX executes, such as on `MDXClient`. See the [Pages Router example](docs/module-resolution.md#render-serialized-mdx-in-the-browser-in-pages-router).
+Starting in 3.1.0, the Pages Router can opt in to registry-backed imports. Set `options.enableModuleResolution: true` when calling `serialize` and supply a `modules` registry where the compiled MDX executes, such as on `MDXClient`. See the [Pages Router example](module-resolution.md#render-serialized-mdx-in-the-browser-in-pages-router).
 
 ### Serialize function accepts the generic type parameters in reverse
 
@@ -880,7 +882,7 @@ Starting in 3.1.0, after successful hydration `mod.default` is the compiled MDX 
 
 In v3, `disableRuntimeCache` is a prop of the client execution APIs (`hydrate`, `MDXClient` and their lazy and experimental async counterparts). It is not a `serialize` option because serialization does not execute the compiled MDX.
 
-The default value is `false`. Set it to `true` to bypass the cache for an execution, without disabling React memoization or lazy rendering. For most applications, leaving the default value is recommended. See [`disableRuntimeCache`](./README.md#disableruntimecache).
+The default value is `false`. Set it to `true` to bypass the cache for an execution, without disabling React memoization or lazy rendering. For most applications, leaving the default value is recommended. See [`disableRuntimeCache`](../README.md#disableruntimecache).
 
 ### For lazy hydration use `hydrateLazy` or `<MDXClientLazy />`
 

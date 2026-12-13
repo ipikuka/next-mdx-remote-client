@@ -20,9 +20,7 @@ A warm thanks 🙌 to [@ErfanEbrahimnia](https://github.com/ErfanEbrahimnia), [@
 > [!IMPORTANT]
 > **Version 3 supports both React 18 (18.3+) and React 19 from a single package** and includes new runtime and rendering optimizations.
 >
-> Versions 1 and 2 are still valid choices, particularly if you need Node.js 20 support or prefer a React-version-specific installation. Version 1 is for React 18, and version 2 is for React 19. They do not include the new v3 optimizations.
->
-> See [Installation](#installation) for v3 and [Migrating from v1 or v2 to v3](#migrating-from-v1-or-v2-to-v3) for upgrade notes.
+> See [Installation](#installation) for current requirements and the [v3 upgrade guide](docs/migration_guide_v1_v2_to_v3.md) for changes, compatibility notes, and benchmarks.
 
 **`next-mdx-remote-client`** is a wrapper of **`@mdx-js/mdx`** for **`nextjs`** applications in order to load MDX content. It is a fork of **`next-mdx-remote`**.
 
@@ -45,42 +43,6 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 + Creating table of contents (TOC) is so easy since it supports passing `vfile.data` into the `scope`.
 + You can get frontmatter without compiling the source for example for listing articles/posts via `getFrontmatter`.
 + It exports some components and types from `@mdx-js/mdx` so as you don't need to install.
-
-### What's new in v3
-
-+ **React 18 and React 19 in one package:** there is no longer a need to select a different major version of this package according to your React version.
-+ **Stable MDX execution in React compositions:** `MDXClient` and `MDXClientLazy` reuse their execution result across unrelated parent re-renders, avoiding unnecessary remounts and preserving local component state. Changes to the compiled source or to the scope or frontmatter references trigger a new execution. This memoization is a React optimization, not a guarantee of exactly-once execution.
-+ **True lazy MDX execution:** `hydrateLazy` and `MDXClientLazy` defer both execution and rendering on the browser until the scheduled callback runs, while preserving immediate server rendering.
-+ **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
-+ **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](#disableruntimecache).
-+ **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
-+ **Opt-in module resolution (3.1.0+):** remote MDX can import packages, local modules, assets, and reusable MDX that your application supplies. See [Module Resolution](#module-resolution).
-
-### Performance improvements in v3
-
-The following benchmarks compare v1/v2 with v3. They measure **the reduction in median execution or rendering time** in the selected scenarios, not the speed of an entire application.
-
-| Benchmark scenario | Reduction % |
-| --- | ---: |
-| 1,000 unrelated parent re-renders | 83.4% |
-| 100 parent re-renders (10 KiB) | 87.0% |
-| 100 parent re-renders (50 KiB) | 86.5% |
-| Repeated sync execution (2 KiB) | 97.1% |
-| Repeated sync execution (10 KiB) | 99.0% |
-| Repeated sync execution (50 KiB) | 99.7% |
-| Execution with changing scope values | 97.1% |
-| Concurrent async execution | 93.8% |
-
-The improvement is not only about timing. In the 1,000 parent re-render scenario, MDX execution and component mounts each went from 1,001 to 1, with no component unmounts during the re-renders. Lazy rendering now performs no browser-side MDX execution before the scheduled callback, including when the component is unmounted before that callback.
-
-The trade-offs are also worth mentioning:
-
-+ The cache benefits repeated execution of compiled sources that fit within its limits. In the unique-source benchmark, median execution time increased by about 25%, or 34 microseconds per execution. Use [`disableRuntimeCache`](#disableruntimecache) for workloads where caching is not beneficial.
-+ The runtime cache retains a bounded number of constructed functions. In a 1,500 unique-source operation test, retained heap growth after garbage collection was about 0.75 MiB with the cache, compared with about 0.10 MiB before the cache. The cache key budget is not a hard limit on actual heap usage.
-+ With React externalized, the gzip bundle for `MDXClient` increased by 235 bytes (822 to 1,057 bytes), while the `MDXRemote` bundle increased by only 332 bytes (188,082 to 188,414 bytes).
-+ These are runtime and rendering improvements. No general improvement in MDX compilation speed is claimed.
-
-Benchmark environment: Intel Core i7-9750H, macOS x64, Node.js 24.22.3, React 18.3.1 and 19.3.1, Chromium 159. The full benchmark includes 275 cases, with five independent runs and 100 samples per timing case. Results depend on the workload, source size, cache hit rate, and environment.
 
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
 
@@ -123,7 +85,7 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 
 - It is ESM only package
 - Supports `react` and `react-dom` versions `^18.3.0 || ^19.0.0` from the same package
-- Requires Node.js `^22.18.0 || >=24.11.0` (Node.js 20 is supported by v1 and v2, not v3)
+- Requires Node.js `^22.18.0 || >=24.11.0`
 - Works with Next.js 14, 15 and 16 in the tested app and pages router combinations; see [Compatibility](#compatibility)
 - Vitest is used instead of jest for testing
 - Rollup is removed for bundling
@@ -149,22 +111,8 @@ The installation is the same for React 18 and React 19:
 npm install next-mdx-remote-client
 ```
 
-> [!WARNING]
-> **`next-mdx-remote`** users may follow the [migration guide](migration_guide.md).
-
-### Migrating from v1 or v2 to v3
-
-The existing public entry points, functions and components are retained. In most cases, upgrading to v3 does not require changing the way you call `serialize`, `evaluate`, `hydrate`, `MDXRemote` or `MDXClient`.
-
-+ Make sure your Node.js version satisfies the new requirement, and keep `react` and `react-dom` on matching supported versions. You no longer need separate NMRC major versions for React 18 and React 19.
-+ Recompile your MDX content with v3 when upgrading rather than relying on persisted compiled output from an older version.
-+ Treat `scope` and `frontmatter` as immutable execution inputs. In React compositions, keep their references stable when their values do not change, and provide new objects when they do. The execution result is memoized when possible; a new input reference can cause a new execution and remount.
-+ With `hydrateLazy` and `MDXClientLazy`, browser-side execution (including MDX initialization and exports) now takes place after the deferred callback. Server rendering is still immediate.
-+ The runtime cache is enabled by default. You can opt out with [`disableRuntimeCache`](#disableruntimecache) if your application mostly executes unique sources or needs fresh constructed functions. This does not disable React execution memoization.
-+ Starting in 3.1.0, successful evaluation and hydration include the compiled component in `mod.default`. If you compare exact `mod` results, include the default export in those comparisons. [Module resolution](#module-resolution) is optional and uses the existing entry points.
-
-If your project must remain on Node.js 20, you can continue using v1 with React 18 or v2 with React 19. These versions do not include the new v3 optimizations.
-
+- [Migrate from `next-mdx-remote`](docs/migration_guide_nmr_to_nmrc.md)
+- [Upgrade `next-mdx-remote-client` from v1 or v2 to v3](docs/migration_guide_v1_v2_to_v3.md)
 
 ## Module Resolution
 
@@ -1499,31 +1447,7 @@ import { hydrateLazy, MDXClientLazy } from "next-mdx-remote-client/csr";
 
 When using `hydrateLazy`, the `mod` object contains the MDX exports immediately on the server. On the client, it is empty `{}` until the deferred execution runs.
 
-#### Hydration timing comparison
-
-```text
-Server render (SSR)
-────────────────────────────────────────────────────────────────────
-Normal hydration      : render HTML on the server
-Lazy hydration in v2  : render HTML on the server
-Lazy hydration in v3  : render HTML on the server
-
-Browser render / hydration
-────────────────────────────────────────────────────────────────────
-Normal hydration
-  initial render → execute MDX → hydrate interactive content
-
-Lazy hydration in v2
-  initial render → execute MDX → wait for idle callback → hydrate interactive content
-
-Lazy hydration in v3
-  initial render → wait for idle callback → execute MDX → hydrate interactive content
-```
-
-So the practical difference between the old and new lazy implementation is:
-
-- **v2 lazy hydration** delayed the final hydrated render, but it still executed the compiled MDX immediately on the first client render.
-- **v3 lazy hydration** delays both the hydrated render **and** the compiled MDX execution until the scheduled callback has run.
+In the browser, both execution and rendering wait for the scheduled callback. See the [lazy hydration timing comparison](docs/migration_guide_v1_v2_to_v3.md#lazy-hydration-timing) when upgrading from v2.
 
 The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when both are available. Otherwise, it uses a timer with a 1 ms delay (not a guaranteed idle period). Pending callbacks are canceled on cleanup. No browser globals are added or modified.
 
