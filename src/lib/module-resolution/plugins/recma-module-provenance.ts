@@ -37,7 +37,12 @@ export function loweredSpecifier(node: ImportExpression) {
   return { call, source: call.arguments[0], callee: call.callee };
 }
 
-type StaticImportProof = { awaitNode: AwaitExpression; slot: AwaitSlot; key: string };
+type StaticImportProof = {
+  awaitNode: AwaitExpression;
+  slot: AwaitSlot;
+  key: string;
+  bindings?: readonly string[];
+};
 
 type ImportProof = ReturnType<typeof loweredSpecifier> & { staticImport?: StaticImportProof };
 
@@ -81,9 +86,9 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
     ) {
       unsupported("cannot prove a compiler-generated static await");
     }
-    const entry =
-      provenance.statics.get(source) ??
-      (source.loc ? provenance.layouts.get(source.loc) : undefined);
+    const direct = provenance.statics.get(source);
+    const layout = !direct && source.loc ? provenance.layouts.get(source.loc) : undefined;
+    const entry = direct ?? layout?.entry;
     if (entry && entry.value === source.value && entry.remaining > 0) {
       entry.remaining--;
     } else if (
@@ -97,7 +102,12 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
       unsupported("cannot match a static await to its source declaration");
     }
     if (generated.has(imported)) unsupported("shared lowered import node");
-    generated.set(imported, { awaitNode, slot, key: source.value });
+    generated.set(imported, {
+      awaitNode,
+      slot,
+      key: source.value,
+      bindings: layout ? [layout.binding] : direct?.bindings,
+    });
   }
 
   if ([...provenance.statics.values()].some(({ remaining }) => remaining !== 0)) {

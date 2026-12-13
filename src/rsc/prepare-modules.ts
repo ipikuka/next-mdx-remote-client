@@ -46,7 +46,7 @@ export function prepareModules(
         const baseUrl = mdxOptions?.baseUrl;
         if (!baseUrl || !URL.canParse(baseUrl)) {
           throw new Error(
-            `[module resolution] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
+            `[module resolution in mdx] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
           );
         }
         active.push(new URL(baseUrl).href);
@@ -54,12 +54,12 @@ export function prepareModules(
       const cycleStart = active.indexOf(key);
       if (cycleStart !== -1) {
         const cycle = [...active.slice(cycleStart), key].join(" -> ");
-        throw new Error(`[module resolution] Circular MDX dependency: ${cycle}`);
+        throw new Error(`[module resolution in mdx] Circular MDX dependency: ${cycle}`);
       }
       if (typeof entry !== "string") continue;
       if (!URL.canParse(key) || new URL(key).href !== key) {
         throw new Error(
-          `[module resolution] Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
+          `[module resolution in mdx] Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
         );
       }
 
@@ -99,7 +99,9 @@ export function prepareModules(
         }
         const entry: unknown = Reflect.get(entries, key);
         if (typeof entry === "string") {
-          throw new Error(`[module resolution] No preloaded module for ${JSON.stringify(key)}`);
+          throw new Error(
+            `[module resolution in mdx] Module ${JSON.stringify(key)} is not registered`,
+          );
         }
         return entry;
       },

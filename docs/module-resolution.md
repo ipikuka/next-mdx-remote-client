@@ -136,11 +136,16 @@ const modules = {
 };
 ```
 
-Passing an entire module namespace to the registry may prevent bundlers from eliminating unused exports because the exports accessed by remote MDX are not necessarily known at build time.
+The bundler can see that your application imports only `format`. That can help it remove unused package code through tree shaking, particularly in a client bundle. Passing the entire namespace gives the bundler less information about which exports remote MDX will use.
 
-Registering selected exports helps bundlers perform tree shaking and may reduce the resulting bundle size, especially when using the CSR APIs.
+When the MDX executes, NMRC checks every explicit named and default import, including unused bindings and named re-exports. An alias such as `import { addDays as shift } from "date-fns"` still requires an `addDays` property. An own property with value `undefined` counts as registered. If the entry only contains `format`, importing `addDays` or a default gives the corresponding error.
 
-Only the registered exports are available to MDX through that registry entry. Use the entire namespace when your documents need unrestricted access to the package's exports.
+```text
+[module resolution in mdx] "addDays" is not registered for module "date-fns"
+[module resolution in mdx] "default" is not registered for module "date-fns"
+```
+
+An import of an unregistered module, such as `date-fns/locale` in this example, reports `Module "date-fns/locale" is not registered`. The namespace from `import * as Dates from "date-fns"` contains the supplied properties. Reading `Dates.addDays` gives `undefined` when that property is absent.
 
 ### What a module namespace contains
 
@@ -1074,8 +1079,9 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 | Symptom                                                                      | What to check                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Expected a preloaded namespace for "…"` or an imported export is missing    | Register `import * as Module` and check that the export exists under the name used in MDX.                                                                                                |
-| `No preloaded module for "…"`                                                | Use the key printed in the error. For `./` or `../` imports, supply the resolved URL rather than the relative spelling.                                                                   |
+| `Expected a preloaded namespace for "…"`                                     | Supply a module namespace object, such as the result of `import * as Module`, or an object of selected exports.                                                                           |
+| `Module "…" is not registered`                                               | Use the key printed in the error. For `./` or `../` imports, supply the resolved URL rather than the relative spelling.                                                                   |
+| `"…" is not registered for module "…"`                                       | Include the requested export as an own property of the registry entry. For an aliased import, use the original name. A default import needs a `default` property.                         |
 | `A valid mdxOptions.baseUrl is required`                                     | Supply the document's URL. In CSR, pass it to `serialize`. In RSC, raw MDX reached through static imports also needs a root base.                                                         |
 | Everything looks correct but relative imports point to a different directory | Use the MDX file's URL for its base. Resolve glob paths against the module that calls the glob. Keep logical, file-derived, or bundler-derived identities consistent within one registry. |
 | The raw glob fails or returns modules with unexpected shapes                 | Check the Turbopack `?raw` text rule, `eager: true`, and `import: "default"`. For images, keep the full namespace and omit the raw query.                                                 |

@@ -30,7 +30,7 @@ type JsxDevRuntime = {
 const missingModuleRegistry = Object.freeze({
   resolveStatic(): never {
     throw new Error(
-      "[module resolution] No module registry supplied. Pass modules to execute this import.",
+      "[module resolution in mdx] No module registry supplied. Pass modules to execute this import.",
     );
   },
   async resolveDynamic() {
@@ -41,7 +41,7 @@ const missingModuleRegistry = Object.freeze({
 export function assertRuntimeScope(scope: object): void {
   if (Object.hasOwn(scope, "runMdxOptions")) {
     throw new Error(
-      '[module resolution] Scope conflicts with the internal runtime argument: "runMdxOptions"',
+      '[module resolution in mdx] Scope conflicts with the internal runtime argument: "runMdxOptions"',
     );
   }
 }

@@ -338,7 +338,7 @@ export * from "values";
       },
     });
     expect(result.error?.message).toContain(
-      'No preloaded module for "https://docs.example/logo.png"',
+      'Module "https://docs.example/logo.png" is not registered',
     );
     expect(result.mod).toEqual({});
   });

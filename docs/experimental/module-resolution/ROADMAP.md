@@ -36,6 +36,7 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR10A.2 | Close remaining coverage gaps                                                 | Add focused coverage for the consolidated implementation. Preserve the original tests and coverage rules.                                                                                                                           |
 | MR10B   | [Measure the cost of integrated module resolution](MR10B-COST-ANALYSIS.md)      | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
 | MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                 | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers. |
+| MR11    | [Validate explicit static export bindings](STATUS.md#mr11-static-export-validation) | Check named and default binding availability in RSC and CSR, retain namespace behavior, and compare targeted costs with MR10. |
 
 ## Deferred research
 

@@ -67,13 +67,14 @@ it("preserves opted-in serialization of VFiles, copied scope and formatted error
 });
 
 it("preserves opted-in RSC and CSR error rendering and debug output", async () => {
-  const error = "No preloaded module";
+  const error = 'Module "missing" is not registered';
+  const escapedError = "Module &quot;missing&quot; is not registered";
   const source = 'import "missing";';
   const onError = ({ error }: { error: Error }) => <p>{error.message}</p>;
   await expect(MDXRemote({ source, options: { modules: {} } })).rejects.toThrow(error);
   expect(
     renderToStaticMarkup(await MDXRemote({ source, options: { modules: {} }, onError })),
-  ).toContain(error);
+  ).toContain(escapedError);
 
   const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
   try {
@@ -95,7 +96,7 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
   expect(() => renderToStaticMarkup(<MDXClient {...result} modules={{}} />)).toThrow(error);
   expect(
     renderToStaticMarkup(<MDXClient {...result} modules={{}} onError={onError} />),
-  ).toContain(error);
+  ).toContain(escapedError);
   expect(renderToStaticMarkup(<MDXClient compiledSource="throw 0;" modules={{}} />)).toContain(
     "mdx-empty",
   );
@@ -108,7 +109,7 @@ it("reports invalid RSC registries and resolves dynamic keys supplied with a run
   });
   expect(result.error?.message).toContain("Expected a registry");
   const missing = await evaluate({ source: 'import "pkg";', options: { modules: {} } });
-  expect(missing.error?.message).toContain('No preloaded module for "pkg"');
+  expect(missing.error?.message).toContain('Module "pkg" is not registered');
   const ns = {};
   const resolver = createModuleResolution({ "https://example.test/asset": ns });
   await expect(

@@ -167,7 +167,7 @@ export const load = () => import("./dynamic");`,
   expect(first.mod.shared).not.toBe(second.mod.shared);
   const load = first.mod.load as () => Promise<unknown>;
   await expect(load()).rejects.toThrow(
-    'No preloaded module for "https://content.example/docs/dynamic"',
+    'Module "https://content.example/docs/dynamic" is not registered',
   );
 });
 

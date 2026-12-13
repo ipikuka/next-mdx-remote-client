@@ -8,13 +8,13 @@ import type { Root } from "hast";
 import type { Transformer } from "unified";
 
 import type { ModuleCompilation } from "../compile.js";
-import { unsupported, visit } from "./module-ast.js";
+import { exportName, unsupported, visit } from "./module-ast.js";
 
-type StaticSource = { value: Literal["value"]; remaining: number };
+type StaticSource = { value: Literal["value"]; remaining: number; bindings?: string[] };
 
 function captureProvenance(tree: Root) {
   const statics = new Map<Literal, StaticSource>();
-  const layouts = new Map<SourceLocation, StaticSource>();
+  const layouts = new Map<SourceLocation, { entry: StaticSource; binding: string }>();
   const dynamics = new WeakSet<Node>();
   const identifiers = new Set<string>();
 
@@ -27,21 +27,35 @@ function captureProvenance(tree: Root) {
         node.type === "ExportNamedDeclaration") &&
       node.source
     ) {
-      const layout =
-        node.type === "ExportNamedDeclaration" &&
-        node.specifiers.some(
-          ({ exported }) => exported.type === "Identifier" && exported.name === "default",
-        );
+      let bindings: string[] | undefined;
+      let layout: string | undefined;
+      if (node.type === "ImportDeclaration") {
+        for (const specifier of node.specifiers) {
+          if (specifier.type === "ImportNamespaceSpecifier") continue;
+          (bindings ??= []).push(
+            specifier.type === "ImportDefaultSpecifier"
+              ? "default"
+              : exportName(specifier.imported),
+          );
+        }
+      } else if (node.type === "ExportNamedDeclaration") {
+        for (const { local, exported } of node.specifiers) {
+          const binding = exportName(local);
+          if (exported.type === "Identifier" && exported.name === "default") layout = binding;
+          else (bindings ??= []).push(binding);
+        }
+      }
       const entry = {
         value: node.source.value,
-        remaining: layout && node.specifiers.length > 1 ? 2 : 1,
+        remaining: layout !== undefined && bindings ? 2 : 1,
+        bindings,
       };
       if (statics.has(node.source)) unsupported("shared static source node");
       statics.set(node.source, entry);
       // MDX copies the layout re-export's literal, retaining its loc object.
-      if (layout && node.source.loc) {
+      if (layout !== undefined && node.source.loc) {
         if (layouts.has(node.source.loc)) unsupported("ambiguous layout source location");
-        layouts.set(node.source.loc, entry);
+        layouts.set(node.source.loc, { entry, binding: layout });
       }
     }
   });

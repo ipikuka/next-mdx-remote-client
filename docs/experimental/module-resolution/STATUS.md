@@ -368,4 +368,10 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 ## 3.1.0 public documentation and diagnostics
 
 - The README, both module resolution guides, and the migration guide describe opt-in module resolution from 3.1.0 onward. README tutorial and migration links use repository-relative paths. The published beta and benchmark records remain historical references.
-- Compiler and runtime module-resolution diagnostics use `[module resolution]`, with the new wording reflected in the MRF regression assertion. Build, TypeScript, ESLint, formatting, local link checks, and `git diff --check` passed. All 379 tests and four isolation checks passed, with 100% V8 and type coverage.
+- At this stage, compiler and runtime module-resolution diagnostics adopted `[module resolution]`. Build, TypeScript, ESLint, formatting, local link checks, and `git diff --check` passed. All 379 tests and four isolation checks passed, with 100% V8 and type coverage.
+
+## MR11 static export validation
+
+- The existing provenance passes retain the explicitly requested names and the resolver checks just those names during execution. This includes unused imports, aliases, named re-exports, and late imports. Namespace identity and lookups without explicit named/default bindings are preserved. Compiler and runtime diagnostics use `[module resolution in mdx]`. The [public registry guide](../../module-resolution.md#register-only-the-exports-you-need) covers selective registration and missing-module and missing-binding diagnostics.
+- `npm run test-coverage` passed 395 tests in 35 files, including 16 new MRF tests and all four isolation checks. V8 and type coverage were 100%, with 3330/3330 types covered. Build, TypeScript, ESLint, and `git diff --check` passed. The 34 original v3.0.0 test-related files are unchanged from the accepted MR10 baseline. A built-runtime probe also verified the selective `date-fns` registration and all three diagnostics in RSC and CSR.
+- The [targeted cost check](MR11-COST-CHECK.md) observed +43 gzip bytes for the imports-free Vite CSR app and +57 gzip bytes for the one-import app. The registered `compiledSource` grew by 11 bytes. Imports-free and no-binding output stayed byte-identical in the tested fixtures. Warm execution comparisons spanned parity. The full benchmark matrix was not repeated.

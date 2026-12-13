@@ -23,7 +23,14 @@ import type { Transformer } from "unified";
 
 import type { ModuleCompilation } from "../compile.js";
 import { resolveStaticSpecifier } from "../module-specifier.js";
-import { metaUrl, specifierHelper, topLevelAwaits, unsupported, visit } from "./module-ast.js";
+import {
+  exportName,
+  metaUrl,
+  specifierHelper,
+  topLevelAwaits,
+  unsupported,
+  visit,
+} from "./module-ast.js";
 import { loweredSpecifier, type LoweringProof } from "./recma-module-provenance.js";
 
 function identifier(name: string): Identifier {
@@ -86,7 +93,7 @@ function lowerLateImport(
     return { type: "ExpressionStatement", expression: lookup, loc, range };
 
   const declarations: VariableDeclarator[] = [];
-  const properties: AssignmentProperty[] = [];
+  const properties: (AssignmentProperty & { key: Identifier | Literal })[] = [];
   let namespace: Identifier | undefined;
   for (const specifier of node.specifiers) {
     const { local } = specifier;
@@ -109,6 +116,10 @@ function lowerLateImport(
     });
   }
   if (properties.length) {
+    lookup.arguments.push({
+      type: "ArrayExpression",
+      elements: properties.map(({ key }) => literal(exportName(key))),
+    });
     declarations.push({
       type: "VariableDeclarator",
       id: { type: "ObjectPattern", properties },
@@ -215,18 +226,19 @@ function resolveModules(
     const key = original && resolveStaticSpecifier(original.key, baseUrl, source);
     if (key === undefined && baseUrl === undefined) needsRuntimeBase = true;
     edits.push((binding) => {
+      const args: CallExpression["arguments"] =
+        key === undefined
+          ? [
+              // Read the argument after replacing nested imports.
+              call.arguments[0],
+              baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
+            ]
+          : [{ ...literal(key), loc: source.loc, range: source.range }];
+      if (original?.bindings) {
+        args.push({ type: "ArrayExpression", elements: original.bindings.map(literal) });
+      }
       const replacement: CallExpression = {
-        ...resolutionCall(
-          binding,
-          slot ? "resolveStatic" : "resolveDynamic",
-          // Read the argument at edit time, after replacing nested imports.
-          key === undefined
-            ? [
-                call.arguments[0],
-                baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
-              ]
-            : [{ ...literal(key), loc: source.loc, range: source.range }],
-        ),
+        ...resolutionCall(binding, slot ? "resolveStatic" : "resolveDynamic", args),
         loc: node.loc,
         range: node.range,
       };

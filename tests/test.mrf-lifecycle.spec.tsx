@@ -216,7 +216,7 @@ it("uses the latest lazy registry at idle and handles registry errors and recove
     expect(latestLookup).toHaveBeenCalledOnce();
 
     view.rerender(<MDXClientLazy {...serialized} modules={{}} onError={ErrorMessage} />);
-    expect(screen.getByRole("alert")).toHaveTextContent('No preloaded module for "pkg"');
+    expect(screen.getByRole("alert")).toHaveTextContent('Module "pkg" is not registered');
     expect(observe).toHaveBeenCalledOnce();
 
     view.rerender(<MDXClientLazy {...serialized} modules={first} onError={ErrorMessage} />);

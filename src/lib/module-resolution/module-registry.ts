@@ -12,18 +12,31 @@ export type ModuleNamespace = object;
 export type Modules = Readonly<Record<string, ModuleNamespace>>;
 
 export function createModuleResolution(modules: Modules) {
-  function resolveStatic(key: string): ModuleNamespace {
+  function resolveStatic(key: string, bindings?: readonly string[]): ModuleNamespace {
     if (!isNamespaceObject(modules)) {
-      throw new TypeError("[module resolution] Expected a registry of preloaded namespaces");
+      throw new TypeError(
+        "[module resolution in mdx] Expected a registry of preloaded namespaces",
+      );
     }
     if (!Object.hasOwn(modules, key)) {
-      throw new Error(`[module resolution] No preloaded module for ${JSON.stringify(key)}`);
+      throw new Error(
+        `[module resolution in mdx] Module ${JSON.stringify(key)} is not registered`,
+      );
     }
     const namespace = modules[key];
     if (!isNamespaceObject(namespace)) {
       throw new TypeError(
-        `[module resolution] Expected a preloaded namespace for ${JSON.stringify(key)}`,
+        `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}`,
       );
+    }
+    if (bindings) {
+      for (const name of bindings) {
+        if (!Object.hasOwn(namespace, name)) {
+          throw new Error(
+            `[module resolution in mdx] ${JSON.stringify(name)} is not registered for module ${JSON.stringify(key)}`,
+          );
+        }
+      }
     }
     return namespace;
   }
@@ -37,7 +50,7 @@ export function createModuleResolution(modules: Modules) {
     ) {
       if (baseUrl == null || !URL.canParse(key, baseUrl)) {
         throw new TypeError(
-          `[module resolution] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(key)}`,
+          `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(key)}`,
         );
       }
       key = new URL(key, baseUrl).href;

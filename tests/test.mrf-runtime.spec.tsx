@@ -50,16 +50,18 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
 
   const sourceWithImport = 'import "node:path";';
   const failed = await evaluate({ source: sourceWithImport, options: { modules: {} } });
-  expect(failed.error?.message).toContain('No preloaded module for "node:path"');
+  expect(failed.error?.message).toContain('Module "node:path" is not registered');
   await expect(
     MDXRemote({ source: sourceWithImport, options: { modules: {} } }),
-  ).rejects.toThrow("No preloaded module");
+  ).rejects.toThrow('Module "node:path" is not registered');
   const handled = await MDXRemote({
     source: sourceWithImport,
     options: { modules: {} },
     onError: ({ error }) => <span>{error.message}</span>,
   });
-  expect(renderToStaticMarkup(handled)).toContain("No preloaded module");
+  expect(renderToStaticMarkup(handled)).toContain(
+    "Module &quot;node:path&quot; is not registered",
+  );
 });
 
 it("preserves namespace identity without enumerating the registry", async () => {
@@ -110,7 +112,7 @@ it("reports missing static and dynamic imports at execution even with no registr
   const staticImport = await compile('import "missing";');
   for (const [modules, diagnostic] of [
     [undefined, "No module registry supplied"],
-    [{}, 'No preloaded module for "missing"'],
+    [{}, 'Module "missing" is not registered'],
   ] as const) {
     const failed = hydrate({ ...staticImport, modules });
     expect(failed.error?.message).toContain(diagnostic);
@@ -134,7 +136,7 @@ it("reports missing static and dynamic imports at execution even with no registr
     "No module registry supplied",
   );
   await expect((emptyRegistry.mod.load as () => Promise<unknown>)()).rejects.toThrow(
-    'No preloaded module for "missing"',
+    'Module "missing" is not registered',
   );
 });
 
@@ -192,7 +194,7 @@ it("uses promise resolution for dynamic coercion, URL normalization and then exp
       },
     }),
   ).rejects.toBe(invalid);
-  await expect(load("unregistered")).rejects.toThrow('No preloaded module for "unregistered"');
+  await expect(load("unregistered")).rejects.toThrow('Module "unregistered" is not registered');
 });
 
 it("keeps dynamic errors at invocation and runs authored awaits on the RSC path", async () => {
@@ -418,7 +420,7 @@ it("uses canonical URL keys without alternate raw root or relative lookups", asy
     modules: { "https://example.test/docs/heading": heading, "/heading": jsxRuntime },
   });
   expect(wrongRoot.error?.message).toContain(
-    'No preloaded module for "https://example.test/heading"',
+    'Module "https://example.test/heading" is not registered',
   );
 });
 
@@ -430,7 +432,7 @@ it.each(["constructor", "toString", "__proto__"])(
     );
     const inherited = Object.create({ [key]: heading }) as Modules;
     expect(hydrate({ ...artifact, modules: inherited }).error?.message).toContain(
-      "No preloaded module",
+      `Module ${JSON.stringify(key)} is not registered`,
     );
     expect(hydrate({ ...artifact, modules: { [key]: heading } }).mod.namespace).toBe(heading);
   },

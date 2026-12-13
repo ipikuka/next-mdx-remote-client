@@ -6,6 +6,8 @@
 import type {
   AwaitExpression,
   Expression,
+  Identifier,
+  Literal,
   Node,
   Program,
   VariableDeclarator,
@@ -14,8 +16,12 @@ import type {
 export const specifierHelper = "_resolveDynamicMdxSpecifier";
 export const metaUrl = "_importMetaUrl";
 
+export function exportName(name: Identifier | Literal): string {
+  return name.type === "Identifier" ? name.name : String(name.value);
+}
+
 export function unsupported(reason: string): never {
-  throw new Error(`[module resolution] Unsupported MDX compiler shape: ${reason}`);
+  throw new Error(`[module resolution in mdx] Unsupported MDX compiler shape: ${reason}`);
 }
 
 const metadata = new Set([
