@@ -1,27 +1,25 @@
-# Module Resolution
+# Module Resolution in `next-mdx-remote-client`
 
 Starting in `next-mdx-remote-client` **v3.1.0**, you can opt in to module resolution for remote MDX. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
-## Why imports are challenging in remote MDX (Remote MDX imports work differently)
+## How imports work in remote MDX
 
-When a Next.js application imports a **local MDX file** as a module, a configured MDX loader (`@next/mdx`) compiles it and the bundler sees its imports. The bundler can resolve both of these the same way it would in a TypeScript file.
+When you import a **local MDX file as a module**, a loader such as `@next/mdx` compiles it during bundling. Next.js sees its imports and handles packages and configured aliases as it would in TypeScript. In this guide, `@/` points to the project root.
 
 ```ts
 import { format } from "date-fns";
 import { Button } from "@/components/Button";
 ```
 
-On the otherhand, **Remote MDX** is source text passed to `next-mdx-remote-client` (NMRC). It can come from a local file, a CMS, a database, or an API. Even when the text comes from your own disk, reading the file and passing the text to NMRC leaves its imports outside the application's bundle graph.
+**Remote MDX** is source text you pass to `next-mdx-remote-client` (NMRC) for compilation. It can come from disk, a CMS, a database, or an API. The imports in that text are outside the application's bundle graph.
 
-Traditional MDX execution can use `baseUrl` to turn a relative path into a URL and let the runtime try to import it. That can work when the runtime already understands the target. A URL base provides a location. Framework aliases, TypeScript source, and imported image metadata depend on the host's resolution rules or transforms. Even a package name such as `date-fns` depends on which runtime does the loading and what it can see.
-
-With module resolution enabled, **MDX can import modules supplied by the application**. The `modules` option connects names used in MDX to those values. RSC checks that registry first and lets the server runtime try to import a missing module by default. CSR resolves imports from the supplied registry.
+**Resolution** turns an import specifier into a registry key. For example, `baseUrl` gives NMRC the document location it needs to resolve a relative path to a URL. The application can load the module through its bundler and supply the resulting namespace in `modules`. With module resolution enabled, NMRC checks the registry first in RSC and by default tries a native import when the key is absent. In CSR, both static and dynamic imports use the registry.
 
 **Only execute trusted MDX**, including reusable documents from a CMS. MDX executes JavaScript. The registry controls import lookup only, so the normal [MDX security considerations](../README.md#security) still apply.
 
-### Why baseUrl alone was not enough
+### Why baseUrl alone cannot load a module
 
-To see where `baseUrl` alone falls short, consider this import in `content/articles/article-1.mdx`:
+Consider this import in `content/articles/article-1.mdx`.
 
 ```mdx
 import { Button } from "../../components/Button.tsx";
@@ -29,35 +27,29 @@ import { Button } from "../../components/Button.tsx";
 <Button>Browser article</Button>
 ```
 
-Without opting in to module resolution, the RSC API uses native imports. A `baseUrl` such as the following gives the runtime a location to resolve against.
+Set `mdxOptions.baseUrl` to identify the article.
 
 ```ts
 const baseUrl = "file:///my-project/content/articles/article-1.mdx";
 ```
 
-That base URL resolves the import to the following file URL.
+The relative specifier resolves to this file URL.
 
 ```text
 file:///my-project/components/Button.tsx
 ```
 
-However, resolving a module's URL does not mean that the runtime can load and execute it. Node.js cannot natively execute TSX files, and the application's bundler does not process imports generated during runtime MDX compilation.
-
-This could work if the target module were already transpiled into JavaScript and accessible to the runtime through a supported module URL.
-
-The `modules` option solves this problem by letting the application import the module through its normal bundling process and supply its namespace to NMRC:
+The default Node.js loader cannot execute this TSX file. Import `Button` in application code so Next.js compiles it, then register the namespace under the resolved URL.
 
 ```ts
-import * as ButtonModule from "../../components/Button";
+import * as ButtonModule from "@/components/Button";
 
 const modules = {
   "file:///my-project/components/Button.tsx": ButtonModule,
 };
 ```
 
-The `baseUrl` determines the module's identity, while `modules` provides the actual module.
-
-This makes it possible to use application components, TypeScript modules, framework aliases, and bundler-generated asset exports directly from remote MDX, without requiring the runtime to load or transpile those files itself.
+Pass `options={{ modules, mdxOptions: { baseUrl } }}` to `MDXRemote`. NMRC uses the URL as the key and takes the component from the registered namespace.
 
 ## Your first import
 
@@ -92,11 +84,9 @@ export function Article({ source }: { source: string }) {
 2. The registry key is `"date-fns"` because that is exactly what the MDX import says after `from`.
 3. NMRC finds that key, reads the named export `format` from `DateFns`, and the expression calls it.
 
-This example needs only the package name and its namespace. You can start using imports with this one entry.
-
 ### Register only the exports you need
 
-You do not have to register an entire module namespace. If your MDX documents only use specific exports from a package, you can register an object containing those exports instead.
+When your MDX uses only a few exports, register an object with those properties.
 
 For example, instead of registering the entire `date-fns` namespace:
 
@@ -145,7 +135,7 @@ For registered modules, NMRC checks every explicit named and default import when
 [module resolution in mdx] "default" is not registered for module "date-fns"
 ```
 
-An import of `date-fns/locale` looks up its own key. Registry-only execution reports `Module "date-fns/locale" is not registered` when that key is absent. With the default RSC fallback, the runtime can load that subpath. The namespace from `import * as Dates from "date-fns"` contains the supplied properties. Reading `Dates.addDays` gives `undefined` when that property is absent.
+The namespace import `import * as Dates from "date-fns"` receives the supplied object as-is. Reading an absent property such as `Dates.addDays` gives `undefined`. A package subpath such as `date-fns/locale` has its own registry key.
 
 ### Let the server load unregistered modules
 
@@ -204,13 +194,13 @@ export async function Article() {
 | Provided               | Omitted or `false` | `false`                      | Registry only                           |
 | Provided               | `true`             | Any                          | Registry only for surviving lookups     |
 
-Passing `{}` enables module resolution with an empty registry. Add `nativeModuleImportFallback: false` to require every surviving lookup to have a registry entry. When `modules` is omitted, the option has no effect and native imports follow the standard MDX pipeline. That pipeline can require `mdxOptions.baseUrl` even when an opted-in RSC import of the same bare specifier would work without it. When `disableImports` is enabled, the compiler retains its existing import removal rules and fallback stays off for any remaining static or dynamic lookups.
+Passing `{}` opts in with an empty registry. With `modules` omitted, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
 
-An own registry key always takes precedence. With `{ "date-fns": { format } }`, even an unused `import { addDays } from "date-fns"` throws the missing-binding error above. The server attempts native loading only for an absent module key. Native misses use the same `import()` behavior as standard MDX. For example, a missing named binding can evaluate to `undefined` on the native path because MDX reads it from the loaded namespace. A native module with a callable export named `then` can yield the value supplied by that function because `import()` resolves a Promise. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
+Fallback runs only when the registry has no own entry for the key. With `{ "date-fns": { format } }`, requesting `addDays` reports a missing export even when a native copy is available. On a miss, native loading follows standard MDX and JavaScript `import()` behavior. A missing native binding can evaluate to `undefined`, and a callable `then` export has JavaScript's usual Promise behavior. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
 
 ### What a module namespace contains
 
-`import * as DateFns` is ordinary JavaScript. The resulting **module namespace** exposes exports under their original names, such as `DateFns.format`. A module with a default export exposes it as `namespace.default`. A namespace can be the entire value for one registry key even when different articles need different exports from it.
+`import * as DateFns` gives you the **module namespace**. It exposes named exports such as `DateFns.format` and any default export as `namespace.default`. Different articles can read different exports from the same registry entry.
 
 Here are the import forms using real packages. To try the default import, install `github-slugger` in addition to `date-fns`. The application associates its namespace import with `"github-slugger"` and registers the locale subpath separately.
 
@@ -235,7 +225,7 @@ const modules = {
 | `import GithubSlugger from "github-slugger"`      | `GitHubSlugger.default`, usable as `new GithubSlugger().slug("Release Notes")` |
 | `import "date-fns"`                               | A lookup with no local binding                                                 |
 
-Pass the namespace itself. Passing `DateFns.format` supplies a single function, and passing `GitHubSlugger.default` supplies a constructor. NMRC expects exports at the top level of the registered namespace and uses them as supplied. For a side-effect-only import, the host module system handles initialization when it loads the package. NMRC's lookup leaves that initialization alone.
+Pass the namespace itself or an object of selected exports, such as `{ format }`. For a side-effect-only import backed by the registry, the host module system runs initialization when it loads the package.
 
 ### Choose between modules, components, and scope
 
@@ -258,17 +248,18 @@ function Notice({ children }: { children: ReactNode }) {
   return <aside>{children}</aside>;
 }
 
-// Inside your Server Component
-return (
-  <MDXRemote
-    source={source}
-    components={{ Notice }}
-    options={{ scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
-  />
-);
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      components={{ Notice }}
+      options={{ scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
+    />
+  );
+}
 ```
 
-Use `components` to supply JSX tags or override Markdown elements such as `h2`. Use `scope` for values MDX can reference directly. Use optional `modules` for imports. Server execution takes the registry under `options.modules` and can also accept raw MDX strings for [reusable documents](#second-way-register-raw-mdx-source-in-rsc). Client execution accepts preloaded namespaces only.
+Use `components` to supply JSX tags or override Markdown elements such as `h2`. Use `scope` for values MDX can reference directly and `modules` for imports.
 
 ### Entry points and compatibility
 
@@ -280,9 +271,10 @@ import { serialize } from "next-mdx-remote-client/serialize";
 import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/csr";
 ```
 
-Pass `options.modules` to `evaluate` or `MDXRemote` to opt in. An empty registry enables module resolution, while omission or `modules: undefined` uses the standard compiler. For CSR, pass `options.enableModuleResolution: true` to `serialize`, then supply `modules` where the MDX executes. Omission, `undefined` and `false` keep standard serialization. Passing a registry at execution does not transform already compiled MDX.
+- **RSC.** Pass `options.modules` to `evaluate` or `MDXRemote`. Entries can be preloaded namespaces or [raw MDX strings](#second-way-register-raw-mdx-source-in-rsc).
+- **CSR.** Pass `options.enableModuleResolution: true` to `serialize`, then supply preloaded namespaces as a top-level `modules` prop or argument when the compiled MDX runs. The serializer flag enables lookups in the compiled output. Execution-time `modules` supplies the lookup values. Passing `modules` at execution time does not enable module resolution for MDX compiled without `enableModuleResolution: true`.
 
-You can render output from the opted-in serializer without a registry when no registry import runs. A static lookup that needs a registry reports the error during execution. A dynamic lookup rejects its Promise when called.
+Opted-in CSR output can run without a registry if it never executes a registry lookup. A static lookup that needs a registry reports an error during execution. A dynamic lookup rejects when called.
 
 The ESM package requires Node.js `^22.18.0 || >=24.11.0` and matching React and React DOM versions in `^18.3.0 || ^19.0.0`. Your framework may have additional requirements. Use the same NMRC version to serialize and execute `compiledSource`. Regenerate stored compiled output when upgrading.
 
@@ -308,11 +300,11 @@ import { Button } from "@/components/Button";
 <Button>{format(new Date(), "PPP", { locale: enUS })}</Button>
 ```
 
-The application resolves the alias when it imports `ButtonModule`. Inside MDX, the alias is just the spelling of a registry key. These examples can omit `baseUrl` because they use only exact-key namespace imports and need no document URL.
+The application resolves the alias when it imports `ButtonModule`. Inside MDX, that alias is an exact registry key, so these imports need no document URL.
 
-### Relative imports need a starting point (Why relative imports need a baseUrl)
+### Relative imports need a document URL
 
-Suppose both `article.mdx` (`content/articles/article.mdx`) and `Intro.mdx` (`content/partials/Intro.mdx`) contain the same relative import, but they are located in different directories.
+Suppose two MDX files in different directories contain the same relative import.
 
 ```mdx
 import Utils from "./utils.js";
@@ -323,19 +315,9 @@ The same import statement refers to two different utility files:
 - `content/articles/article.mdx` → `content/articles/utils.js`
 - `content/partials/Intro.mdx` → `content/partials/utils.js`
 
-Using absolute URL keys in the registry allows NMRC to distinguish between these modules.
-
-`mdxOptions.baseUrl` is the URL of the **MDX document being evaluated**. Its directory supplies the starting point for relative imports. A Next.js page URL, the application root, and the JavaScript caller's URL each describe a different location. Choose a URL that identifies the MDX document itself, or assign the document a logical URL.
+Set `mdxOptions.baseUrl` to a URL that identifies the **MDX document being evaluated**. Its directory supplies the starting point for relative imports. Resolving the same spelling from different document URLs produces distinct registry keys.
 
 Now consider `article.mdx` importing `Intro.mdx` as a reusable partial:
-
-```text
-app/articles/[slug]/page.tsx
-content/articles/article.mdx
-content/partials/Intro.mdx
-```
-
-**`content/articles/article.mdx`**
 
 ```mdx
 import Intro from "../partials/Intro.mdx";
@@ -343,11 +325,11 @@ import Intro from "../partials/Intro.mdx";
 <Intro />
 ```
 
-The following three approaches (logical URL, filesystem URL, and `import.meta.url`) demonstrate how to establish the document's `baseUrl` and the corresponding registry key for the same import.
+The following approaches give the same import three ways to get its document base and matching key. In each example, `IntroModule` is a [precompiled namespace](#first-way-register-precompiled-mdx-namespaces-via-nextmdx) loaded by the application.
 
 ### A. Assign a logical URL
 
-For content from a CMS or a database, you may already have a stable way to identify documents. A logical URL can represent that identity without being a public address. Use a string base and write the resolved key directly.
+For content from a CMS or database, you can assign a document URL and use it solely as a registry identity.
 
 ```ts
 const baseUrl = "https://example.com/content/articles/article.mdx";
@@ -357,20 +339,22 @@ const modules = {
 };
 ```
 
-`../` moves up from `content/articles/` to `content/`. The rest of the path identifies `partials/Intro.mdx`. NMRC uses the resulting URL string to find `IntroModule` in the registry.
+`../` moves up from `content/articles/` to `content/`. NMRC uses the resulting `https://example.com/content/partials/Intro.mdx` key to find `IntroModule`.
 
-These URLs can exist solely as identifiers within your application. On an RSC registry miss, the resulting HTTPS URL is passed to the native loader. The default Node.js loader does not support HTTPS imports. Supply a registry entry when using a logical URL for a local module.
+With native fallback enabled, a registry miss passes this HTTPS URL to the native loader. The default Node.js loader does not support HTTPS imports, so supply a registry entry for a local module identified this way.
 
 ### Compute a URL key with .href
 
-When you compute a key, `new URL()` returns a standard JavaScript `URL` object. Its `.href` property gives the full URL as a string.
+`baseUrl` accepts a string or a `URL` object. Use `.href` to turn a computed URL into a string registry key.
 
 ```ts
+const baseUrl = "https://example.com/content/articles/article.mdx";
+
 const introUrl = new URL("../partials/Intro.mdx", baseUrl);
 const introKey = introUrl.href; // "https://example.com/content/partials/Intro.mdx"
-```
 
-`baseUrl` accepts a string or a `URL` object. A registry key uses the string form. You can write that string directly, as in the logical URL example above, or compute it programmatically.
+const modules = { [introKey]: IntroModule };
+```
 
 ### B. Derive a URL from a filesystem path
 
@@ -389,11 +373,11 @@ const introPath = join(process.cwd(), "content/partials/Intro.mdx");
 const modules = { [pathToFileURL(introPath).href]: IntroModule };
 ```
 
-Your application reads the source explicitly. `pathToFileURL()` handles spaces and platform-specific paths for both keys and bases. In this example the MDX import resolves to `file:///my-project/content/partials/Intro.mdx` and works because the registry uses that same identity. A `file:` URL also lets RSC fall back to a native import when the target is deployed and has a format the loader supports, such as the `.mjs` utility above.
+`pathToFileURL()` handles spaces and platform-specific paths. The base and key use the same file URL identity. Native fallback can use a `file:` URL when the deployed file exists and the loader supports its format, such as the `.mjs` utility above.
 
 ### C. Derive a URL from import.meta.url
 
-`import.meta.url` is a string identifying the JavaScript module where the expression appears. In `app/articles/[slug]/page.tsx` it identifies that module. Passing it directly as the MDX base would resolve the article's relative imports from `app/articles/[slug]/`. The direct form works when the module URL provides the intended resolution directory, for example for inline MDX that uses siblings of the module. For an MDX file elsewhere, derive the document's own URL.
+`import.meta.url` in `app/articles/[slug]/page.tsx` identifies the **page module**. Using it directly as `baseUrl` starts relative resolution in `app/articles/[slug]/`, which can work for inline MDX using that directory. For an article under `content/articles/`, derive the article's URL from the page module's URL.
 
 ```ts
 const moduleReference = import.meta.url;
@@ -402,9 +386,9 @@ const baseUrl = new URL("../../../content/articles/article.mdx", moduleUrl);
 const modules = { [new URL("../partials/Intro.mdx", baseUrl).href]: IntroModule };
 ```
 
-The three `../` segments go up from `[slug]/` through `articles/` and `app/` to the project level. `baseUrl` now identifies the article. In the tested Turbopack setup, the intermediate `URL` object lets these expressions resolve URL strings at runtime without Turbopack treating the derived path as an asset reference. Bundlers can transform `import.meta.url`. Derive both keys and bases from the same reference so they stay consistent, even if the resulting URL differs from a physical source-file URL.
+The three `../` segments reach the project root from the page directory. In the tested Turbopack setup, passing the intermediate `URL` object as the base lets the document path resolve at runtime as a URL. Bundlers can transform `import.meta.url`, so derive the registry keys and document bases from the same reference.
 
-For a native fallback, check that the derived URL points to the actual deployed file. The resulting URL and the server loader determine loadability for all three approaches. Bare package names, package subpaths, and Node.js built-ins remain independent of the base. [Node.js ESM resolution](https://nodejs.org/docs/latest-v24.x/api/esm.html#resolution-and-loading-algorithm)
+For native fallback, check that the resolved URL points to an actual deployed file. Bare packages, package subpaths, and Node.js built-ins use the host's resolution context. [Node.js ESM resolution](https://nodejs.org/docs/latest-v24.x/api/esm.html#resolution-and-loading-algorithm)
 
 ### Which specifiers use the base URL?
 
@@ -422,7 +406,7 @@ With `https://example.com/content/articles/article.mdx` as the document base, th
 | Absolute HTTPS URL | `https://example.com/module.js`                | No             | `https://example.com/module.js`                  |
 | Absolute file URL  | `file:///my-project/content/articles/utils.ts` | No             | `file:///my-project/content/articles/utils.ts`   |
 
-NMRC resolves `/`, `./`, `../`, and `//` as URLs and looks up only the resulting key. All other categories retain the exact specifier, including already absolute URLs. A root-relative import `/images/logo.png` with a Unix `file:` base resolves to `file:///images/logo.png`, at the filesystem root. With an HTTPS base, it resolves from the origin root. An explicit ESM import is a registry lookup. An ordinary Markdown image URL is a browser URL.
+In opted-in MDX, NMRC uses the resulting URL as the sole key for `/`, `./`, `../`, and `//` imports. Already absolute URLs and other specifiers retain their exact spelling. With a Unix `file:` base, `/images/logo.png` resolves to `file:///images/logo.png`. With an HTTPS base, the path starts at the origin root. The browser handles ordinary Markdown image URLs.
 
 Provide a usable base for path-based imports. Static imports with a missing or unusable base fail compilation with a diagnostic such as `A valid mdxOptions.baseUrl is required for module specifier "./utils.ts"`. A reachable raw MDX import also needs a root base, and its registry key becomes the child's document URL. In RSC, a document that reads `import.meta.url` uses its supplied `baseUrl`.
 
@@ -493,7 +477,7 @@ import { label } from "../partials/labels.js";
 
 The import paths in the TypeScript page are relative to the page. The paths inside MDX are relative to the article. The registry bridges the two. Use the same pattern to make a value from a local JavaScript or TypeScript module available under an exact alias key.
 
-### Write the reusable documents once
+### Create and import reusable MDX documents
 
 Add these three files under `content/partials/`. `Intro.mdx` and `Disclaimer.mdx` both use the same `Note.mdx`.
 
@@ -554,7 +538,7 @@ The application now has **two ways** to supply those same partials.
 
 ### First way: Register precompiled MDX namespaces via `@next/mdx`
 
-The bundler can compile the reusable files into importable modules thanks to `@next/mdx`. Install `@next/mdx`, `@mdx-js/loader`, `@mdx-js/react`, and `@types/mdx` in the consumer app. Wrap the existing Next config with `createMDX()` as below and add the required App Router `mdx-components.tsx` provider file at the project root. The partials (reusable mdx files) are ordinary modules under `content/`, so the default `pageExtensions` can stay in place (we can import `content/partials/Intro.mdx` as a reusable component in a page). See the [Next.js MDX setup](https://nextjs.org/docs/app/guides/mdx).
+Install `@next/mdx`, `@mdx-js/loader`, `@mdx-js/react`, and `@types/mdx` in the application. The partials under `content/` are imported as modules, so keep the default `pageExtensions`. The configuration below is for Turbopack. The [Webpack setup](module-resolution-webpack.md#use-raw-and-precompiled-mdx-together) documents the verified RSC loader configuration. [Next.js MDX setup](https://nextjs.org/docs/app/guides/mdx)
 
 ```js
 // next.config.mjs for the precompiled approach
@@ -562,11 +546,9 @@ import createMDX from "@next/mdx";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // no need to configure `pageExtensions`
-  // ...other config
+  // Your existing Next.js options, no need to set "pageExtensions"
 };
 
-// pass empty mdx options, no need any plugin
 const withMDX = createMDX({});
 
 export default withMDX(nextConfig);
@@ -581,14 +563,14 @@ import createMDX from "@next/mdx";
 export default createMDX()({});
 ```
 
-Create `mdx-components.tsx` because `@next/mdx` requires it in App Router projects.
+Add the required App Router `mdx-components.tsx` file at the project root.
 
 ```tsx
 // mdx-components.tsx
 import type { MDXComponents } from "mdx/types";
 
 export function useMDXComponents(): MDXComponents {
-  return {}; // pass empty object, because we provide our components in place
+  return {}; // empty object
 }
 ```
 
@@ -611,11 +593,11 @@ export function Article({ source }: { source: string }) {
 }
 ```
 
-NMRC still compiles the article source. The default export of each precompiled namespace is the document component, and explicit named exports are available under their names. Use the same namespace registration for an MDX layout that you import and render around another block of content.
+NMRC compiles the article source. The precompiled namespaces already expose a default component and any explicit named exports. Register an imported MDX layout the same way.
 
 ### Second way: Register raw MDX source in RSC
 
-You can instead supply source strings and let NMRC prepare the modules. Start by reading the files directly on the server. Use the same logical URL keys as in the precompiled example, and add `Note.mdx` because NMRC will resolve the nested imports this time.
+To let NMRC compile the partials, supply their raw source strings. **This approach does not require `@next/mdx`**. Keep the logical keys from the precompiled example and add `Note.mdx` for the nested imports NMRC will resolve.
 
 ```tsx
 import { readFile } from "node:fs/promises";
@@ -650,22 +632,20 @@ export async function Article() {
 }
 ```
 
-This approach uses plain file reads. A CMS can supply the same strings under the same keys. If you prefer file identities, use `pathToFileURL()` for both the article and every raw partial key, following [the filesystem approach](#b-derive-a-url-from-a-filesystem-path).
+A CMS can supply the same strings under the same keys. For file URLs, use `pathToFileURL()` for both the article base and each raw partial key. See [the filesystem approach](#b-derive-a-url-from-a-filesystem-path).
 
-During each evaluation, NMRC follows the article's static imports. It prepares only reachable source strings. For the first article, both partials import `Note.mdx` and share the same prepared module. It is compiled and executed once even though `<Note />` renders in two places. For the second article, the registry can stay exactly the same and `Disclaimer.mdx` remains unprepared. Circular dependencies fail with a diagnostic that includes the chain of document URLs.
+For each evaluation, NMRC compiles and initializes only the raw modules reachable through static imports. In the first article, both partials share the same `Note.mdx` namespace. Its module initializes once, and each `<Note />` renders where it appears. The second article can use the same registry and leaves `Disclaimer.mdx` unprepared. Cycles report the chain of document URLs.
 
-The root and its imported raw documents share `mdxOptions`, with each child's registry URL as its own `baseUrl`. That is why `./Note.mdx` resolves relative to `Intro.mdx`, and why a partial can import a package from the same registry or resolve its own `../assets/logo.png`. Use a canonical absolute URL string for every raw source that is used. Pass root scope values as props to a child when it needs them. To forward component overrides, render `<Intro components={props.components} />`. Parsed frontmatter is separate from the module's exports. Use an explicit export when another document needs to import a value.
+Raw modules share the root's `mdxOptions` and use their own registry keys as `baseUrl`. Each used raw key must be a canonical absolute URL. This lets `Intro.mdx` resolve `./Note.mdx` and its own asset imports. Pass root scope values as props when a child needs them, and use `<Intro components={props.components} />` to forward component overrides. With `parseFrontmatter` enabled, use an explicit export to share frontmatter with another document.
 
 ### Register image namespaces by hand
 
-Assume `logo.png`, `banner.png`, and `cover.png` already exist under `content/assets/`. Extend `article-1.mdx` with the three imports at the top, then place these image elements where you want them in the article.
+With `logo.png`, `banner.png`, and `cover.png` under `content/assets/`, add these imports and image elements to `article-1.mdx`.
 
 ```mdx
 import Logo from "../assets/logo.png";
 import Banner from "../assets/banner.png";
 import Cover from "../assets/cover.png";
-
-You show some images in the article.
 
 <Image src={Logo} alt="Logo" />
 
@@ -704,7 +684,7 @@ return (
 );
 ```
 
-Here `partialModules` is the registry from the previous example. A Next.js static image module exposes image metadata as its default export. The namespace retains that export so the MDX variable `Logo` receives the same metadata that an application import would. The `Image` component receives it through `src` and can use its dimensions and any placeholder metadata.
+With `partialModules` from the previous example, the same registry supplies MDX partials and image namespaces. Next.js exposes static image metadata as the default export, so the MDX variable `Logo` passes the original source and dimensions to `Image`.
 
 A separate image your app serves at `/images/public-banner.png` can be referenced as a plain URL. Both of these render with an empty registry.
 
@@ -724,7 +704,7 @@ Use [recma-mdx-change-imports](https://github.com/ipikuka/recma-mdx-change-impor
 
 When your reusable content grows, your bundler can supply entries for files that match a pattern. The MDX imports you wrote above stay the same.
 
-The discovery examples below use Turbopack. With Next.js 16.5.1 and its bundled Webpack 5.98.0, use `import.meta.webpackContext` to supply the same registry. The [Webpack guide](module-resolution-webpack.md) covers discovery and the verified raw and precompiled MDX setup.
+The discovery examples below were verified with Next.js 16.5.1 and Turbopack. With the bundled Webpack 5.98.0, use `import.meta.webpackContext`. The [Webpack guide](module-resolution-webpack.md) shows how to build the same registry from context-relative paths.
 
 ### Learn import.meta.glob with ordinary modules
 
@@ -734,9 +714,9 @@ The discovery examples below use Turbopack. With Next.js 16.5.1 and its bundled 
 const components = import.meta.glob("../../../components/*.tsx", { eager: true });
 ```
 
-The result looks like `{ "../../../components/Button.tsx": ButtonModule }`. The paths are relative to the **page module calling the glob**. `eager: true` makes the result contain loaded module namespaces. In the lazy form, the values are loader functions that return Promises when called. A loader function itself is unsuitable as a registry entry.
+The result looks like `{ "../../../components/Button.tsx": ButtonModule }`. The paths are relative to the **page module calling the glob**. With `eager: true`, the values are loaded namespaces. The lazy form returns loader functions, so resolve those before registering their namespaces.
 
-A glob returns paths, while the registry needs URL keys for document-relative imports. Resolve each glob path against the **glob caller's URL**, then resolve imports in MDX against the **MDX document's URL**. The next examples keep the logical URLs from the manual registries so only the way you gather the entries changes.
+Build registry keys by resolving each glob path against the **glob caller's URL**. During MDX evaluation, NMRC resolves imports against the **MDX document's URL**. Use a consistent URL layout so both operations produce the same key for the same file.
 
 ### Configure Turbopack for raw text
 
@@ -756,9 +736,9 @@ export default {
 };
 ```
 
-The query-only rule worked in development and production. The glob pattern already limits discovery to your partials directory, so the rule needs no additional directory condition for these examples. The rule targets imports queried with `?raw`. An app that also compiles MDX can keep the text rule and normal MDX transforms distinct. The validated mixed example scoped transforms and raw discovery to separate directories.
+The query-only rule worked in development and production. The glob limits discovery to the partials directory. The verified mixed setup kept raw discovery and precompiled MDX transforms in separate directories.
 
-Normal static image imports use Next.js's existing image handling. Filesystem reads and CMS strings already provide source text and need no raw bundler rule. Raw preparation itself only needs the source strings and works without `@next/mdx`. The installed Next.js types provide `import.meta.glob`, including the type parameter used below. See the [Turbopack glob and raw import documentation](https://nextjs.org/docs/app/guides/migrating/from-vite#step-7-migrate-the-environment-variables).
+Plain image imports go through Next.js's normal image pipeline. Filesystem reads and CMS strings already provide raw source. Next.js supplies the `import.meta.glob` types used below. [Turbopack glob and raw import documentation](https://nextjs.org/docs/app/guides/migrating/from-vite#step-7-migrate-the-environment-variables)
 
 ### Discover the same MDX partials
 
@@ -802,11 +782,11 @@ https://example.com/content/partials/Note.mdx
 
 The article still uses `https://example.com/content/articles/article-1.mdx` as its `baseUrl`, so its existing import of `../partials/Intro.mdx` finds the same key. Directory names stay in the keys, so files with the same name in different subdirectories stay distinct.
 
-Adding a matching file in development updates the discovered entries. Rebuild to include new matches in production. Start by discovering folders reserved for reusable MDX such as `content/partials/` or `content/shared/`. Eager discovery includes all matched text in the application build. NMRC prepares only the statically reached documents when it evaluates an article. You choose the folders and discovery scope.
+In the tested setup, adding a matching file updated discovery in development. Rebuild to include new matches in production. Scope eager discovery to reusable MDX such as `content/partials/` or `content/shared/`. The build includes every match, and each evaluation prepares only the raw documents reachable through static imports.
 
 ### Discover the same image namespaces
 
-Replace the named image imports and their manual entries with this glob. It covers the same PNG files and supports nested directories and several image extensions.
+Replace the manual image entries with a recursive glob. The consumer verified PNG files and a nested JPEG.
 
 ```ts
 import type { StaticImageData } from "next/image";
@@ -821,7 +801,7 @@ const imageModules = Object.fromEntries(
 );
 ```
 
-Using the same `pageUrl`, the glob paths resolve to `https://example.com/content/assets/logo.png`, `https://example.com/content/assets/banner.png`, and `https://example.com/content/assets/cover.png`. These are the manual image keys. The values are still whole image namespaces, so `import Logo from "../assets/logo.png"` reads the original default export.
+Using the same `pageUrl` produces the manual image keys, including `https://example.com/content/assets/logo.png`. The values are whole namespaces, so `import Logo from "../assets/logo.png"` reads the original default export.
 
 | Option   | Raw MDX                                 | Image modules                                              |
 | -------- | --------------------------------------- | ---------------------------------------------------------- |
@@ -829,7 +809,7 @@ Using the same `pageUrl`, the glob paths resolve to `https://example.com/content
 | `import` | `"default"` to select the source string | Omitted to preserve the namespace and its `default` export |
 | `query`  | `"?raw"` to select the text rule        | Omitted to use the image pipeline                          |
 
-The same recursive pattern can register hundreds of reusable images. Each eager match has a bundling cost, so scope the glob to assets intended for MDX. The example discovers `content/assets/` independently of `content/partials/`.
+Each eager match is included in the build. Scope the glob to assets intended for MDX.
 
 ### Alternatively, derive the URLs from import.meta.url
 
@@ -931,14 +911,14 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
 The slug accepts lowercase letters, digits, and hyphens between groups. It is checked before constructing a filesystem path, so a path separator or `..` cannot be used to read another directory. Treat the server content directory as application-controlled. A missing file routes to `notFound()`. Unexpected read failures and MDX errors still surface.
 
-Start the app with `npm run dev` and open the two article routes in your browser.
+Start the app with `npm run dev` and open the two article routes.
 
 1. Visiting `/articles/article-1` makes Next.js pass `article-1` in `params`. The page reads `content/articles/article-1.mdx` and computes its URL from the same module reference used for glob keys.
 2. NMRC compiles the article. The package and alias imports match their exact keys. The partial and image imports resolve from the article's URL and match the discovered keys.
 3. NMRC prepares `Intro.mdx` and `Disclaimer.mdx` using their own URLs. Both resolve `Note.mdx` to one shared module. The image imports provide metadata to Next Image through the `Image` component supplied by the page.
 4. Visiting `/articles/article-2` reads a different file and sets a different base. The registry stays the same. This article reaches only `Intro.mdx` and `Note.mdx`.
 
-Add another article under `content/articles/` to give it a route without adding a registry entry. Add a reusable partial or asset in a matching glob directory to pick it up through discovery. The article sources are read on request. The reusable files are bundled. Deploy the article directory where the Node.js server can read it, relative to its working directory. For a traced or standalone deployment, check that the article files are included, and add a route-specific tracing include if needed. See the [Next.js output file tracing documentation](https://nextjs.org/docs/app/api-reference/config/next-config-js/output).
+New articles under `content/articles/` get routes independently of the registry. Deploy the article files where the server can read them at request time, relative to its working directory. For traced or standalone deployments, check that the article files are included. [Next.js output file tracing documentation](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)
 
 ### Use evaluate when you need the result
 
@@ -955,15 +935,15 @@ if (result.error) throw result.error;
 return result.content;
 ```
 
-Use `MDXRemote` when you want a rendering component. Use `evaluate` when you also need the evaluation result or want to handle errors yourself. A successful `evaluate` call returns a ready-to-render React element in `content` and the compiled MDX component in `mod.default`, alongside any named exports. Render that component directly when you want to pass props or provide a different `components` mapping. The `modules` option controls import resolution. `mod.default` is available with or without a registry.
+Use `evaluate` to inspect the result or handle errors yourself. On success, `content` is a ready-to-render element, and `mod.default` is the compiled MDX component alongside any named exports. Render that component directly to pass props or a different `components` mapping. It is available with or without a registry.
 
 `frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
 
 ## Native imports in production
 
-Runtime imports from MDX are invisible to the application bundler. In the Next.js verification, the Turbopack and Webpack production trace manifests omitted both the runtime-only `date-fns` dependency and the native `.mjs` utility. Full-project deployments had both files available and rendered successfully. Deployments that ship only traced files need to include runtime-only dependencies explicitly. A native `file:` URL must still resolve to the file in the deployed application.
+The Next.js production builds worked with the full project tree. The verified Turbopack and Webpack standalone outputs omitted the runtime-only `date-fns` package and native `.mjs` utility. Both imports failed in those isolated deployments. A route-specific tracing rule restored them in the Webpack fixture. Native `file:` URLs still need to point to the deployed files.
 
-For example, a Next.js application serving the preceding article structure can include the necessary files for its article routes. Adjust the patterns to match the actual runtime files and packages in your deployment. [Next.js output file tracing](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output#caveats)
+Adapt these tracing includes to the routes, files, and packages your deployment needs. [Next.js output file tracing](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output#caveats)
 
 ```js
 // next.config.mjs
@@ -974,11 +954,11 @@ export default {
 };
 ```
 
-Native imports use the runtime's package resolution context. A relative specifier uses the resolved URL, and a bare specifier resolves from the server module executing the import. Application aliases and bundler-specific asset transforms still belong in the registry. Native fallback gives trusted MDX access to modules that the server runtime can load.
+Relative native imports use the resolved URL. Bare specifiers resolve from the server module executing the import. Application aliases and bundler-generated asset namespaces still belong in the registry.
 
 ## Dynamic imports
 
-A static import is resolved while the document's module executes. A dynamic import waits until the expression runs and returns a Promise. With hybrid RSC resolution, a registry miss starts the native import only when that expression runs. For a registry hit, use the same `{ "date-fns": DateFns }` entry as in the first example.
+Static lookups run during MDX module execution. A dynamic import returns a Promise when the expression runs, so any RSC native fallback is deferred until that point. This RSC example can use the same `{ "date-fns": DateFns }` entry as the first example.
 
 ```mdx
 export const loadDates = (specifier = "date-fns") => import(specifier);
@@ -987,17 +967,15 @@ export const dates = await loadDates();
 Today is {dates.format(new Date(), "PPP")}.
 ```
 
-You can use a literal such as `import("date-fns")` or calculate the specifier before the call. The key follows the same URL rules. Missing keys in registry-only mode, native loader failures in hybrid mode, and path-based dynamic imports without a usable base all reject the Promise. RSC's normal async execution supports authored top-level `await`. A synchronous execution path, including CSR or RSC with `disableImports: true`, requires that authored awaits run inside an async function instead.
+Literal and computed specifiers follow the same URL rules. A missing key in registry-only mode, a native loader failure, or a path without a usable base rejects the Promise. The async RSC path supports top-level `await`. On synchronous paths, including RSC with `disableImports: true`, await imports inside an async function, such as a browser event handler in CSR.
 
-Raw MDX reached only by `import()` is outside automatic preparation. Register a precompiled namespace for a dynamic-only dependency. A dynamic lookup can also find a raw MDX module already prepared through a reachable static import in the same evaluation.
+Dynamic imports can reuse a raw MDX module prepared through a reachable static import. For a dependency reached only through `import()`, register a precompiled namespace.
 
-## Render serialized MDX in the browser (in App router)
+## Render serialized MDX in the browser (in App Router)
 
-The CSR APIs use preloaded namespaces for module lookup. Native `import()` is asynchronous, while `hydrate` and `MDXClient` execute synchronously. `hydrateLazy` and `MDXClientLazy` defer that synchronous execution. Both static and dynamic CSR imports use the registry.
+These CSR APIs execute compiled MDX synchronously and use preloaded namespaces for all lookups. On the initial page load, Next.js can render a Client Component on the server before hydrating it in the browser. The component's imports provide the registry in both environments.
 
-Pass only the serialized MDX fields (`compiledSource`, `frontmatter`, and `scope`) from the Server Component to the Client Component. Import the namespaces and build the `modules` registry in the Client Component’s module. A namespace can contain functions, React components, and other values that React cannot serialize across that boundary.
-
-On the initial page load, Next.js can render the Client Component on the server before hydrating it in the browser. The registry comes from the component’s imports in both environments.
+Pass `compiledSource`, `frontmatter`, and `scope` across the Server Component boundary with serializable values. Build the registry in the Client Component module so functions and component namespaces stay out of the serialized props.
 
 For example, suppose this is the MDX for `content/articles/article-1.mdx`.
 
@@ -1010,7 +988,7 @@ import { Button } from "../../components/Button.tsx";
 The server enables module resolution and uses a logical article URL when serializing.
 
 ```tsx
-// Article.tsx (a server component in app router)
+// Article.tsx (App Router Server Component)
 import { serialize } from "next-mdx-remote-client/serialize";
 import { ClientArticle } from "./client-article";
 
@@ -1033,10 +1011,10 @@ export async function Article({ source }: { source: string }) {
 }
 ```
 
-The browser registry uses the absolute key that the server compiler gets from resolving the Button import. For a `client-article.tsx` beside the dynamic page, load the namespace from the same host path as the page.
+The registry uses the absolute key produced by resolving the Button import against the article URL. Place `client-article.tsx` beside the dynamic page.
 
 ```tsx
-// client-article.tsx (client component)
+// client-article.tsx (Client Component)
 "use client";
 
 import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
@@ -1051,13 +1029,13 @@ export function ClientArticle(
 }
 ```
 
-Use the same top-level `modules` prop with `MDXClientLazy`. With the direct APIs, supply it with the hydration inputs, for example `hydrate({ compiledSource, frontmatter, scope, modules })` or `hydrateLazy({ compiledSource, frontmatter, scope, modules })`. For reusable MDX in CSR, supply a precompiled namespace that the browser can load. Raw source preparation runs in RSC only. Lazy hydration defers execution, and that execution is still synchronous. Await dynamic imports inside async handlers or functions rather than at the top level.
+The same top-level `modules` prop works with `MDXClientLazy`. For the direct APIs, pass `hydrate({ compiledSource, frontmatter, scope, modules })` or `hydrateLazy({ compiledSource, frontmatter, scope, modules })`. The lazy APIs still render immediately on the server and defer browser execution until the scheduled callback. That execution remains synchronous.
 
 `hydrate` and `hydrateLazy` expose the compiled component in `mod.default` once execution succeeds, with or without a registry. Pending `hydrateLazy` results and error results have an empty `mod`.
 
-## Render serialized MDX in the browser (in Pages router)
+## Render serialized MDX in the browser (in Pages Router)
 
-Use this example as an alternative to the [App Router example](#render-serialized-mdx-in-the-browser-in-app-router). Choose one implementation for the `/articles/[slug]` route in your application. In the Pages Router, the page can render `MDXClient` directly, with no separate Client Component or `"use client"` directive.
+For a Pages Router version of the `/articles/[slug]` route, the page renders `MDXClient` directly. Use this setup in place of the [App Router example](#render-serialized-mdx-in-the-browser-in-app-router) for that route.
 
 ```text
 my-project/
@@ -1129,34 +1107,29 @@ export default function Page(props: InferGetServerSidePropsType<typeof getServer
 }
 ```
 
-`getServerSideProps` runs on the server. It reads `params.slug`, validates it before constructing the file path, and serializes the requested article. Invalid slugs and missing files return a 404. Unexpected read errors and compilation errors surface normally. The page props contain only `compiledSource`, `frontmatter`, and `scope`. [Next.js getServerSideProps reference](https://nextjs.org/docs/pages/api-reference/functions/get-server-side-props)
+`getServerSideProps` validates the slug, reads the article, and serializes it on the server. Invalid slugs and missing files return a 404. Other read or compilation errors surface normally. The page props carry only `compiledSource`, `frontmatter`, and `scope` as JSON-serializable data. [Next.js getServerSideProps reference](https://nextjs.org/docs/pages/api-reference/functions/get-server-side-props)
 
-The registry lives in the page module and stays out of the serialized props. The normal `ButtonModule` import makes the namespace available for both server rendering and browser hydration. Each article gets its own logical `baseUrl`, such as `https://example.com/content/articles/article-1.mdx` or `https://example.com/content/articles/article-2.mdx`. Both resolve the Button import to `https://example.com/components/Button.tsx`, so they can share the same registry.
+The page module supplies the registry during both server rendering and browser hydration. Each article has its own `baseUrl`, and both resolve the Button import to the same key.
 
 For static article pages, list the slugs with `getStaticPaths` and use `getStaticProps` to read and serialize each article. `MDXClientLazy`, `hydrate`, and `hydrateLazy` take the same namespace registry described in the [App Router example](#render-serialized-mdx-in-the-browser-in-app-router). [Next.js getStaticPaths reference](https://nextjs.org/docs/pages/api-reference/functions/get-static-paths)
 
-### Comparison of the two approaches in Client Side Rendering
+### Compare the two CSR setups
 
 |                               | App Router CSR              | Pages Router CSR                         |
 | ----------------------------- | --------------------------- | ---------------------------------------- |
 | Compilation                   | Server Component            | `getServerSideProps` or `getStaticProps` |
-| Execution                     | Client Component            | Page Component                           |
-| `"use client"`                | Required                    | Not required                             |
+| Execution                     | Client Component            | Page component                           |
+| `"use client"`                | At the client boundary      | Not required                             |
 | Separate `ClientArticle`      | Required in this example    | Not required                             |
-| Registry transfer             | Inside the Client Component | In the page module                       |
+| Registry location             | Client Component module     | Page module                              |
 | NMRC API                      | `serialize` + `MDXClient`   | `serialize` + `MDXClient`                |
 | Automatic raw MDX preparation | No                          | No                                       |
 
 ## Limitations
 
-- **Module availability and exports.** The application installs and bundles modules and supplies namespaces. RSC can [fall back to the native loader](#let-the-server-load-unregistered-modules) on a registry miss. CSR uses registry lookup. Supply exports in the shape produced by the module or bundler.
-- **URL keys.** Relative, root-relative, and protocol-relative imports need a usable document `baseUrl`. Register the [resolved URL key](#which-specifiers-use-the-base-url), since lookup uses that key without trying the original relative spelling.
-- **Raw MDX.** Only RSC with module resolution enabled prepares raw MDX. It follows reachable static dependencies and rejects cycles. Dynamic imports can access namespaces prepared through the static graph. For dependencies reached only dynamically, and for MDX imports in CSR, supply precompiled namespaces.
+- **Reusable MDX in CSR.** Supply precompiled namespaces that the browser can load. Raw source preparation runs only in RSC.
 - **Namespace re-exports.** MDX 3.1.1 lowers `export * as Dates from "date-fns"` like a wildcard re-export when compiling to a function body. To export the namespace under `Dates`, use `import * as Dates from "date-fns"` followed by `export { Dates }`.
-- **CSR execution and transport.** CSR execution is synchronous. Await dynamic imports inside async functions or event handlers. Supply namespaces where the MDX executes and keep the registry out of serialized props because namespaces can hold non-serializable values.
-- **Discovery and bundling.** Globs, raw imports, asset loading, and MDX precompilation depend on your application's bundler and configuration. Eager discovery includes every match in the build even though NMRC prepares only reachable raw MDX dependencies during evaluation.
-- **Compatibility.** Use a compiler and runtime from the same NMRC build. Regenerate persisted `compiledSource` when upgrading.
-- **Trust.** Execute only trusted MDX. The registry and `disableImports` affect import handling, and MDX retains its ability to execute JavaScript. See the [security considerations](../README.md#security).
+- **Trust.** Execute only trusted MDX. The registry and `disableImports` control import handling. MDX still executes JavaScript. [Security considerations](../README.md#security)
 
 ## Troubleshooting
 
@@ -1166,7 +1139,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 | `Module "…" is not registered`                                               | Use the key printed in the error. For `./` or `../` imports, supply the resolved URL rather than the relative spelling.                                                                   |
 | `"…" is not registered for module "…"`                                       | Include the requested export as an own property of the registry entry. For an aliased import, use the original name. A default import needs a `default` property.                         |
 | `A valid mdxOptions.baseUrl is required`                                     | Supply the document's URL. In CSR, pass it to `serialize`. In RSC, raw MDX reached through static imports also needs a root base.                                                         |
-| Everything looks correct but relative imports point to a different directory | Use the MDX file's URL for its base. Resolve glob paths against the module that calls the glob. Keep logical, file-derived, or bundler-derived identities consistent within one registry. |
+| Imports resolve from the wrong directory                                     | Use the MDX document's URL as `baseUrl`. Resolve glob paths from the caller and Webpack context keys from the context directory.                                                         |
 | The raw glob fails or returns modules with unexpected shapes                 | Check the Turbopack `?raw` text rule, `eager: true`, and `import: "default"`. For images, keep the full namespace and omit the raw query.                                                 |
 | Raw MDX fails during browser execution                                       | Register a browser-compatible precompiled MDX namespace, or prepare the raw documents through RSC.                                                                                        |
 | `Circular MDX dependency`                                                    | Follow the URL chain in the error to find and remove the import that closes the cycle.                                                                                                    |

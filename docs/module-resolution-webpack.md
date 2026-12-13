@@ -1,4 +1,4 @@
-# Module Resolution with Webpack
+# Module Resolution with Webpack in `next-mdx-remote-client`
 
 Start with the [module resolution tutorial](module-resolution.md) for the feature available since `next-mdx-remote-client` **3.1.0**. This supplement uses the same articles, partials, and images and shows how Webpack discovers files and supplies their values to the registry. The Webpack examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**.
 

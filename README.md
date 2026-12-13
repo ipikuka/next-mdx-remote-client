@@ -44,6 +44,21 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 + You can get frontmatter without compiling the source for example for listing articles/posts via `getFrontmatter`.
 + It exports some components and types from `@mdx-js/mdx` so as you don't need to install.
 
+### What's new in v3
+
+- **React 18 and React 19 in one package:** there is no longer a need to select a different major version of this package according to your React version.
+- **Stable MDX execution in React compositions:** `MDXClient` and `MDXClientLazy` reuse their execution result across unrelated parent re-renders, avoiding unnecessary remounts and preserving local component state. Changes to the compiled source or to the scope, frontmatter, or modules references trigger a new execution. Changing `disableRuntimeCache` also triggers a new execution. This memoization is a React optimization, not a guarantee of exactly-once execution.
+- **True lazy MDX execution:** `hydrateLazy` and `MDXClientLazy` defer both execution and rendering on the browser until the scheduled callback runs, while preserving immediate server rendering.
+- **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
+- **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](https://github.com/ipikuka/next-mdx-remote-client#disableruntimecache).
+- **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
+- **Opt-in module resolution (v3.1.0):** remote MDX can import npm packages, local modules, application components, assets, and reusable MDX documents through the `modules` option. The feature supports static imports, dynamic imports, re-exports, application aliases, and relative module specifiers resolved against `baseUrl`, while preserving the standard execution pipeline when not enabled.
+- **Reusable raw MDX modules in RSC (v3.1.0):** MDX documents can import other MDX documents supplied as raw source strings in the module registry. Nested dependencies are resolved using their own document URLs, with shared module identity and circular dependency detection.
+- **Selective module registration and binding validation (v3.1.0):** applications can register only the exports needed by their MDX documents, allowing bundlers to benefit from tree shaking. Explicitly imported named and default bindings are validated against the registered namespace, with clear diagnostics for missing modules and exports.
+- **Native module import fallback in RSC (v3.1.0):** when module resolution is enabled by providing the `modules` option, `evaluate` and `MDXRemote` use registry-first resolution and fall back to native module imports when a module is not registered. Static fallback preserves execution order, while dynamic fallback loads modules only when invoked. Registry-only resolution can be selected with `nativeModuleImportFallback: false`. Native fallback is disabled when `disableImports` is enabled. CSR continues to use registry-only resolution, preserving its synchronous execution contracts.
+- **Lazy module resolution (v3.1.0):** module resolution is initialized only when needed during an opted-in MDX execution. Imports-free documents and uninvoked dynamic imports avoid unnecessary resolver initialization, while registered static lookups remain synchronous without additional `await` boundaries. RSC-specific native fallback introduces no additional cost to the measured CSR production bundles.
+- **Complete MDX module exports (v3.1.0):** the `mod` result includes the default MDX component alongside named exports, providing a consistent module representation across server and client execution paths.
+
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
 
 | Features | `next-mdx-remote` | `next-mdx-remote-client` |
@@ -55,12 +70,16 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | support _export-from-MDX_ in `pages` router | ❌ | ✅ |
 | support _import-into-MDX_ in `app` router | ❌ | ✅ |
 | support _import-into-MDX_ in `pages` router | ❌ | ✅ with [module resolution](#module-resolution) in 3.1.0+ |
+| support application-supplied module registry in RSC and CSR | ❌ | ✅ |
+| support importing reusable raw MDX documents in RSC | ❌ | ✅ |
+| support selective registration of named and default exports | ❌ | ✅ |
+| support registry-first resolution with native module import fallback in RSC | ❌ | ✅ |
 | get frontmatter and mutated scope in `app` router | ❌ | ✅ |
 | get frontmatter and mutated scope in `pages` router | ✅ | ✅ |
 | support options for disabling imports and exports in MDX | ✅ | ✅ |
 | support passing `vfile.data` into the `scope` | ❌ | ✅ |
 | provide utility for getting frontmatter without compiling | ❌ | ✅ |
-| expose `MDXProvider` from `@mdx-js/mdx` | ❌ | ✅ |
+| expose `MDXProvider` from `@mdx-js/react` | ❌ | ✅ |
 | provide option for disabling parent `MDXProvider` contexts | ❌ | ✅ |
 | expose the necessary types from `mdx/types` | ❌ | ✅ |
 | injects `React` instance into runtime options | ❌ | ✅ |
@@ -76,10 +95,10 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 The runtime and lazy-rendering rows compare the implementations, not measured speed ratios. `next-mdx-remote` already memoizes client execution and conditionally registers its ESM removal plugin. See its [client implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/index.tsx), [server implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/rsc.tsx), and [serialize implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/serialize.ts).
 
 > [!IMPORTANT]
-> You will see a lot the abbreviatons **`csr`** and **`rsc`**. _Pay attention to the both are spelled backwards._\
-> \
-> **`csr`** stands for "client side rendering" which is related with **`pages`** router\
-> **`rsc`** stands for "react server component" which is related with **`app`** router
+> Throughout this documentation, you will see the abbreviations **CSR** and **RSC**.
+>
+> - **CSR** stands for **Client-Side Rendering**. The `/csr` entry point can be used in both the Pages Router and Client Components within the App Router.
+> - **RSC** stands for **React Server Components**. The `/rsc` entry point is intended for server-side MDX evaluation and rendering, particularly in the App Router.
 
 ## General considerations about development
 
@@ -116,7 +135,14 @@ npm install next-mdx-remote-client
 
 ## Module Resolution
 
-Starting in 3.1.0, opt in to resolving imports in remote MDX by supplying modules from your application. The registry can contain npm packages, local modules, assets, and reusable MDX documents.
+Starting in 3.1.0, opt in to resolving imports in remote MDX by supplying modules from your application. The registry can contain npm packages, local modules, assets, and, in RSC, reusable raw MDX documents.
+
+Module resolution is supported in both RSC and CSR:
+
+- **RSC:** supply `modules` in the options of `evaluate` or `MDXRemote`. Unregistered modules fall back to native imports by default.
+- **CSR:** set `enableModuleResolution: true` when calling `serialize` and supply `modules` when executing or rendering the compiled MDX. Module resolution is registry-only.
+
+### Example-1: import a module
 
 ```mdx
 import { format } from "date-fns";
@@ -135,6 +161,45 @@ export function Article({ source }: { source: string }) {
 }
 ```
 
+### Example-2: import an mdx file
+
+Suppose you have an `article.mdx` document that imports a reusable MDX partial.
+
+```mdx
+import Intro from "../partials/intro.mdx";
+
+# My Article
+
+<Intro />
+
+This is the main content of the article.
+```
+
+Supply the partial as a raw MDX string in the module registry.
+
+```tsx
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+// A logical URL makes it easy to resolve the partial's location relative to article.mdx.
+const baseUrl = "https://example.com/content/article.mdx";
+
+const modules = {
+  // You can retrieve the raw MDX source from anywhere.
+  [new URL("../partials/intro.mdx", baseUrl).href]: "Welcome to my article!",
+};
+
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      options={{ mdxOptions: { baseUrl }, modules }}
+    />
+  );
+}
+```
+
+For more information about importing an MDX files, see **[Create and import reusable MDX documents](docs/module-resolution.md#create-and-import-reusable-mdx-documents)**.
+
 Start with the **[module resolution tutorial](docs/module-resolution.md)** for setup and usage with the existing entry points. If you use Next.js with Webpack, also follow the [Webpack supplement](docs/module-resolution-webpack.md) for bundler-specific configuration.
 
 ## Initial Security Concerns
@@ -149,26 +214,30 @@ MDX provides three powerful constructs: **JSX syntax**, **JavaScript expressions
 
 If you do not have full control over the MDX source, you should at minimum strip **dangerous JavaScript expressions** before rendering. A recommended approach is to use the remark plugin [**`remark-mdx-remove-expressions`**](https://github.com/ipikuka/remark-mdx-remove-expressions), which removes executable/dangerous MDX expressions at the syntax level.
 
+The module registry and the `nativeModuleImportFallback` option control module resolution behavior, not the security of MDX execution. Disabling native module import fallback does not provide a security sandbox. When native fallback is enabled in RSC, MDX can load modules accessible to the server runtime.
+
+**Only compile and execute trusted MDX content.**
+
 For further security concerns you can visit [Security section](#security).
 
 ## The package's exported subpaths
 
-The main entry point **`/`** also refers to **`/csr`** subpath.
+The main entry point and the `/csr` subpath expose the same API.
 
 ```typescript
-// main entry point, which is related "pages" router
+// main entry point, equivalent to /csr
 import /* */ from "next-mdx-remote-client";
 
-// isolated subpath for the "serialize" function
+// isolated subpath for MDX compilation
 import /* */ from "next-mdx-remote-client/serialize";
 
-// sub entry point related with "pages" router
+// MDX execution and rendering in CSR and SSR
 import /* */ from "next-mdx-remote-client/csr";
 
-// sub entry point related with "app" router
+// MDX evaluation and rendering in React Server Components
 import /* */ from "next-mdx-remote-client/rsc";
 
-// isolated subpath for the utils
+// isolated subpath for utility functions
 import /* */ from "next-mdx-remote-client/utils";
 ```
 
@@ -432,7 +501,7 @@ After the examples given, let's dive into the exposed function and component by 
 
 _Go to the [MDXRemote](#the-mdxremote-component) component_
 
-The `evaluate` function is used for **compiling** MDX source, **constructing compiled source**, getting exported information from MDX and returning MDX content to be rendered on the server side, as a react server component.
+The `evaluate` function is used for **compiling the MDX source**, **constructing a function from the compiled MDX source and executing it**, retrieving the MDX module exports, and returning the React element representing the MDX content to be rendered on the server side within a React Server Component.
 
 ```typescript
 async function evaluate(props: EvaluateProps): Promise<EvaluateResult> {}
@@ -467,7 +536,7 @@ On success, `mod.default` is the compiled MDX component. Use `content` as a read
 The `evaluate` has **internal error handling mechanism** as much as it can, in order to do so, it returns an **`error`** object if it is catched.
 
 > [!CAUTION]
-> The eval of the compiled source returns a module `MDXModule`, and does not throw errors except syntax errors. Some errors throw during the render process which needs you to use an **ErrorBoundary**.
+> The eval of the compiled source returns a module `MDXModule` and may throw errors during execution, such as *syntax errors*, *module resolution errors*, or *module initialization errors*. These errors are handled internally. Errors that occur later during the React rendering process may require an **ErrorBoundary**.
 
 ```tsx
 import { Suspense } from "react";
@@ -517,7 +586,7 @@ export default async function MDXComponent({ source }: {source?: string}) {
 };
 ```
 
-If you provide **the generic type parameters** like `await evaluate<Frontmatter, Scope>(){}`, the `frontmatter` and the `scope` get the types, otherwise `Record<string, unknown>` by default for both.
+If you provide the generic **type parameters**, as in `await evaluate<Frontmatter, Scope>({ source, options })`, the returned `frontmatter` and `scope` will have the specified types. Otherwise, both default to `Record<string, unknown>`.
 
 > [!WARNING]
 > Pay attention to the order of the generic type parameters.\
@@ -579,11 +648,46 @@ const options: EvaluateOptions = {
     recmaPlugins: [/* */],
     remarkRehypeOptions: {handlers: {/* */}},
     // ...
-  };
+  },
 };
 ```
 
+When using relative imports in MDX, **`baseUrl`** should represent the location of the MDX document. Keep in mind that `import.meta.url` refers to the URL of the JavaScript or TypeScript module in which `evaluate`, `MDXRemote`, or `serialize` is called, not the URL of the MDX document itself. If the MDX document is located elsewhere, construct an appropriate URL that represents its location. See the [module resolution tutorial](docs/module-resolution.md) for logical, filesystem, and module-relative URL strategies.
+
 For more information see [the MDX documentation](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
+
+#### `modules`
+
+It is an optional **module registry** containing *preloaded module namespaces* and *raw MDX source strings*.
+
+Providing `modules`, even as an empty object `{}`, enables the module resolution feature.
+
+```typescript
+const options: EvaluateOptions = {
+  modules: {
+    "date-fns": DateFns,
+  },
+};
+```
+
+See the [module resolution tutorial](docs/module-resolution.md) for supported module types, relative imports, `baseUrl` strategies, and reusable MDX documents.
+
+#### `nativeModuleImportFallback`
+
+It is a **boolean** option that determines whether to fall back to native module imports when a requested module is not registered in `modules`.
+
+By default it is **true**.
+
+```typescript
+const options: EvaluateOptions = {
+  modules,
+  nativeModuleImportFallback: false,
+};
+```
+
+This option is only effective when `modules` is provided and `disableImports` is not enabled.
+
+Registered modules always take precedence over native imports.
 
 #### `disableExports`
 
@@ -593,7 +697,7 @@ By default it is **false**, meaningly the `export statements` work as expected.
 
 ```typescript
 const options: EvaluateOptions = {
-  disableExports: true;
+  disableExports: true,
 };
 ```
 
@@ -607,11 +711,13 @@ By default it is **false**, meaningly the `import statements` work as expected.
 
 ```typescript
 const options: EvaluateOptions = {
-  disableImports: true;
+  disableImports: true,
 };
 ```
 
-This strips static import declarations. Authored `import()` expressions remain.
+This strips static import declarations. Authored `import()` expressions like `import("date-fns")` and re-export declarations like `export { format } from "date-fns";` are not removed by this option.
+
+When module resolution is enabled, setting `disableImports: true` also disables native module import fallback for both static and dynamic module lookups. Any remaining module lookups use only the supplied registry.
 
 #### `disableRuntimeCache`
 
@@ -650,7 +756,7 @@ By default it is **false**, meaningly the `frontmatter` will not be parsed and e
 
 ```typescript
 const options: EvaluateOptions = {
-  parseFrontmatter: true;
+  parseFrontmatter: true,
 };
 ```
 
@@ -680,8 +786,8 @@ Here is another example:
 ```typescript
 const options: EvaluateOptions = {
   scope: {
-    readingTime: calculateSomeHow(source)
-  };
+    readingTime: calculateSomeHow(source),
+  },
 };
 ```
 
@@ -693,22 +799,21 @@ Now, the `scope` will be supplied into the MDX file so as you to use it within t
 read in {readingTime} min.
 ```
 
-The variables within the expression in the MDX content should be valid javascript variable names. **Therefore, each key of the scope must be a valid variable name.**
+**Each top-level key of the `scope` object must be a valid JavaScript identifier, since these keys are used as variable names during MDX execution.**
 
-```markdown
-My name is {name} valid expression.
-My name is {my-name} is not valid expression, which will throw error
-```
+For example, `myName` is a valid identifier, whereas `my-name` is not. The expression `{my-name}` would be interpreted as a subtraction operation rather than a reference to a scope variable.
 
-So, we can say for the `scope`, here:
 ```typescript
 const options: EvaluateOptions = {
   scope: {
-    name: "ipikuka", // valid usage
-    "my-name": "ipikuka", // is not valid and error prone for the MDX content !!!
-  };
+    name: "ipikuka", // valid
+    myName: "ipikuka", // valid
+    "my-name": "ipikuka", // invalid as a scope variable name
+  },
 };
 ```
+
+This restriction applies only to top-level scope keys. Nested object properties can have arbitrary names and can be accessed using bracket notation.
 
 > [!TIP]
 > The scope variables can be consumed not only as a property of a component, but also within the texts.
@@ -723,8 +828,8 @@ my name is {name}
 
 It is an **union** type option. It is for passing some fields of `vfile.data` into the `scope` by mutating the `scope`.
 
-> [!IMPORTANT]  
-> It provides referencial copy for objects and arrays. If the `scope` has the same key already, `vfile.data` overrides it.
+> [!IMPORTANT]
+> Objects and arrays are passed by reference, not cloned in `vfileDataIntoScope`. If a target key already exists in `scope`, the corresponding value from `vfile.data` overrides it.
 
 The reason behind of this option is that `vfile.data` may hold some extra information added by some remark plugins. Some fields of the `vfile.data` may be needed to pass into the `scope` so as you to use in the MDX.
 
@@ -740,7 +845,7 @@ type VfileDataIntoScope =
 const options: EvaluateOptions = {
   // Let's assume you use "remark-flexible-toc" plugin which composes
   // the table of content (TOC) within the 'vfile.data.toc'
-  vfileDataIntoScope: "toc"; // or fileDataIntoScope: ["toc"];
+  vfileDataIntoScope: "toc", // or vfileDataIntoScope: ["toc"],
 };
 ```
 
@@ -756,7 +861,7 @@ If you need to change the name of the field, specify it for example `{ name: "to
 
 ```typescript
 const options: EvaluateOptions = {
-  vfileDataIntoScope: { name: "toc", as: "headings" };
+  vfileDataIntoScope: { name: "toc", as: "headings" },
 };
 ```
 
@@ -770,7 +875,7 @@ If you need to pass all the fields from `vfile.data`, specify it as `true`
 
 ```typescript
 const options: EvaluateOptions = {
-  vfileDataIntoScope: true;
+  vfileDataIntoScope: true,
 };
 ```
 
@@ -800,7 +905,7 @@ type MDXRemoteProps<TScope> = {
 The `MDXRemote` has **internal error handling mechanism** as much as it can, in order to do so, it takes **`onError`** prop in addition to `evaluate` function.
 
 > [!CAUTION]
-> The eval of the compiled source returns a module `MDXModule`, and does not throw errors except syntax errors. Some errors throw during the render process which needs you to use an **ErrorBoundary**.
+> The eval of the compiled source returns a module `MDXModule` and may throw errors during execution, such as *syntax errors*, *module resolution errors*, or *module initialization errors*. These errors are handled internally. Errors that occur later during the React rendering process may require an **ErrorBoundary**.
 
 ```tsx
 import { Suspense } from "react";
@@ -839,6 +944,7 @@ All options are optional.
 type MDXRemoteOptions<TScope> = {
   mdxOptions?: EvaluateMdxOptions;
   modules?: Modules;
+  nativeModuleImportFallback?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
@@ -1103,10 +1209,12 @@ _or the [MDXClient](#the-mdxclient-component) component_
 import { serialize } from "next-mdx-remote-client/serialize";
 ```
 
-The `serialize` function is used for **compiling** MDX source, in other words **constructing compiled source** from MDX source, intended to run on server side at build time.
+The `serialize` function is used for **compiling** MDX source. **It compiles MDX source into JavaScript without executing it**. It is intended to run on the server side, either at build time or at request time. The compiled source can then be executed and rendered using `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy`.
 
 > [!WARNING]
-> The `serialize` function is **asyncronous** and to be used within the `getStaticProps` or the `getServerSideProps` on the server side. (Off the record, it can be used within an `useEffect` as well, but this is not recommended because it is a heavy function as having more dependencies).
+> The `serialize` function is **async** function and intended to run on the server side, for example, within `getStaticProps` or `getServerSideProps` in the Pages Router, or within a Server Component in the App Router.
+>
+> Although it is technically possible to run it in the browser (for example in a `useEffect`), this is not recommended, as it would include the MDX compiler and its dependencies in the client bundle.
 
 ```typescript
 async function serialize(props: SerializeProps): Promise<SerializeResult> {}
@@ -1166,7 +1274,7 @@ export async function getStaticProps() {
 }
 ```
 
-If you provide **the generic type parameters** like `await serialize<Frontmatter, Scope>(){}`, the `frontmatter` and the `scope` get the types, otherwise `Record<string, unknown>` by default for both.
+If you provide the generic **type parameters**, as in `await serialize<Frontmatter, Scope>({ source, options })`, the returned `frontmatter` and `scope` will have the specified types. Otherwise, both default to `Record<string, unknown>`.
 
 > [!WARNING]
 > Pay attention to the order of the generic type parameters.\
@@ -1238,9 +1346,29 @@ const options: SerializeOptions = {
     recmaPlugins: [/* */],
     remarkRehypeOptions: {handlers: {/* */}},
     // ...
-  };
+  },
 };
 ```
+
+When using relative imports in MDX, **`baseUrl`** should represent the location of the MDX document. Keep in mind that `import.meta.url` refers to the URL of the JavaScript or TypeScript module in which `evaluate`, `MDXRemote`, or `serialize` is called, not the URL of the MDX document itself. If the MDX document is located elsewhere, construct an appropriate URL that represents its location. See the [module resolution tutorial](docs/module-resolution.md) for logical, filesystem, and module-relative URL strategies.
+
+#### `enableModuleResolution`
+
+It is a **boolean** option that enables module resolution when compiling MDX for client-side execution.
+
+By default it is **false**.
+
+```typescript
+const options: SerializeOptions = {
+  enableModuleResolution: true,
+};
+```
+
+The module registry itself is not passed to `serialize` or included in the serialized result. Instead, supply `modules` directly to `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy`.
+
+Unlike RSC, CSR uses registry-only module resolution without native module import fallback.
+
+See the [module resolution tutorial](docs/module-resolution.md) for more details.
 
 > [!WARNING]
 > Here I need to mention about the `scope` option again for the `serialize`.\
@@ -1260,7 +1388,7 @@ _or the [MDXClient](#the-mdxclient-component) component_
 import { hydrate } from "next-mdx-remote-client/csr";
 ```
 
-The `hydrate` function is used for **constructing compiled source**, getting exported information from MDX and returning MDX content to be rendered on the client side.
+The `hydrate` function is used for **constructing a function from the compiled MDX source and executing it**, retrieving the MDX module exports, and returning the React element representing the MDX content. It supports both server-side rendering (SSR) and client-side rendering (CSR).
 
 ```typescript
 function hydrate(props: HydrateProps): HydrateResult {}
@@ -1282,7 +1410,9 @@ type HydrateProps = {
 };
 ```
 
-The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize. Unlike RSC, CSR does not support raw MDX source strings in the registry or native module import fallback. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
+
+The prop `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
 The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
 
@@ -1305,7 +1435,7 @@ After execution succeeds, `mod` contains the compiled MDX component under `defau
 The `hydrate` has **internal error handling mechanism** as much as it can, in order to do so, it returns an **`error`** object if it is catched.
 
 > [!CAUTION]
-> The eval of the compiled source returns a module `MDXModule`, and does not throw errors except syntax errors. Some errors throw during the render process which needs you to use an **ErrorBoundary**.
+> The eval of the compiled source returns a module `MDXModule` and may throw errors during execution, such as *syntax errors*, *module resolution errors*, or *module initialization errors*. These errors are handled internally. Errors that occur later during the React rendering process may require an **ErrorBoundary**.
 
 ```tsx
 import { hydrate, type SerializeResult } from "next-mdx-remote-client/csr";
@@ -1359,7 +1489,7 @@ _or the [hydrate](#the-hydrate-function) function_
 import { MDXClient } from "next-mdx-remote-client/csr";
 ```
 
-The `MDXClient` component is used for rendering the MDX content on the client side.
+The `MDXClient` component is used for executing compiled MDX source and rendering the MDX content. It is a React Client Component that supports both server-side rendering (SSR) and client-side rendering (CSR).
 
 ```typescript
 function MDXClient(props: MDXClientProps): React.JSX.Element {}
@@ -1382,7 +1512,9 @@ type MDXClientProps = {
 };
 ```
 
-The option `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
+The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize. Unlike RSC, CSR does not support raw MDX source strings in the registry or native module import fallback. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
+
+The prop `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
 The prop `disableRuntimeCache` defaults to `false` and has the same behavior as the [evaluate option](#disableruntimecache). It applies to `hydrate`, `hydrateLazy`, `MDXClient`, `MDXClientLazy` and their experimental async counterparts.
 
@@ -1395,7 +1527,7 @@ For `MDXClient` and `MDXClientLazy`, changing this prop between enabled and disa
 The `MDXClient` has **internal error handling mechanism** as much as it can, in order to do so, it takes **`onError`** prop in addition to `hydrate` function.
 
 > [!CAUTION]
-> The eval of the compiled source returns a module `MDXModule`, and does not throw errors except syntax errors. Some errors throw during the render process which needs you to use an **ErrorBoundary**.
+> The eval of the compiled source returns a module `MDXModule` and may throw errors during execution, such as *syntax errors*, *module resolution errors*, or *module initialization errors*. These errors are handled internally. Errors that occur later during the React rendering process may require an **ErrorBoundary**.
 
 ```tsx
 import { MDXClient, type SerializeResult } from "next-mdx-remote-client/csr";
@@ -1463,7 +1595,14 @@ The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when 
 
 ### The `hydrateAsync` function and the `MDXClientAsync` component
 
-These APIs execute compiled MDX asynchronously in a browser effect after mount. For registry-backed imports in CSR, use `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy` with [module resolution](#module-resolution).
+> [!WARNING]
+> These experimental APIs are deprecated and retained for backward compatibility.
+
+These APIs were originally introduced to explore asynchronous MDX execution and module imports in the browser.
+
+With the introduction of [module resolution](#module-resolution), registry-backed imports can now be handled synchronously using `hydrate`, `hydrateLazy`, `MDXClient`, and `MDXClientLazy`.
+
+Asynchronous module loading and user-authored top-level `await` in CSR are separate concerns and may be explored in future versions.
 
 ```typescript
 import { hydrateAsync, MDXClientAsync } from "next-mdx-remote-client/csr";
@@ -1499,7 +1638,7 @@ export default function App({ Component, pageProps }) {
 > How this happens, because **`next-mdx-remote-client`** injects the `useMdxComponents` context hook from **`@mdx-js/react`** during the function construction of the compiled source, internally. Pay attention that it is valid for only `MDXClient` and `hydrate` functions.
 
 > [!CAUTION]
-> Since `MDXRemote` as a react server component can not read the context, **`MDXProvider` is effectless when used within the nextjs `app` router** for `MDXRemote`, which is also for `evaluate`.
+> `MDXProvider` does not affect `MDXRemote` or `evaluate`, since React Server Components cannot consume React context. **However, it works with the CSR APIs within Client Components in both the App Router and the Pages Router.**
 
 ## MDX Components
 
@@ -1596,7 +1735,7 @@ import { getFrontmatter } from "next-mdx-remote-client/utils";
 const { frontmatter, strippedSource } = getFrontmatter<TFrontmatter>(source);
 ```
 
-If you provide **the generic type parameter**, it ensures the `frontmatter` gets the type, otherwise `Record<string, unknown>` by default.
+If you provide the generic **type parameter**, it ensures the `frontmatter` gets the type `TFrontmatter`, otherwise `Record<string, unknown>` by default.
 
 **If there is no frontmatter** in the source, the `frontmatter` will be **empty object `{}`**.
 
@@ -1638,6 +1777,20 @@ In addition, the package exports the types from `mdx/types` so that developers d
 - `MDXProps`
 - `MDXModule`
 
+The package also provides the `Modules` type for module resolution:
+
+```typescript
+import type { Modules } from "next-mdx-remote-client/rsc";
+```
+
+The RSC version supports both preloaded module namespaces and raw MDX source strings.
+
+```typescript
+import type { Modules } from "next-mdx-remote-client/csr";
+```
+
+The CSR version supports preloaded module namespaces only.
+
 ## Compatibility
 
 **`next-mdx-remote-client`** works with the unified ecosystem and MDX version 3.
@@ -1668,7 +1821,11 @@ This is not unique to **`next-mdx-remote-client`**; it is intrinsic to how MDX w
 
 ### Trust Model
 
-If MDX content is **not fully trusted**, then **RCE** is inherently possible. If you completely block all JavaScript expressions, you effectively reduce MDX to *Markdown with JSX*. That may be acceptable for certain use cases, but it changes the expressive nature of MDX.
+If MDX content is **not fully trusted**, then **RCE** is inherently possible. 
+
+Removing JavaScript expressions reduces the executable surface of MDX, but it does not eliminate all security risks. ESM declarations and JSX components may still introduce executable behavior. 
+
+Expression-removal plugins are useful for restricting MDX syntax, but they should not be considered a complete security solution or a sandbox for untrusted content. If you completely block all JavaScript expressions, you effectively reduce MDX to *Markdown with JSX*. That may be acceptable for certain use cases, but it changes the expressive nature of MDX.
 
 A more balanced approach is to **block only dangerous expressions** rather than disabling all expressions. The remark plugin [**`remark-mdx-remove-expressions`**](https://github.com/ipikuka/remark-mdx-remove-expressions) can remove executable or dangerous MDX expressions at the syntax level:
 
@@ -1700,7 +1857,9 @@ Evaluating JavaScript from a string can enable **XSS** attacks or **RCE** if the
 
 ### Content Security Policy (CSP)
 
-If your site uses a strict **Content Security Policy (CSP)** that disallows dynamic code evaluation via `eval` or `new Function()`, you will need to loosen the `script-src` policy to include `unsafe-eval`. Otherwise, MDX runtime evaluation will fail.
+When using the CSR APIs, MDX execution in the browser requires a **Content Security Policy (CSP)** that allows dynamic JavaScript evaluation, such as `eval()` or `new Function()`. If your CSP disallows these operations, you will need to include `unsafe-eval` in the `script-src` directive. Otherwise, client-side MDX execution will fail.
+
+This requirement does not apply to `evaluate` and `MDXRemote` from the `/rsc` entry point, since MDX execution takes place on the server.
 
 Carefully assess the security implications before enabling [`unsafe-eval`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/script-src#common_sources), especially in high-security environments.
 
