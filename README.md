@@ -1821,9 +1821,9 @@ This is not unique to **`next-mdx-remote-client`**; it is intrinsic to how MDX w
 
 ### Trust Model
 
-If MDX content is **not fully trusted**, then **RCE** is inherently possible. 
+If MDX content is **not fully trusted**, then **RCE** is inherently possible.
 
-Removing JavaScript expressions reduces the executable surface of MDX, but it does not eliminate all security risks. ESM declarations and JSX components may still introduce executable behavior. 
+Removing JavaScript expressions reduces the executable surface of MDX, but it does not eliminate all security risks. ESM declarations and JSX components may still introduce executable behavior.
 
 Expression-removal plugins are useful for restricting MDX syntax, but they should not be considered a complete security solution or a sandbox for untrusted content. If you completely block all JavaScript expressions, you effectively reduce MDX to *Markdown with JSX*. That may be acceptable for certain use cases, but it changes the expressive nature of MDX.
 

@@ -51,7 +51,7 @@ export async function evaluate<
 
   try {
     const { compiledSource } = await compile(vfile, {
-      mdxOptions: compileMDXOptions,
+      mdxOptions: { ...compileMDXOptions, providerImportSource: "#" },
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
@@ -60,15 +60,17 @@ export async function evaluate<
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
 
+    const useMDXComponents = () => components;
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
     const { Content, mod } = disableImports
       ? runSync(String(compiledSource), {
+          mdxOptions: { useMDXComponents },
           frontmatter,
           scope,
           disableRuntimeCache,
         })
       : await runAsync(String(compiledSource), {
-          mdxOptions: { baseUrl },
+          mdxOptions: { baseUrl, useMDXComponents },
           frontmatter,
           scope,
           disableRuntimeCache,

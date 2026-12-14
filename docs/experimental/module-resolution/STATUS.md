@@ -404,3 +404,9 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - The 143-file local tarball passed package, declaration and export checks. The packed artifact passed Node 22 and 24 engine floors, Next.js Turbopack and Webpack in development and production, and React 18/19 CSR browser checks. Two standalone builds omitted the runtime-only files. Scoped Webpack trace includes restored them. All eight React 19 CSR production chunks and required compiler outputs matched published beta.2 byte for byte.
 - The native-miss end-to-end premium was primarily compilation work relative to the standard pipeline. Registry and imports-free end-to-end timing ranges overlapped. The [final audit](MR13C-RELEASE-AUDIT.md) records the measurements, upstream namespace re-export limitation, documented alternative, and known Next.js dev initializer behavior.
 - Ready for the maintainer's `3.1.0-beta.3` release. The local version remains `3.1.0-beta.2`. The beta-tagged prerelease workflow was reviewed and its guard tested with simulated payloads. No production code, test, manifest, or workflow changes were made.
+
+## MDX composition audit fixes
+
+- The RSC preparation phase snapshots the final root scope after VFile injection and before the first static registry lookup. Raw dependencies receive independent shallow copies. Imports-free documents skip the snapshot. The scope getter fixture observed one read, matching beta.3.
+- Static imports of ordinary JavaScript or precompiled MDX also trigger the snapshot. The packed beta.3 comparison observed one scope getter read in these cases and the current build observed two. Distinguishing raw sources before lookup would require inspecting the registry separately.
+- The 32 composition tests and all 444 tests in 37 files passed. Build, TypeScript, ESLint, and Prettier passed. Type coverage is 100% (3,560/3,560) and all four V8 metrics are 100%. Next.js integration verification remains a separate stage.

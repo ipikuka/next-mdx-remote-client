@@ -13,11 +13,13 @@ import type { EvaluateOptions, EvaluateProps, EvaluateResult, Modules } from "./
 // Keep the registry nested so Promise resolution cannot read an entry named "then".
 export type PrepareDependencies = (
   dependencies: readonly string[],
+  scopeWithVfileData?: EvaluateOptions["scope"],
 ) => Promise<{ modules: RuntimeModules }>;
 
 export function prepareRawMdxModules(
   entries: Modules,
-  { mdxOptions, parseFrontmatter, disableRuntimeCache }: EvaluateOptions,
+  { mdxOptions, parseFrontmatter, disableRuntimeCache, scope }: EvaluateOptions,
+  components: EvaluateProps["components"],
   evaluateDocument: (
     props: EvaluateProps & { options: EvaluateOptions },
     prepareDependencies: PrepareDependencies,
@@ -25,10 +27,14 @@ export function prepareRawMdxModules(
 ): PrepareDependencies {
   const prepared = Object.create(null) as Record<string, ModuleNamespace>;
   const active: string[] = [];
+  let inheritedScope: EvaluateOptions["scope"];
 
-  return async function prepareDependencies(dependencies) {
+  return async function prepareDependencies(dependencies, scopeWithVfileData) {
     // Leave invalid JavaScript inputs to the existing runtime registry validation.
     if (!isNamespaceObject(entries)) return { modules: entries as RuntimeModules };
+
+    // Capture the root bindings before any registry getter can alter the scope.
+    if (dependencies.length > 0) inheritedScope ??= { ...(scopeWithVfileData ?? scope) };
 
     const preloaded = new Map<PropertyKey, unknown>();
     for (const key of dependencies) {
@@ -68,7 +74,9 @@ export function prepareRawMdxModules(
         const result = await evaluateDocument(
           {
             source: entry,
+            components,
             options: {
+              scope: { ...inheritedScope },
               parseFrontmatter,
               disableRuntimeCache,
               mdxOptions: { ...mdxOptions, baseUrl: key },

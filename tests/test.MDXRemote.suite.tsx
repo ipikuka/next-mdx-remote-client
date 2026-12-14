@@ -293,7 +293,9 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
     test("debug compiled source", async () => {
       const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
-      const result = await compile(new VFile("Hi"));
+      const result = await compile(new VFile("Hi"), {
+        mdxOptions: { providerImportSource: "#" },
+      });
 
       await renderMDXRemote({ source: "Hi", options: { debug: { compiledSource: true } } });
 

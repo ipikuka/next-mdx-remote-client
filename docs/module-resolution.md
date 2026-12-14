@@ -573,7 +573,7 @@ This article is provided for **informational purposes only**.
 **`content/partials/Note.mdx`**
 
 ```mdx
-**Please note:** {notice}
+**Please note:** {props.text}
 ```
 
 > [!IMPORTANT]

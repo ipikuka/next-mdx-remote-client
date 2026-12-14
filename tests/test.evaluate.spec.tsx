@@ -361,7 +361,9 @@ describe("evaluate", () => {
   test("debug compiled source", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    const result = await compile(new VFile("Hi"));
+    const result = await compile(new VFile("Hi"), {
+      mdxOptions: { providerImportSource: "#" },
+    });
 
     await evaluate({
       source: "Hi",

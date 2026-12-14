@@ -25,6 +25,7 @@ export async function evaluateWithModuleResolution<
   const prepareDependencies = prepareRawMdxModules(
     modules,
     props.options,
+    props.components,
     nativeFallback
       ? (child, prepare) => evaluateDocument(child, prepare, true)
       : evaluateDocument,
@@ -62,7 +63,7 @@ async function evaluateDocument<
 
   try {
     const { compiledSource, staticDependencies } = await compile(vfile, {
-      mdxOptions,
+      mdxOptions: { ...mdxOptions, providerImportSource: "#" },
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
@@ -75,19 +76,24 @@ async function evaluateDocument<
     const code = String(compiledSource);
     if (staticDependencies.length > 0) assertRuntimeScope(scope);
 
-    const { modules } = await prepareDependencies(staticDependencies);
+    const { modules } = await prepareDependencies(
+      staticDependencies,
+      vfileDataIntoScope ? scope : undefined,
+    );
 
+    const useMDXComponents = () => components;
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
     const { Content, mod } = disableImports
       ? runSync(code, {
           modules,
+          mdxOptions: { useMDXComponents },
           frontmatter,
           scope,
           disableRuntimeCache,
         })
       : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(code, {
           modules,
-          mdxOptions: { baseUrl },
+          mdxOptions: { baseUrl, useMDXComponents },
           frontmatter,
           scope,
           disableRuntimeCache,

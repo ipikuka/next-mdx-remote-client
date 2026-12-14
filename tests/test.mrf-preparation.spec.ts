@@ -127,7 +127,7 @@ export default function Layout({ children }) { return <aside>{children}</aside>;
   expect(result.scope.label).toBe("Root scope");
   expect(result.mod.details).toEqual({
     title: "Child frontmatter",
-    label: "undefined",
+    label: "string",
     base: childUrl,
   });
   expect(result.mod.default).toBe(result.content.type);
