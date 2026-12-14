@@ -135,12 +135,16 @@ With Next.js 16.5.1's bundled Webpack, registry misses in a Server Component use
 
 ## Use raw and precompiled MDX together
 
-Keep raw files in `content/partials/`. Put precompiled MDX for the client and its server render in `content/compiled/`, and MDX imported into App Router Server Components in `content/compiled-rsc/`. The files can reuse the same content and nested imports. Follow the main tutorial's [precompiled MDX setup](module-resolution.md#first-way-register-precompiled-mdx-namespaces-via-nextmdx) to install `@next/mdx` and add the App Router `mdx-components.tsx` provider. Replace the raw-only config above with this complete config for all three directories.
+Keep raw files in `content/partials/`. Put precompiled MDX for the client and its server render in `content/compiled/`, and MDX imported into App Router Server Components in `content/compiled-rsc/`. The files can reuse the same content and nested imports. Follow the main tutorial's [precompiled MDX setup](module-resolution.md#first-way-register-precompiled-mdx-namespaces-via-nextmdx) to install the loader and plugins and add the shared component mapping and `mdx-components.tsx`.
+
+In the Webpack config below, import the plugin functions in `next.config.mjs` and pass them to `@next/mdx`. This config replaces the raw-only config above and preserves the separate rules for all three directories. [Next.js remark and rehype plugins](https://nextjs.org/docs/app/guides/mdx#remark-and-rehype-plugins)
 
 ```js
 // next.config.mjs
 import { fileURLToPath } from "node:url";
 import createMDX from "@next/mdx";
+import remarkGfm from "remark-gfm";
+import rehypeSlug from "rehype-slug";
 
 const partialsDirectory = fileURLToPath(new URL("./content/partials/", import.meta.url));
 const rscDirectory = fileURLToPath(new URL("./content/compiled-rsc/", import.meta.url));
@@ -168,9 +172,15 @@ const nextConfig = {
 
 export default createMDX({
   extension: /(?:^|[\\/])content[\\/]compiled(?:-rsc)?[\\/].+\.mdx$/,
+  options: {
+    remarkPlugins: [remarkGfm],
+    rehypePlugins: [rehypeSlug],
+  },
 })(nextConfig);
 ```
 
-With the default `@next/mdx` loader options, precompiled MDX rendered in an App Router Server Component failed in development with `Cannot read properties of undefined (reading 'recentlyCreatedOwnerStacks')`. Rendering the imported component directly, without NMRC, produced the same error. In this Next.js/Webpack setup, the generated JSX resolved to React's default package entry. The scoped `react-server` condition selects the server entry for imports from the RSC-only MDX files and `"..."` keeps the existing conditions. This is a workaround for the tested Next.js/Webpack versions. NMRC itself uses the same namespace registry in either case. [Webpack rule resolution](https://webpack.js.org/configuration/module/#ruleresolve)
+The loader applies these plugins to precompiled MDX, and `mdx-components.tsx` supplies its component mapping. Configure the same plugin functions in NMRC's `mdxOptions` for the article, using `MDXRemote` or `serialize` as appropriate. Pass the same shared mapping when rendering with NMRC. For [raw partials prepared by NMRC in RSC](module-resolution.md#second-way-register-raw-mdx-source-in-rsc), the root's plugins apply to each raw document, and you pass the component mapping explicitly through the partials' props. The Webpack `asset/source` rule supplies the source strings.
 
-The scoped configuration passed development and production for raw MDX, precompiled RSC MDX, and precompiled CSR MDX. The tests covered the App Router and Pages Router CSR patterns with logical keys. Register precompiled MDX as a namespace through `import * as ...`, following the main tutorial. Default precompiled RSC configuration was tested in development only. Edge runtime execution was outside the test.
+Without the scoped `react-server` rule, precompiled MDX rendered in an App Router Server Component failed in development with `Cannot read properties of undefined (reading 'recentlyCreatedOwnerStacks')`. Rendering the imported component directly, without NMRC, produced the same error. In this Next.js/Webpack setup, the generated JSX resolved to React's default package entry. The scoped `react-server` condition selects the server entry for imports from the RSC-only MDX files and `"..."` keeps the existing conditions. This is a workaround for the tested Next.js/Webpack versions. NMRC itself uses the same namespace registry in either case. [Webpack rule resolution](https://webpack.js.org/configuration/module/#ruleresolve)
+
+The directory and resolve rules were verified in development and production for raw MDX, precompiled RSC MDX, and precompiled CSR MDX. The tests covered the App Router and Pages Router CSR patterns with logical keys. The plugin options above follow the loader's Webpack API. Register precompiled MDX as a namespace through `import * as ...`, following the main tutorial. The unscoped RSC setup was tested in development only. Edge runtime execution was outside the test.

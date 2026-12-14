@@ -421,7 +421,8 @@ my-project/
 │       └── [slug]/
 │           └── page.tsx
 ├── components/
-│   └── Button.tsx
+│   ├── Button.tsx
+│   └── mdx.tsx
 ├── content/
 │   ├── articles/
 │   │   ├── article-1.mdx
@@ -435,6 +436,7 @@ my-project/
 │       ├── banner.png
 │       └── cover.png
 ├── next.config.mjs
+├── mdx-components.tsx
 └── package.json
 ```
 
@@ -479,143 +481,362 @@ The import paths in the TypeScript page are relative to the page. The paths insi
 
 ### Create and import reusable MDX documents
 
-Add these three files under `content/partials/`. `Intro.mdx` and `Disclaimer.mdx` both use the same `Note.mdx`.
+An MDX document can import another MDX document just like any other module. This makes it possible to split large documents into smaller, reusable parts and share those parts across multiple documents.
 
-**`Intro.mdx`**
+Consider the following content structure:
 
-```mdx
-import Note from "./Note.mdx";
-
-Welcome to the article.
-
-<Note />
+```text
+content/
+├── articles/
+│   └── article-1.mdx
+└── partials/
+    ├── Introduction.mdx
+    ├── Disclaimer.mdx
+    └── Note.mdx
 ```
 
-**`Disclaimer.mdx`**
+The article imports both `Introduction.mdx` and `Disclaimer.mdx`, and both partials import the same `Note.mdx`.
 
-```mdx
-import Note from "./Note.mdx";
-
-For reference only.
-
-<Note />
+```text
+                article-1.mdx
+                 /         \
+                /           \
+      Introduction.mdx   Disclaimer.mdx
+                \           /
+                 \         /
+                   Note.mdx
 ```
 
-**`Note.mdx`**
+NMRC compiles the article source at runtime. There are **three ways** to supply the reusable MDX modules:
 
-```mdx
-Updates are posted here.
-```
+- Register precompiled MDX namespaces via `@next/mdx`.
+- Register raw MDX source strings and let NMRC prepare their dependencies.
+- Evaluate the reusable MDX documents manually and register their resulting module namespaces.
 
-Start `content/articles/article-1.mdx` with both partials.
-
-```mdx
-import Intro from "../partials/Intro.mdx";
-import Disclaimer from "../partials/Disclaimer.mdx";
-
-# My first article
-
-<Intro />
-
-Article content.
-
-<Disclaimer />
-```
-
-A second article can use only the introduction. Save this as `content/articles/article-2.mdx`.
-
-```mdx
-import Intro from "../partials/Intro.mdx";
-
-# My second article
-
-<Intro />
-
-This article shares the introduction.
-```
-
-The application now has **two ways** to supply those same partials.
+All three approaches use the same module resolution rules, but they differ in when and how the reusable documents are compiled, evaluated, and configured.
 
 ### First way: Register precompiled MDX namespaces via `@next/mdx`
 
-Install `@next/mdx`, `@mdx-js/loader`, `@mdx-js/react`, and `@types/mdx` in the application. The partials under `content/` are imported as modules, so keep the default `pageExtensions`. The configuration below is for Turbopack. The [Webpack setup](module-resolution-webpack.md#use-raw-and-precompiled-mdx-together) documents the verified RSC loader configuration. [Next.js MDX setup](https://nextjs.org/docs/app/guides/mdx)
+In this approach, Next.js compiles the reusable MDX documents through its bundler (`@next/mdx`), while NMRC compiles and evaluates the article source at runtime.
 
-```js
-// next.config.mjs for the precompiled approach
-import createMDX from "@next/mdx";
+The two compilation pipelines are independent. The precompiled documents use their own loader configuration and receive runtime values through ordinary React component props.
 
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  // Your existing Next.js options, no need to set "pageExtensions"
-};
+#### Create the MDX documents
 
-const withMDX = createMDX({});
+**`content/articles/article-1.mdx`**
 
-export default withMDX(nextConfig);
+```mdx
+---
+title: Understanding module resolution in MDX
+---
+
+import Introduction from "../partials/Introduction.mdx";
+import Disclaimer from "../partials/Disclaimer.mdx";
+
+# {frontmatter.title}
+
+<Introduction author={author} />
+
+## Article content
+
+This article is marked as <Badge>Featured</Badge>.
+
+The article is about **module resolution**.
+
+<Disclaimer notice={notice} />
 ```
 
-If you have no additional Next.js options, use this shorter configuration:
+**`content/partials/Introduction.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+export const note = "Read the entire article for more details.";
+
+Written by **{props.author}** and badged with <Badge>Author</Badge>.
+
+<Note text={note} />
+```
+
+**`content/partials/Disclaimer.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+## Disclaimer
+
+This article is provided for **informational purposes only**.
+
+<Note text={props.notice} />
+```
+
+**`content/partials/Note.mdx`**
+
+```mdx
+**Please note:** {notice}
+```
+
+> [!IMPORTANT]
+> Unlike NMRC, **`@next/mdx` does not provide a runtime scope-injection mechanism.**
+>
+> A precompiled MDX component receives values through ordinary React props, its own module declarations, or its imports.
+>
+> The `author` and `notice` identifiers are provided to the article through NMRC's `scope` option and passed explicitly to the precompiled partials as props.
+
+#### Install and configure the MDX loader
+
+Install the Next.js MDX loader and the plugins in the application.
+
+```bash
+npm install @next/mdx @mdx-js/loader @mdx-js/react remark-gfm rehype-slug
+npm install -D @types/mdx
+```
+
+The partials under `content/` are imported as modules, so there is no need to change the default `pageExtensions`.
+
+For Turbopack, pass plugin package names to `@next/mdx`. If you use Webpack, follow the [Webpack configuration](module-resolution-webpack.md#use-raw-and-precompiled-mdx-together).
+
+See also [Next.js MDX plugins with Turbopack](https://nextjs.org/docs/app/guides/mdx#using-plugins-with-turbopack).
 
 ```js
 // next.config.mjs
 import createMDX from "@next/mdx";
 
-export default createMDX()({});
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Your existing Next.js options.
+};
+
+const withMDX = createMDX({
+  options: {
+    remarkPlugins: ["remark-gfm"],
+    rehypePlugins: ["rehype-slug"],
+  },
+});
+
+export default withMDX(nextConfig);
 ```
+
+#### Define the component mapping
+
+Create a component mapping that can be used by both NMRC and Next.js.
+
+```tsx
+// components/mdx.tsx
+import type { ReactNode } from "react";
+import type { MDXComponents } from "mdx/types";
+
+function Badge({ children }: { children: ReactNode }) {
+  return <span style={{ color: "purple" }}>{children}</span>;
+}
+
+export const components: MDXComponents = {
+  Badge,
+  h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
+  h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
+};
+```
+
+Forwarding the heading props preserves the IDs generated by `rehype-slug`.
 
 Add the required App Router `mdx-components.tsx` file at the project root.
 
 ```tsx
 // mdx-components.tsx
 import type { MDXComponents } from "mdx/types";
+import { components } from "@/components/mdx";
 
 export function useMDXComponents(): MDXComponents {
-  return {}; // empty object
+  return components;
 }
 ```
 
-From `app/articles/[slug]/page.tsx`, register the partials imported directly by the article. The bundler resolves their nested imports, so `Note.mdx` is already available to them.
+Next.js uses this mapping for its loader-compiled MDX documents, including `Note.mdx` when it is imported by another precompiled partial.
+
+An empty `useMDXComponents()` mapping is also valid if you do not need any component overrides.
+
+#### Register and render the precompiled modules
+
+Import the partials as module namespaces in the application and register them under their logical URL keys.
 
 ```tsx
+// In app/articles/[slug]/page.tsx
 import { MDXRemote } from "next-mdx-remote-client/rsc";
+import remarkGfm from "remark-gfm";
+import rehypeSlug from "rehype-slug";
 
-import * as IntroModule from "../../../content/partials/Intro.mdx";
-import * as DisclaimerModule from "../../../content/partials/Disclaimer.mdx";
+import { components } from "@/components/mdx";
+import * as IntroductionModule from "@/content/partials/Introduction.mdx";
+import * as DisclaimerModule from "@/content/partials/Disclaimer.mdx";
 
 const modules = {
-  "https://example.com/content/partials/Intro.mdx": IntroModule,
+  "https://example.com/content/partials/Introduction.mdx": IntroductionModule,
   "https://example.com/content/partials/Disclaimer.mdx": DisclaimerModule,
 };
 
-export function Article({ source }: { source: string }) {
+function Article({ source }: { source: string }) {
   const baseUrl = "https://example.com/content/articles/article-1.mdx";
-  return <MDXRemote source={source} options={{ modules, mdxOptions: { baseUrl } }} />;
+
+  return (
+    <MDXRemote
+      source={source}
+      components={components}
+      options={{
+        modules,
+        parseFrontmatter: true,
+        scope: {
+          author: "ipikuka",
+          notice: "The information may change over time.",
+        },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeSlug],
+        },
+      }}
+    />
+  );
 }
 ```
 
-NMRC compiles the article source. The precompiled namespaces already expose a default component and any explicit named exports. Register an imported MDX layout the same way.
+There is no need to register `Note.mdx` separately. The bundler resolves the nested imports of the precompiled modules.
+
+The precompiled namespaces expose the default MDX component and any explicit named exports. An imported MDX layout can be registered in the same way.
+
+> [!IMPORTANT]
+> Next.js compiles the precompiled partials. NMRC compiles the article and consumes the partials' JavaScript exports as supplied.
+>
+> The remark, rehype, and recma plugins passed to `MDXRemote` do not recompile or configure the precompiled modules. Similarly, NMRC's runtime scope and component mapping are not automatically injected into those modules.
+>
+> For consistent rendering, configure equivalent plugins in both compilation pipelines where supported, and reuse the same component mapping in `MDXRemote` and `mdx-components.tsx`.
 
 ### Second way: Register raw MDX source in RSC
 
-To let NMRC compile the partials, supply their raw source strings. **This approach does not require `@next/mdx`**. Keep the logical keys from the precompiled example and add `Note.mdx` for the nested imports NMRC will resolve.
+In this approach, NMRC compiles and evaluates both the article and its reusable MDX dependencies at runtime.
+
+Instead of registering precompiled module namespaces, supply the original MDX source strings in the `modules` registry.
+
+Reachable raw MDX modules inherit the root evaluation's scope, component mapping, and MDX compilation options. Each document still has its own module namespace, frontmatter, and base URL.
+
+#### Create the MDX documents
+
+**`content/articles/article-1.mdx`**
+
+```mdx
+---
+title: Understanding module resolution in MDX
+---
+
+import Introduction from "../partials/Introduction.mdx";
+import Disclaimer from "../partials/Disclaimer.mdx";
+
+# {frontmatter.title}
+
+<Introduction />
+
+## Article content
+
+This article is marked as <Badge>Featured</Badge>.
+
+The article is about **module resolution**.
+
+<Disclaimer />
+```
+
+**`content/partials/Introduction.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+Written by **{author}** and badged with <Badge>Author</Badge>.
+
+<Note />
+```
+
+**`content/partials/Disclaimer.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+## Disclaimer
+
+This article is provided for **informational purposes only**.
+
+<Note />
+```
+
+**`content/partials/Note.mdx`**
+
+```mdx
+**Please note:** {notice}
+```
+
+Notice that the partials use the `author` and `notice` identifiers directly.
+
+There is no need to forward the scope values or the component mapping through React props at every level of the dependency graph.
+
+Ordinary React props are still supported when you need to pass document-specific or invocation-specific values.
+
+#### Install the plugins
+
+This approach does not require `@next/mdx`, `@mdx-js/loader`, or `mdx-components.tsx`.
+
+Install the plugins used by NMRC:
+
+```bash
+npm install remark-gfm rehype-slug
+```
+
+`remark-gfm` adds GitHub Flavored Markdown support, and `rehype-slug` generates IDs for headings.
+
+#### Define the component mapping
 
 ```tsx
+// components/mdx.tsx
+import type { ReactNode } from "react";
+import type { MDXComponents } from "mdx/types";
+
+function Badge({ children }: { children: ReactNode }) {
+  return <span style={{ color: "purple" }}>{children}</span>;
+}
+
+export const components: MDXComponents = {
+  Badge,
+  h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
+  h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
+};
+```
+
+#### Register and render the raw MDX modules
+
+Read the article and its reusable partials as raw source strings.
+
+```tsx
+// In app/articles/[slug]/page.tsx
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { MDXRemote } from "next-mdx-remote-client/rsc";
+import remarkGfm from "remark-gfm";
+import rehypeSlug from "rehype-slug";
 
-export async function Article() {
-  const [source, introSource, disclaimerSource, noteSource] = await Promise.all(
-    [
-      "articles/article-1.mdx",
-      "partials/Intro.mdx",
-      "partials/Disclaimer.mdx",
-      "partials/Note.mdx",
-    ].map((path) => readFile(join(process.cwd(), "content", path), "utf8")),
-  );
+import { components } from "@/components/mdx";
 
-  const partialModules = {
-    "https://example.com/content/partials/Intro.mdx": introSource,
+async function Article() {
+  const [source, introductionSource, disclaimerSource, noteSource] =
+    await Promise.all(
+      [
+        "articles/article-1.mdx",
+        "partials/Introduction.mdx",
+        "partials/Disclaimer.mdx",
+        "partials/Note.mdx",
+      ].map((path) =>
+        readFile(join(process.cwd(), "content", path), "utf8"),
+      ),
+    );
+
+  const modules = {
+    "https://example.com/content/partials/Introduction.mdx": introductionSource,
     "https://example.com/content/partials/Disclaimer.mdx": disclaimerSource,
     "https://example.com/content/partials/Note.mdx": noteSource,
   };
@@ -623,20 +844,504 @@ export async function Article() {
   return (
     <MDXRemote
       source={source}
+      components={components}
       options={{
-        modules: partialModules,
-        mdxOptions: { baseUrl: "https://example.com/content/articles/article-1.mdx" },
+        modules,
+        parseFrontmatter: true,
+        scope: {
+          author: "ipikuka",
+          notice: "The information may change over time.",
+        },
+        mdxOptions: {
+          baseUrl: "https://example.com/content/articles/article-1.mdx",
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeSlug],
+        },
       }}
     />
   );
 }
 ```
 
-A CMS can supply the same strings under the same keys. For file URLs, use `pathToFileURL()` for both the article base and each raw partial key. See [the filesystem approach](#b-derive-a-url-from-a-filesystem-path).
+Unlike the first approach, `Note.mdx` must also be registered because NMRC, rather than the application bundler, resolves its imports.
 
-For each evaluation, NMRC compiles and initializes only the raw modules reachable through static imports. In the first article, both partials share the same `Note.mdx` namespace. Its module initializes once, and each `<Note />` renders where it appears. The second article can use the same registry and leaves `Disclaimer.mdx` unprepared. Cycles report the chain of document URLs.
+A CMS, database, or another content source can supply the same MDX strings under the same registry keys.
 
-Raw modules share the root's `mdxOptions` and use their own registry keys as `baseUrl`. Each used raw key must be a canonical absolute URL. This lets `Intro.mdx` resolve `./Note.mdx` and its own asset imports. Pass root scope values as props when a child needs them, and use `<Intro components={props.components} />` to forward component overrides. With `parseFrontmatter` enabled, use an explicit export to share frontmatter with another document.
+For file URLs, use `pathToFileURL()` for both the article's base URL and each raw partial key. See [the filesystem approach](#b-derive-a-url-from-a-filesystem-path).
+
+#### How raw MDX module preparation works
+
+For each root evaluation, NMRC discovers and prepares the raw MDX modules reachable through static imports.
+
+In this example:
+
+- `Introduction.mdx` and `Disclaimer.mdx` are prepared as dependencies of `article-1.mdx`.
+- Both partials resolve `./Note.mdx` to the same canonical registry key.
+- `Note.mdx` is prepared once within the evaluation and its module namespace is shared.
+- Each `<Note />` renders independently wherever it appears.
+- Unreachable raw MDX modules are not compiled or evaluated.
+- Circular dependencies are reported with their document URL chain.
+
+Each reachable raw MDX module inherits the root's MDX compilation options, including the remark, rehype, and recma plugin lists.
+
+Its `baseUrl`, however, is set to its own canonical absolute registry key. This allows relative imports to resolve from the importing document rather than from the root article.
+
+Each raw MDX document also receives the root evaluation's scope and component mapping.
+
+The scope is available directly through its identifiers, while the component mapping is available without explicitly forwarding `props.components`.
+
+Explicit component props can still override the inherited component mapping.
+
+> [!NOTE]
+> Scope inheritance does not merge the documents into a single JavaScript module.
+>
+> Each document retains its own frontmatter, module declarations, imports, exports, and execution scope. A locally declared value in one document does not automatically become a scope value in another document.
+>
+> Share document-specific values through explicit imports, exports, or React props.
+
+### Third way: Register manually evaluated MDX namespaces
+
+In this approach, the application compiles and evaluates the reusable MDX documents explicitly by calling NMRC's `evaluate` function.
+
+The resulting module namespaces are then registered for use by the article.
+
+This approach does not require `@next/mdx`, and it does not rely on automatic raw MDX dependency preparation.
+
+It gives the application direct control over when and how each reusable MDX document is evaluated.
+
+#### Create the MDX documents
+
+**`content/articles/article-1.mdx`**
+
+```mdx
+---
+title: Understanding module resolution in MDX
+---
+
+import Introduction from "../partials/Introduction.mdx";
+import Disclaimer from "../partials/Disclaimer.mdx";
+
+# {frontmatter.title}
+
+<Introduction />
+
+## Article content
+
+This article is marked as <Badge>Featured</Badge>.
+
+The article is about **module resolution**.
+
+<Disclaimer />
+```
+
+**`content/partials/Introduction.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+Written by **{author}** and badged with <Badge>Author</Badge>.
+
+<Note />
+```
+
+**`content/partials/Disclaimer.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+## Disclaimer
+
+This article is provided for **informational purposes only**.
+
+<Note />
+```
+
+**`content/partials/Note.mdx`**
+
+```mdx
+**Please note:** {notice}
+```
+
+#### Install the plugins
+
+```bash
+npm install remark-gfm rehype-slug
+```
+
+The same plugins can be supplied to each `evaluate` call and to the root article.
+
+#### Define the component mapping
+
+```tsx
+// components/mdx.tsx
+import type { ReactNode } from "react";
+import type { MDXComponents } from "mdx/types";
+
+function Badge({ children }: { children: ReactNode }) {
+  return <span style={{ color: "purple" }}>{children}</span>;
+}
+
+export const components: MDXComponents = {
+  Badge,
+  h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
+  h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
+};
+```
+
+#### Evaluate and register the MDX modules
+
+Evaluate the partials in dependency order.
+
+Since both `Introduction.mdx` and `Disclaimer.mdx` import `Note.mdx`, evaluate and register `Note.mdx` first.
+
+```tsx
+// In app/articles/[slug]/page.tsx
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
+import remarkGfm from "remark-gfm";
+import rehypeSlug from "rehype-slug";
+
+import { components } from "@/components/mdx";
+
+const partialPaths = [
+  "Note.mdx",
+  "Introduction.mdx",
+  "Disclaimer.mdx",
+];
+
+async function Article() {
+  const modules: Record<string, Record<string, unknown>> = {};
+
+  for (const filename of partialPaths) {
+    const source = await readFile(
+      join(process.cwd(), "content/partials", filename),
+      "utf8",
+    );
+
+    const baseUrl = `https://example.com/content/partials/${filename}`;
+
+    const result = await evaluate({
+      source,
+      components,
+      options: {
+        modules,
+        parseFrontmatter: true,
+        scope: {
+          author: "ipikuka",
+          notice: "The information may change over time.",
+        },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeSlug],
+        },
+      },
+    });
+
+    if (result.error) throw result.error;
+
+    modules[baseUrl] = result.mod;
+  }
+
+  const source = await readFile(
+    join(process.cwd(), "content/articles/article-1.mdx"),
+    "utf8",
+  );
+
+  return (
+    <MDXRemote
+      source={source}
+      components={components}
+      options={{
+        modules,
+        parseFrontmatter: true,
+        scope: {
+          author: "ipikuka",
+          notice: "The information may change over time.",
+        },
+        mdxOptions: {
+          baseUrl: "https://example.com/content/articles/article-1.mdx",
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeSlug],
+        },
+      }}
+    />
+  );
+}
+```
+
+The registry is populated incrementally:
+
+```text
+1. Evaluate Note.mdx
+   └── Register Note.mdx
+
+2. Evaluate Introduction.mdx
+   ├── Resolve Note.mdx from the registry
+   └── Register Introduction.mdx
+
+3. Evaluate Disclaimer.mdx
+   ├── Resolve Note.mdx from the registry
+   └── Register Disclaimer.mdx
+
+4. Evaluate and render article-1.mdx
+   ├── Resolve Introduction.mdx from the registry
+   └── Resolve Disclaimer.mdx from the registry
+```
+
+Each `evaluate` call produces a module namespace containing the compiled default MDX component and any explicit named exports.
+
+The supplied scope values are available to that evaluated module. The component mapping is also available to its compiled MDX component without requiring an additional component wrapper.
+
+Registering the result is therefore as simple as:
+
+```ts
+modules[baseUrl] = result.mod;
+```
+
+There is no need to extract the default export or reconstruct the module namespace.
+
+When the article imports one of these modules, NMRC consumes its already evaluated JavaScript exports rather than compiling the MDX source again.
+
+#### Use the evaluated MDX component directly
+
+The `evaluate` function provides both a ready-to-render React element and the complete module namespace.
+
+```tsx
+const result = await evaluate({
+  source,
+  components,
+});
+
+if (result.error) throw result.error;
+```
+
+You can render the ready-to-use element:
+
+```tsx
+return result.content;
+```
+
+Alternatively, you can render the compiled MDX component from the module namespace:
+
+```tsx
+const Content = result.mod.default!;
+
+return <Content />;
+```
+
+The component uses the mapping supplied during its evaluation.
+
+You can also pass additional or overriding components explicitly:
+
+```tsx
+return <Content components={{ Badge: CustomBadge }} />;
+```
+
+The explicit component mapping takes precedence over the evaluation's default mapping for matching entries.
+
+The same compiled component supports all these usage patterns.
+
+#### Preserve and consume named exports
+
+An evaluated MDX document is a module, not just a React component.
+
+For example, a reusable MDX document may contain:
+
+```mdx
+export const version = "1.0";
+
+export function calculate(n) {
+  return n * 2;
+}
+
+<Badge>Featured</Badge>
+```
+
+The resulting namespace contains the default MDX component as well as the `version` and `calculate` exports.
+
+After registering the namespace, another MDX document can import any of them:
+
+```mdx
+import Introduction, { version, calculate } from "../partials/Introduction.mdx";
+
+<Introduction />
+
+Version: {version}
+
+Result: {calculate(5)}
+```
+
+Registering only the default component would make the other exports unavailable. Registering `result.mod` preserves the complete module.
+
+#### Control evaluation and reuse
+
+Manually evaluating MDX documents is useful when the application needs to:
+
+- Supply different scope values to individual documents.
+- Use different component mappings or compilation plugins for different documents.
+- Control the order and timing of module evaluation.
+- Prepare module namespaces before evaluating a consuming document.
+- Reuse previously evaluated namespaces across compatible evaluations.
+
+Reusing an evaluated namespace is different from reusing NMRC's runtime function cache.
+
+The runtime function cache reuses constructed JavaScript functions while allowing each execution to receive its own runtime values.
+
+An already evaluated namespace, on the other hand, retains the values and component mapping associated with that evaluation.
+
+> [!CAUTION]
+> Only reuse evaluated module namespaces when their evaluation inputs and lifetime are compatible.
+>
+> Do not share namespaces containing request-specific or user-specific scope values across unrelated requests.
+>
+> The application's responsibility for managing evaluated namespace reuse is independent of NMRC's internal runtime function cache.
+
+### Compare the three approaches
+
+All three approaches allow an MDX document to import another MDX document using the same import syntax and module registry keys.
+
+The main difference is who prepares the reusable modules and when that preparation takes place.
+
+| Feature | First way: Precompiled MDX | Second way: Raw MDX | Third way: Evaluated MDX |
+| :--- | :--- | :--- | :--- |
+| Registry value | Module namespace | MDX source string | `result.mod` |
+| Partial compilation | Next.js MDX loader | NMRC | NMRC |
+| Compilation time | Bundler compilation time | Runtime | Application-controlled runtime |
+| Partial evaluation | Application module system | Automatic dependency preparation | Explicit `evaluate` calls |
+| Root article compilation | NMRC | NMRC | NMRC |
+| Nested dependency resolution | Application bundler | NMRC | NMRC using prepared namespaces |
+| Dependency preparation order | Bundler-managed | Automatically determined | Application-managed |
+| `@next/mdx` required | Yes | No | No |
+| `mdx-components.tsx` required | Yes | No | No |
+| Scope injection into partials | No | Yes, inherited | Yes, supplied per evaluation |
+| Component mapping | Next.js mapping and props | Inherited from root evaluation | Supplied per evaluation |
+| Compilation plugins | Configured in the loader | Inherited from root evaluation | Configured per evaluation |
+| Default MDX export | Supported | Supported | Supported |
+| Named exports | Supported | Supported | Supported |
+| React component props | Supported | Supported | Supported |
+| Raw content from CMS or database | Not directly through the loader | Supported | Supported |
+| Explicit control over each partial's evaluation | Limited | Automatic | Full |
+| Automatic preparation of reachable raw dependencies | Not applicable | Yes | No, in the namespace-only approach |
+| Reuse of evaluated namespaces | Application module system | Within the root evaluation | Application-managed |
+
+### Compare how values reach the reusable documents
+
+The distinction between scope values, component mappings, module exports, and React props is important when composing MDX documents.
+
+| Value source | First way | Second way | Third way |
+| :--- | :--- | :--- | :--- |
+| Root `scope` values | Passed explicitly as props | Automatically inherited | Supplied to each `evaluate` call |
+| Root component mapping | Not automatically injected | Automatically inherited | Supplied to each `evaluate` call |
+| Explicit React props | Available | Available | Available |
+| Local module declarations | Available | Available | Available |
+| Imported named exports | Available | Available | Available |
+| Document frontmatter | Loader-specific configuration | Parsed independently by NMRC | Parsed independently by NMRC |
+
+In all three approaches, an imported document retains its own module-level declarations.
+
+Values exported by one module become available to another module through explicit imports.
+
+#### Scope values and identifier collisions
+
+NMRC's `scope` option makes values available as JavaScript identifiers within an evaluated MDX document.
+
+The normal JavaScript identifier rules still apply.
+
+For example, consider the following scope:
+
+```ts
+scope: {
+  format: "Article format",
+},
+```
+
+If the MDX document also imports a binding named `format`, the two identifiers conflict:
+
+```mdx
+import { format } from "date-fns";
+```
+
+Use a standard JavaScript import alias to avoid the collision:
+
+```mdx
+import { format as formatDate } from "date-fns";
+
+Format: {format}
+
+Today is {formatDate(new Date(), "PPP")}.
+```
+
+The `format` identifier refers to the scope value, while `formatDate` refers to the imported function.
+
+NMRC does not automatically rename conflicting identifiers or change JavaScript binding precedence.
+
+The same rule applies to inherited scope values in raw MDX modules.
+
+### Document isolation and compilation plugins
+
+In all three approaches, each reusable MDX document is compiled as a separate document and produces its own module namespace.
+
+Importing another MDX document does not merge its syntax tree into the importing document's syntax tree.
+
+This distinction matters for document-level remark, rehype, and recma plugins.
+
+For example:
+
+- A table-of-contents plugin sees headings in the document currently being compiled.
+- `rehype-slug` generates IDs from headings in that document.
+- Frontmatter parsing applies to the current document.
+- Document-level metadata is generated independently.
+- Imported MDX components render later as React components.
+
+> [!NOTE]
+> Using equivalent plugins or inheriting the root's compilation options does not create a combined document AST.
+>
+> Headings rendered by imported MDX components are not automatically included in the importing document's AST-derived table of contents.
+>
+> If you need document-wide metadata covering multiple MDX modules, collect and combine that information explicitly.
+
+### Which approach should you use?
+
+**Use precompiled MDX namespaces** when the reusable documents are part of the application's source code and you want the Next.js bundler to compile and resolve them.
+
+This is a natural choice for application-owned MDX components, shared layouts, and reusable documents that change with application deployments.
+
+**Use raw MDX modules** when reusable content is loaded at runtime from files, a CMS, a database, or another content source, and you want NMRC to manage the reachable dependency graph automatically.
+
+This approach is particularly convenient when the imported documents share the same scope, component mapping, and compilation configuration.
+
+**Use manually evaluated MDX namespaces** when the application needs explicit control over individual module evaluation, including document-specific scope values, components, plugins, preparation order, and namespace reuse.
+
+This approach also makes it possible to prepare reusable MDX modules separately from the evaluation of the consuming document.
+
+### Mix the approaches
+
+The approaches are not mutually exclusive.
+
+The module registry can contain ordinary JavaScript namespaces, precompiled MDX namespaces, manually evaluated MDX namespaces, and raw MDX source strings at the same time.
+
+For example:
+
+```ts
+const modules = {
+  "https://example.com/content/partials/Introduction.mdx": IntroductionModule,
+  "https://example.com/content/partials/Disclaimer.mdx": disclaimerSource,
+  "https://example.com/content/partials/Note.mdx": evaluatedNote.mod,
+  "date-fns": DateFns,
+  "@/components/Button": ButtonModule,
+};
+```
+
+Each registry entry is consumed according to its value.
+
+Already compiled or evaluated namespaces are used as supplied, while reachable raw MDX source strings are prepared by NMRC.
+
+The scope and component mapping supplied to a root evaluation are inherited by its reachable raw MDX modules. They are not retroactively injected into module namespaces that have already been compiled or evaluated.
+
+This allows the application to choose the most appropriate preparation strategy for each reusable module without changing the MDX import syntax.
 
 ### Register image namespaces by hand
 
