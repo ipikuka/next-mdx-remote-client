@@ -1343,6 +1343,14 @@ The scope and component mapping supplied to a root evaluation are inherited by i
 
 This allows the application to choose the most appropriate preparation strategy for each reusable module without changing the MDX import syntax.
 
+> [!NOTE]
+> All three MDX composition approaches have been verified with
+> `next-mdx-remote-client@3.1.0-beta.4` in a Next.js 16.5.1 App
+> Router application using both Turbopack and Webpack production
+> builds, with JavaScript enabled and disabled.
+>
+> See the [consumer application](https://github.com/talatkuyuk/next-mdx-remote-client-consumers/tree/main/next16-app-router-module-resolution-and-import).
+
 ### Register image namespaces by hand
 
 With `logo.png`, `banner.png`, and `cover.png` under `content/assets/`, add these imports and image elements to `article-1.mdx`.

@@ -46,7 +46,14 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 
 - B01 covers on-demand loaders, including potential client-side loading. A custom loader also remains a research option and requires a separate decision.
 - B02 covers a possible shared core after maturity, subject to maintainer approval.
-- AST-based MDX composition remains a standalone Unified plugin research idea outside NMRC implementation stages. The historical B03 benchmark item is scheduled as MR7.
+- The historical B03 benchmark item is scheduled as MR7.
+
+## Composed MDX analysis
+
+- [MR18 final architecture contract](MR18-FINAL-CONTRACT.md) is approved. It defines the RSC opt-in, detached mutable analysis, document identity and root metadata commit. [MR18A–C](RESEARCH-INDEX.md) remain historical research.
+- [MR18D](STATUS.md#mr18d-composed-ast-implementation) implements the approved architecture and records the production checks. Maintainer review gates MR18E.
+- MR18E audits performance, memory and beta.4 regression behavior. Inspect production module and chunk graphs for active and inactive paths with Webpack and Turbopack.
+- MR18F verifies packed Next.js consumers, streaming, hydration and interoperability with the published `remark-flexible-toc` and `rehype-flexible-slug@1.0.0` packages. The companion packages remain independent of NMRC.
 
 ## Test priorities
 

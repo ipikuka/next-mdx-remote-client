@@ -9,6 +9,7 @@ import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
+import type { Composition } from "./composed-ast.js";
 import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Modules } from "./types.js";
 
@@ -19,6 +20,7 @@ export async function evaluateWithModuleResolution<
 >(
   props: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   modules: Modules,
+  composition?: Composition,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const { disableImports, nativeModuleImportFallback } = props.options;
   const nativeFallback = !disableImports && nativeModuleImportFallback !== false;
@@ -26,11 +28,17 @@ export async function evaluateWithModuleResolution<
     modules,
     props.options,
     props.components,
-    nativeFallback
-      ? (child, prepare) => evaluateDocument(child, prepare, true)
+    nativeFallback || composition
+      ? (child, prepare) => evaluateDocument(child, prepare, nativeFallback, composition)
       : evaluateDocument,
   );
-  return evaluateDocument<TFrontmatter, TScope>(props, prepareDependencies, nativeFallback);
+  return evaluateDocument<TFrontmatter, TScope>(
+    props,
+    prepareDependencies,
+    nativeFallback,
+    composition,
+    true,
+  );
 }
 
 /** Evaluates one document and optionally prepares its static registry dependencies. */
@@ -45,6 +53,8 @@ async function evaluateDocument<
   }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   prepareDependencies: PrepareDependencies,
   nativeFallback = false,
+  composition?: Composition,
+  isRoot = false,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
     mdxOptions = {},
@@ -68,6 +78,7 @@ async function evaluateDocument<
       disableImports,
       debugCompiledSource: debug?.compiledSource,
       nativeFallback,
+      observers: composition?.observe(vfile, baseUrl, isRoot),
     });
 
     if (vfileDataIntoScope)
@@ -80,6 +91,7 @@ async function evaluateDocument<
       staticDependencies,
       vfileDataIntoScope ? scope : undefined,
     );
+    if (composition && isRoot) await composition.finish(vfile, scope, vfileDataIntoScope);
 
     const useMDXComponents = () => components;
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error

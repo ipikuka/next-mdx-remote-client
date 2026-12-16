@@ -43,6 +43,8 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
     mdxOptions?: EvaluateMdxOptions;
     /** Enables module resolution when provided, including an empty registry. */
     modules?: Modules;
+    /** Enables static composed AST processing for plugins registered with inComposedAst(). */
+    enableComposedAst?: boolean;
     /**
      * Whether to fall back to native module imports when a module
      * is not registered in `modules`.

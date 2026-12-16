@@ -22,6 +22,18 @@ Opted-in RSC prepares raw MDX only when a static registry lookup reaches it. A u
 
 Successful `evaluate`, `hydrate` and ready lazy or async hydration results return the complete compiled MDX module in `mod`. Its `default` is the original compiled component and can be rendered with props and `components` or supplied to another document through `modules`. The result includes `default` with or without a registry. `content` retains the entry point’s component mapping and layout behavior. Error and pending results have an empty `mod`. Frontmatter remains separate unless the document explicitly exports one of its values.
 
+### RSC composed AST
+
+The experimental worktree implements the [maintainer-approved final contract](MR18-FINAL-CONTRACT.md). Published beta.4 predates this feature. The [MR18D implementation plan](MR18D-IMPLEMENTATION-PLAN.md) maps the source boundaries and release checks.
+
+- The RSC API uses `inComposedAst(plugin, options?)`, `enableComposedAst?: boolean` and `getNodeDocumentId(node): string | undefined`. An omitted target registers the original plugin in both phases. The only explicit target is `"only-composed-ast"`. Keep Unified options, tuples, duplicate behavior and relative order within each phase. Use one list of remark plugins.
+- Activation requires `enableComposedAst === true` and an effective composed registration. An active wrapper without activation reports `[composed ast in mdx] Using inComposedAst() requires enableComposedAst to be set to true.` Without active wrappers there is no composition-engine load, tree capture, clone or identity registration.
+- Capture ordinary transformed mdast within existing compilation. Native `structuredClone` detaches each occurrence after descriptor checks for getters, proxies and shared memory. Capture errors surface when a document contributes to analysis, after ordinary child processing. Expansion limits fail explicitly.
+- Build one mutable mdast in JSX occurrence order. Eligible raw default flow JSX may carry props and must have an empty authored body. The implementation checks source spans, HAST and final recma use sites, plus the surviving default binding. Ambiguous or opaque uses retain their authored nodes and children.
+- Register document identity on ordinary mdast and HAST nodes and composed copies through a private WeakMap. Child identity is its canonical registry key. Root identity is its canonical URL, its VFile path as supplied, or undefined. Document IDs stay outside node data, VFile data and scope.
+- Preserve beta.4 graph preparation, ordinary VFile injection, the pre-registry scope snapshot, child order and single compilation and initialization. After child execution, process the composed tree with a fresh root-facing VFile and metadata bag. Commit produced metadata after successful processing and inject selected fields before root execution. Composed values take precedence on colliding keys and shared aliases. Unchanged ordinary fields are applied once and children retain their ordinary snapshots.
+- Keep the analysis engine behind an active RSC dynamic import. Unified is a direct runtime dependency at the existing version range. Actual production chunk behavior is audited separately. The published `remark-flexible-toc` and `rehype-flexible-slug@1.0.0` packages are independent consumer choices.
+
 ### RSC hybrid resolution
 
 The RSC option `nativeModuleImportFallback?: boolean` applies to `evaluate` and `MDXRemote`. It is active when `modules !== undefined`, `!disableImports`, and `nativeModuleImportFallback !== false`. Serialization and all CSR entry points retain their existing contracts.

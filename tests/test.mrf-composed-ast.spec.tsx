@@ -1,0 +1,1112 @@
+/**
+ * Copyright (c) @talatkuyuk AKA @ipikuka
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+// @vitest-environment node
+import type { Program } from "estree-jsx";
+import type { Root as HastRoot } from "hast";
+import type { Root, RootContent } from "mdast";
+import type {} from "mdast-util-mdx";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Plugin } from "unified";
+import { VFile } from "vfile";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+
+import { serialize } from "../src/csr/serialize.js";
+import { visit } from "../src/lib/module-resolution/plugins/mdx-module-ast.js";
+import { evaluate, getNodeDocumentId, inComposedAst, MDXRemote } from "../src/rsc/index.js";
+import type { EvaluateProps } from "../src/rsc/types.js";
+
+declare module "unified" {
+  interface Settings {
+    fragment?: boolean;
+  }
+}
+declare module "mdast" {
+  interface RootData {
+    custom?: unknown;
+  }
+}
+
+const origin = "https://content.example/";
+const baseUrl = origin + "root.mdx";
+const childId = origin + "child.mdx";
+const leafId = origin + "leaf.mdx";
+const only = { target: "only-composed-ast" } as const;
+const content = (node: Root | RootContent): string =>
+  "value" in node && typeof node.value === "string"
+    ? node.value
+    : "children" in node
+      ? node.children.map(content).join("")
+      : "";
+
+async function evaluated(props: EvaluateProps) {
+  const result = await evaluate(props);
+  if (result.error) throw result.error;
+  return result;
+}
+
+function collect(sink: Root[]): Plugin<[], Root> {
+  return () => (tree) => {
+    sink.push(tree);
+  };
+}
+
+describe("composed remark plugin configuration", () => {
+  it("preserves original tuple types, processor settings, references and ordinary dependencies", async () => {
+    const events: string[] = [];
+    const option = { label: "X", ref: [] as Root[] };
+    const prefix: Plugin<[typeof option], Root> = function (config) {
+      events.push(`attach ${this.data("settings")?.fragment}`);
+      return (tree) => {
+        events.push("transform");
+        expect(config).toBe(option);
+        config.ref.push(tree);
+        const [heading] = tree.children;
+        if (heading.type === "heading")
+          heading.children.unshift({ type: "text", value: config.label });
+      };
+    };
+    const wrapped = inComposedAst(prefix, {});
+    expectTypeOf(wrapped).toEqualTypeOf<typeof prefix>();
+    const ordinary: Plugin<[], Root> = () => (tree) => {
+      events.push(`ordinary ${content(tree)}`);
+    };
+    const inspect: Plugin<[], Root> = () => async (tree, file) => {
+      await Promise.resolve();
+      file.data.summary = content(tree);
+    };
+    const tuple: [typeof wrapped, typeof option] = [wrapped, option];
+    const remarkPlugins = [
+      { settings: { fragment: true }, plugins: [tuple] },
+      ordinary,
+      inComposedAst(inspect, only),
+    ];
+    const result = await evaluated({
+      source: "# Title",
+      options: {
+        enableComposedAst: true,
+        vfileDataIntoScope: "summary",
+        mdxOptions: { remarkPlugins },
+      },
+    });
+    expect(events).toEqual([
+      "attach true",
+      "transform",
+      "ordinary XTitle",
+      "attach true",
+      "transform",
+    ]);
+    expect(option.ref[0]).not.toBe(option.ref[1]);
+    expect(result.scope.summary).toBe("XXTitle");
+    expect(renderToStaticMarkup(result.content)).toBe("<h1>XTitle</h1>");
+    expect(tuple).toEqual([wrapped, option]);
+    const unwrapped = await evaluated({
+      source: "# Title",
+      options: {
+        mdxOptions: {
+          remarkPlugins: [
+            { settings: { fragment: true }, plugins: [[prefix, option]] },
+            ordinary,
+          ],
+        },
+      },
+    });
+    expect(renderToStaticMarkup(unwrapped.content)).toBe(renderToStaticMarkup(result.content));
+  });
+
+  it("honors disabled and reactivated registrations with native Unified duplicate behavior", async () => {
+    const calls: unknown[] = [];
+    const plugin: Plugin<[option?: boolean | { first?: number; last?: number }], Root> = (
+      option,
+    ) => {
+      calls.push(option);
+    };
+    const wrapped = inComposedAst(plugin);
+    const another = inComposedAst(plugin, only);
+    await evaluated({
+      source: "ok",
+      options: { mdxOptions: { remarkPlugins: [[wrapped, false], another] } },
+    });
+    expect(calls).toEqual([]);
+    const first = { first: 1 };
+    await evaluated({
+      source: "ok",
+      options: {
+        enableComposedAst: true,
+        mdxOptions: {
+          remarkPlugins: [
+            [wrapped, false],
+            [wrapped, first],
+            [another, { last: 2 }],
+          ],
+        },
+      },
+    });
+    expect(calls).toEqual([
+      { first: 1, last: 2 },
+      { first: 1, last: 2 },
+    ]);
+    expect(first).toEqual({ first: 1, last: 2 });
+  });
+
+  it("rejects active wrappers before compiling and keeps the error in both RSC APIs", async () => {
+    const ordinary = vi.fn();
+    const wrapped = inComposedAst(collect([]));
+    const options = { mdxOptions: { remarkPlugins: [ordinary, wrapped] } };
+    const message =
+      "[composed ast in mdx] Using inComposedAst() requires enableComposedAst to be set to true.";
+    for (const enableComposedAst of [undefined, false]) {
+      const result = await evaluate({
+        source: "# title",
+        options: { ...options, enableComposedAst },
+      });
+      expect(result.error?.message).toBe(message);
+      expect(result.mod).toEqual({});
+    }
+    await expect(MDXRemote({ source: "# title", options })).rejects.toThrow(message);
+    expect(ordinary).not.toHaveBeenCalled();
+    expect(() => inComposedAst(wrapped)).toThrow("Expected an unwrapped remark plugin");
+    expect(() => inComposedAst(null as never)).toThrow("Expected an unwrapped remark plugin");
+    expect(() => inComposedAst(ordinary, { target: "unknown" as never })).toThrow(
+      'Expected target "only-composed-ast"',
+    );
+    for (const options of [null, 1, []]) {
+      expect(() => inComposedAst(ordinary, options as never)).toThrow(
+        "Expected an options object",
+      );
+    }
+    const serialized = await serialize({ source: "# title", options });
+    expect("error" in serialized && serialized.error?.message).toContain(
+      "Configure inComposedAst() in RSC remarkPlugins",
+    );
+    const unsupported = await evaluate({
+      source: "# title",
+      options: { enableComposedAst: true, mdxOptions: { rehypePlugins: [wrapped] } },
+    });
+    expect(unsupported.error?.message).toContain(
+      "Configure inComposedAst() in RSC remarkPlugins",
+    );
+  });
+
+  it("leaves inactive evaluation byte-identical even when the flag is true", async () => {
+    const debug = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      for (const modules of [undefined, {}]) {
+        const trees: Root[] = [];
+        const plain = collect(trees);
+        for (const enableComposedAst of [undefined, true]) {
+          const result = await evaluated({
+            source: new VFile({ path: "root.mdx", value: "# Hello" }),
+            options: {
+              modules,
+              enableComposedAst,
+              debug: { compiledSource: true },
+              mdxOptions: { remarkPlugins: [plain] },
+            },
+          });
+          expect(renderToStaticMarkup(result.content)).toBe("<h1>Hello</h1>");
+          expect(getNodeDocumentId(trees.at(-1)!)).toBeUndefined();
+        }
+        expect(debug.mock.calls.at(-1)).toEqual(debug.mock.calls.at(-2));
+      }
+    } finally {
+      debug.mockRestore();
+    }
+  });
+
+  it("runs root-only composition before synchronous RSC execution with ESM disabled", async () => {
+    const summary: Plugin<[], Root> = () => (tree, file) => {
+      expect(tree.children.map(({ type }) => type)).toEqual(["heading", "mdxFlowExpression"]);
+      file.data.summary = "Composed";
+    };
+    for (const modules of [undefined, {}]) {
+      const result = await evaluated({
+        source:
+          'import Removed from "absent";\n\nexport const removed = 1;\n\n# Root\n\n{summary}',
+        options: {
+          modules,
+          disableImports: true,
+          disableExports: true,
+          enableComposedAst: true,
+          vfileDataIntoScope: "summary",
+          mdxOptions: { remarkPlugins: [inComposedAst(summary, only)] },
+        },
+      });
+      expect(Object.keys(result.mod)).toEqual(["default"]);
+      expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>\nComposed");
+    }
+  });
+});
+
+describe("raw document composition and compiler evidence", () => {
+  it("expands flow imports in JSX order, with alias, literal, expression, spread and children props", async () => {
+    const trees: Root[] = [];
+    const events: string[] = [];
+    const modules = {
+      get [childId]() {
+        events.push("child registry");
+        return `import Leaf from "./leaf.mdx";
+export const child = mark("child");
+
+## Child
+
+<Leaf />
+`;
+      },
+      get [leafId]() {
+        events.push("leaf registry");
+        return `export const leaf = mark("leaf");
+
+### Leaf`;
+      },
+      [origin + "unused.mdx"]: 'export const run = mark("unused");\n\n**Unused**',
+      [origin + "unreached.mdx"]: "??? not prepared {",
+    };
+    const result = await evaluated({
+      source: `import { default as Child } from "./child.mdx";
+import Leaf from "./leaf.mdx";
+import Unused from "./unused.mdx";
+
+export const ready = mark("root");
+
+# Root
+
+<Leaf label="one" />
+
+<section>
+<Child label={label} {...more} />
+</section>
+
+<>
+<Leaf children="attribute" />
+</>
+
+<Child>
+### Authored
+</Child>
+
+{false && <Leaf />}
+`,
+      options: {
+        modules,
+        enableComposedAst: true,
+        scope: {
+          mark: (value: string) => events.push(value),
+          label: "two",
+          more: { title: "three" },
+        },
+        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+      },
+    });
+    expect(events).toEqual([
+      "child registry",
+      "leaf registry",
+      "leaf",
+      "child",
+      "unused",
+      "root",
+    ]);
+    expect(trees.map(content)).toEqual(["RootLeafChildLeafLeafAuthoredfalse && <Leaf />"]);
+    const headings: RootContent[] = [];
+    function visitContent(node: Root | RootContent) {
+      if (node.type === "heading") headings.push(node);
+      if ("children" in node) node.children.forEach(visitContent);
+    }
+    visitContent(trees[0]);
+    expect(headings.map(getNodeDocumentId)).toEqual([
+      baseUrl,
+      leafId,
+      childId,
+      leafId,
+      leafId,
+      baseUrl,
+    ]);
+    expect(headings[1]).not.toBe(headings[3]);
+    expect(headings[1].position).toEqual(headings[3].position);
+    expect(renderToStaticMarkup(result.content)).toContain("<section><h2>Child</h2>");
+  });
+
+  it("keeps named, namespace, precompiled, layouts and runtime expressions opaque", async () => {
+    const trees: Root[] = [];
+    const result = await evaluated({
+      source: `import Layout from "./layout.mdx";
+import { Named } from "./child.mdx";
+import * as Child from "./child.mdx";
+import Opaque from "opaque";
+
+<Layout />
+
+<Named />
+
+<Child.default />
+
+<Opaque>
+**Authored**
+</Opaque>
+
+{[1].map((n) => <Child.default key={n} />)}
+`,
+      options: {
+        modules: {
+          [origin + "layout.mdx"]:
+            "export default function Layout(props) { return <aside>{props.children}</aside> }\n\n# Layout",
+          [childId]: "export const Named = () => <b>Named</b>;\n\n# Child",
+          opaque: {
+            default: ({ children }: { children: React.ReactNode }) => (
+              <article>{children}</article>
+            ),
+          },
+        },
+        enableComposedAst: true,
+        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual([
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+      "mdxFlowExpression",
+    ]);
+    expect(content(trees[0])).toBe("Authored[1].map((n) => <Child.default key={n} />)");
+    expect(renderToStaticMarkup(result.content)).toContain("<aside><h1>Layout</h1></aside>");
+  });
+
+  it("checks per-use HAST removal and recma rewrites without suppressing unrelated uses", async () => {
+    const trees: Root[] = [];
+    const removeFirst: Plugin<[], HastRoot> = () => (tree, file) => {
+      if (file.data.rootRun) return;
+      tree.children = tree.children.filter(
+        (node) => !(node.type === "mdxJsxFlowElement" && node.name === "Removed"),
+      );
+    };
+    const rewrite: Plugin<[], Program> = () => (tree) => {
+      visit(tree, (node) => {
+        if (
+          node.type === "CallExpression" &&
+          node.arguments[0]?.type === "Identifier" &&
+          node.arguments[0].name === "Changed"
+        ) {
+          node.arguments[0].name = "Kept";
+        }
+      });
+    };
+    const result = await evaluated({
+      source:
+        'import Removed from "./child.mdx";\nimport Changed from "./child.mdx";\nimport Kept from "./leaf.mdx";\n\n<Removed />\n\n<Changed />\n\n<Kept />',
+      options: {
+        enableComposedAst: true,
+        modules: { [childId]: "# Child", [leafId]: "# Leaf" },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [inComposedAst(collect(trees), only)],
+          rehypePlugins: [removeFirst],
+          recmaPlugins: [rewrite],
+        },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual([
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+      "heading",
+    ]);
+    expect(content(trees[0])).toBe("Leaf");
+    expect(renderToStaticMarkup(result.content)).toBe("<h1>Leaf</h1>\n<h1>Leaf</h1>");
+  });
+
+  it("reconciles combined namespace/default imports and a rewritten destructuring binding", async () => {
+    const trees: Root[] = [];
+    const rewrite: Plugin<[], Program> = () => (tree) => {
+      visit(tree, (node) => {
+        if (
+          node.type === "Property" &&
+          node.key.type === "Identifier" &&
+          node.key.name === "default" &&
+          node.value.type === "Identifier"
+        ) {
+          if (node.value.name === "Child") node.key = { type: "Literal", value: "default" };
+          if (node.value.name === "Changed") node.key = { type: "Identifier", name: "Other" };
+        }
+      });
+    };
+    const result = await evaluated({
+      source:
+        'import Child, * as Space from "./child.mdx";\nimport Changed from "./changed.mdx";\n\n<Child />\n\n<Changed />\n\n<Space.default />',
+      options: {
+        enableComposedAst: true,
+        modules: {
+          [childId]: "# Child",
+          [origin + "changed.mdx"]:
+            "export const Other = () => <aside>Different</aside>;\n\n# Original",
+        },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [inComposedAst(collect(trees), only)],
+          recmaPlugins: [rewrite],
+        },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual([
+      "heading",
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+    ]);
+    expect(renderToStaticMarkup(result.content)).toBe(
+      "<h1>Child</h1>\n<aside>Different</aside>\n<h1>Child</h1>",
+    );
+
+    const redirect: Plugin<[], Program> = () => (tree) => {
+      visit(tree, (node) => {
+        if (
+          node.type === "VariableDeclarator" &&
+          node.init?.type === "Identifier" &&
+          node.init.name === "Space"
+        ) {
+          node.init.name = "other";
+        }
+      });
+    };
+    const redirected = await evaluated({
+      source: 'import Child, * as Space from "./child.mdx";\n\n<Child />',
+      options: {
+        enableComposedAst: true,
+        modules: { [childId]: "# Child" },
+        scope: { other: { default: () => "Different" } },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [inComposedAst(collect(trees), only)],
+          recmaPlugins: [redirect],
+        },
+      },
+    });
+    expect(trees[1].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+    expect(renderToStaticMarkup(redirected.content)).toBe("Different");
+  });
+
+  it("leaves generated render rewrites opaque while preserving the authored analysis nodes", async () => {
+    const source =
+      'import Child from "./child.mdx";\nimport Leaf from "./leaf.mdx";\n\n<Child />\n\n<Leaf />';
+    for (const mode of [
+      "no-content-function",
+      "lost-content-binding",
+      "no-return",
+      "new-prelude",
+      "swapped",
+      "no-object-props",
+      "literal-children",
+    ] as const) {
+      const trees: Root[] = [];
+      const rewrite: Plugin<[], Program> = () => (tree) => {
+        const fn = tree.body.find(
+          (node) => node.type === "FunctionDeclaration" && node.id.name === "_createMdxContent",
+        );
+        if (fn?.type !== "FunctionDeclaration") return;
+        if (mode === "no-content-function") {
+          visit(tree, (node) => {
+            if (node.type === "Identifier" && node.name === "_createMdxContent")
+              node.name = "renamedContent";
+          });
+        }
+        if (mode === "lost-content-binding") fn.id.name = "dormantContent";
+        if (mode === "no-return") {
+          fn.body.body[fn.body.body.length - 1] = { type: "ReturnStatement", argument: null };
+        }
+        if (mode === "new-prelude") {
+          fn.body.body.unshift({
+            type: "ExpressionStatement",
+            expression: { type: "Literal", value: 0 },
+          });
+        }
+        visit(fn, (node) => {
+          if (mode === "swapped" && node.type === "ArrayExpression") node.elements.reverse();
+          if (
+            mode === "no-object-props" &&
+            node.type === "CallExpression" &&
+            node.arguments[0]?.type === "Identifier" &&
+            node.arguments[0].name === "Child"
+          ) {
+            node.arguments[1] = { type: "Literal", value: null };
+          }
+          if (
+            mode === "literal-children" &&
+            node.type === "Property" &&
+            node.key.type === "Identifier" &&
+            node.key.name === "children"
+          ) {
+            node.key = { type: "Literal", value: "children" };
+          }
+        });
+      };
+      await evaluated({
+        source,
+        options: {
+          enableComposedAst: true,
+          modules: { [childId]: "# Child", [leafId]: "# Leaf" },
+          mdxOptions: {
+            baseUrl,
+            remarkPlugins: [inComposedAst(collect(trees), only)],
+            recmaPlugins: [rewrite],
+          },
+        },
+      });
+      expect(trees[0].children.map(({ type }) => type)).toEqual(
+        mode === "literal-children"
+          ? ["heading", "heading"]
+          : mode === "no-object-props"
+            ? ["mdxJsxFlowElement", "heading"]
+            : ["mdxJsxFlowElement", "mdxJsxFlowElement"],
+      );
+    }
+  });
+
+  it("keeps downstream replacement default components opaque despite a surviving import", async () => {
+    const trees: Root[] = [];
+    const late: Plugin<[], Program> = () => (tree) => {
+      if (
+        tree.body.some(
+          (node) => node.type === "FunctionDeclaration" && node.id.name === "Replacement",
+        )
+      ) {
+        visit(tree, (node) => {
+          if (
+            node.type === "Property" &&
+            node.key.type === "Identifier" &&
+            node.key.name === "default"
+          ) {
+            node.value = { type: "Identifier", name: "Replacement" };
+          }
+        });
+      }
+    };
+    const result = await evaluated({
+      source: 'import Child from "./child.mdx";\n\n<Child />',
+      options: {
+        enableComposedAst: true,
+        modules: {
+          [childId]: 'export function Replacement() { return "Changed"; }\n\n# Child',
+        },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [inComposedAst(collect(trees), only)],
+          recmaPlugins: [late],
+        },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+    expect(renderToStaticMarkup(result.content)).toBe("Changed");
+  });
+
+  it("preserves ambiguous copied uses and exported namespace shapes left by plugins", async () => {
+    const trees: Root[] = [];
+    const repeat: Plugin<[], Root> = () => (tree) => {
+      const authored = tree.children.find((node) => node.type === "mdxJsxFlowElement");
+      if (authored) tree.children.push(structuredClone(authored));
+    };
+    const original = 'import Child from "./child.mdx";\n\n<Child />';
+    const modules = { [childId]: "# Child" };
+    const collector = inComposedAst(collect(trees), only);
+    const duplicated = await evaluated({
+      source: original,
+      options: {
+        enableComposedAst: true,
+        modules,
+        mdxOptions: { baseUrl, remarkPlugins: [repeat, collector] },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual([
+      "mdxJsxFlowElement",
+      "mdxJsxFlowElement",
+    ]);
+    expect(renderToStaticMarkup(duplicated.content)).toBe("<h1>Child</h1>\n<h1>Child</h1>");
+    for (const wrap of ["spread", "call"]) {
+      const replace: Plugin<[], Program> = () => (tree) => {
+        const exported = tree.body.find((node) => node.type === "ReturnStatement");
+        if (
+          exported?.type !== "ReturnStatement" ||
+          exported.argument?.type !== "ObjectExpression"
+        )
+          return;
+        exported.argument =
+          wrap === "spread"
+            ? {
+                type: "ObjectExpression",
+                properties: [{ type: "SpreadElement", argument: exported.argument }],
+              }
+            : {
+                type: "CallExpression",
+                callee: {
+                  type: "ArrowFunctionExpression",
+                  expression: true,
+                  params: [],
+                  body: exported.argument,
+                },
+                arguments: [],
+                optional: false,
+              };
+      };
+      const result = await evaluated({
+        source: original,
+        options: {
+          enableComposedAst: true,
+          modules,
+          mdxOptions: { baseUrl, remarkPlugins: [collector], recmaPlugins: [replace] },
+        },
+      });
+      expect(trees.at(-1)?.children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+      expect(renderToStaticMarkup(result.content)).toBe("<h1>Child</h1>");
+    }
+  });
+
+  it("leaves base URL errors and native resolution in their existing pipeline", async () => {
+    const trees: Root[] = [];
+    const addEmptyEsm: Plugin<[], Root> = () => (tree) => {
+      tree.children.push({ type: "mdxjsEsm", value: "" });
+    };
+    const options = {
+      enableComposedAst: true,
+      modules: {},
+      mdxOptions: { remarkPlugins: [addEmptyEsm, inComposedAst(collect(trees), only)] },
+    };
+    await evaluated({ source: "# Empty ESM", options });
+    expect(trees.map(content)).toEqual(["Empty ESM"]);
+    const result = await evaluate({
+      source: 'import Child from "./child.mdx";\n\n<Child />',
+      options,
+    });
+    expect(result.error?.message).toContain("A valid mdxOptions.baseUrl is required");
+  });
+});
+
+describe("analysis isolation and document identities", () => {
+  it("registers ordinary mdast, HAST and detached copies before transformers", async () => {
+    const observed: (string | undefined)[] = [];
+    const mdast: Plugin<[], Root> = () => (tree) => {
+      const heading = tree.children.find(({ type }) => type === "heading")!;
+      observed.push(getNodeDocumentId(tree), getNodeDocumentId(heading));
+      heading.data = {
+        hProperties: { id: getNodeDocumentId(heading) === baseUrl ? "root" : "child" },
+      };
+    };
+    const hast: Plugin<[], HastRoot> = () => (tree) => {
+      observed.push(getNodeDocumentId(tree), getNodeDocumentId(tree.children[0]));
+    };
+    const change: Plugin<[], Root> = () => (tree) => {
+      expect(tree.children.map(getNodeDocumentId)).toEqual([baseUrl, childId, childId]);
+      const first = tree.children[1];
+      const second = tree.children[2];
+      expect(first.data).not.toBe(second.data);
+      expect(first.data?.hProperties).not.toBe(second.data?.hProperties);
+      first.data!.hProperties!.id = "changed";
+      if (first.type === "heading") first.children = [{ type: "text", value: "Replacement" }];
+      tree.children.splice(0, 1);
+      const addition: RootContent = {
+        type: "paragraph",
+        children: [{ type: "text", value: "New" }],
+      };
+      return { type: "root", children: [second, addition, first] };
+    };
+    const inspect: Plugin<[], Root> = () => (tree, file) => {
+      expect(tree.children.map(getNodeDocumentId)).toEqual([childId, undefined, childId]);
+      expect(tree.children.map((node) => node.data?.hProperties?.id)).toEqual([
+        "child",
+        undefined,
+        "changed",
+      ]);
+      file.data.outline = content(tree);
+    };
+    const result = await evaluated({
+      source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />\n\n<Child />',
+      options: {
+        enableComposedAst: true,
+        modules: { [childId]: "## Child" },
+        vfileDataIntoScope: "outline",
+        mdxOptions: {
+          baseUrl: "https://content.example/articles/../root.mdx",
+          remarkPlugins: [mdast, inComposedAst(change, only), inComposedAst(inspect, only)],
+          rehypePlugins: [hast],
+        },
+      },
+    });
+    expect(observed).toEqual([
+      baseUrl,
+      baseUrl,
+      baseUrl,
+      baseUrl,
+      childId,
+      childId,
+      childId,
+      childId,
+    ]);
+    expect(result.scope.outline).toBe("ChildNewReplacement");
+    expect(renderToStaticMarkup(result.content)).toBe(
+      '<h1 id="root">Root</h1>\n<h2 id="child">Child</h2>\n<h2 id="child">Child</h2>',
+    );
+  });
+
+  it("retains VFile path spelling without a usable URL and supports an unknown identity", async () => {
+    const trees: Root[] = [];
+    for (const [path, modules] of [
+      ["content/../article.mdx", {}],
+      [undefined, undefined],
+    ] as const) {
+      await evaluated({
+        source: new VFile({ value: "# Root", path }),
+        options: {
+          modules,
+          enableComposedAst: true,
+          mdxOptions: {
+            baseUrl: "not a URL",
+            remarkPlugins: [inComposedAst(collect(trees), only)],
+          },
+        },
+      });
+    }
+    expect(trees.map(getNodeDocumentId)).toEqual(["content/../article.mdx", undefined]);
+    expect(trees.map((tree) => getNodeDocumentId(tree.children[0]))).toEqual([
+      "content/../article.mdx",
+      undefined,
+    ]);
+  });
+
+  it("accepts native clone data including cycles, maps, sets and non-shared views", async () => {
+    const trees: Root[] = [];
+    const buffer = new ArrayBuffer(4);
+    const map = new Map<string, unknown>();
+    const set = new Set<unknown>([
+      new Date(0),
+      /test/,
+      new Uint8Array(buffer),
+      new DataView(buffer),
+    ]);
+    map.set("cycle", map);
+    map.set("linked", set);
+    const addData: Plugin<[], Root> = () => (tree) => {
+      tree.data = { custom: map };
+    };
+    await evaluated({
+      source: "# Test",
+      options: {
+        enableComposedAst: true,
+        mdxOptions: { remarkPlugins: [addData, inComposedAst(collect(trees), only)] },
+      },
+    });
+    const clone = trees[0].data?.custom as Map<string, unknown>;
+    expect(clone).not.toBe(map);
+    expect(clone.get("cycle")).toBe(clone);
+    const linked = [...(clone.get("linked") as Set<unknown>)];
+    expect(linked.slice(0, 2)).toEqual([new Date(0), /test/]);
+    expect((linked[2] as Uint8Array).buffer).toBe((linked[3] as DataView).buffer);
+    expect((linked[2] as Uint8Array).buffer).not.toBe(buffer);
+  });
+
+  it("defers unsafe capture errors until a document contributes to the tree", async () => {
+    const getter = vi.fn(() => "unexpected");
+    const trap = vi.fn(() => []);
+    const values = [
+      Object.defineProperty({}, "unsafe", { enumerable: true, get: getter }),
+      new Proxy({}, { ownKeys: trap }),
+      new SharedArrayBuffer(4),
+      new DataView(new SharedArrayBuffer(4)),
+      new Uint8Array(new SharedArrayBuffer(4)),
+      Symbol("not cloneable"),
+      () => undefined,
+      new (class Custom {})(),
+      Object.create(new Proxy({}, { ownKeys: trap })),
+      Object.create(Object.create(null)),
+    ];
+    const trees: Root[] = [];
+    for (const value of values) {
+      const addData: Plugin<[], Root> = () => (tree) => {
+        if (getNodeDocumentId(tree) === childId) tree.data = { custom: value };
+      };
+      const options = {
+        enableComposedAst: true,
+        modules: { [childId]: "# Raw" },
+        mdxOptions: { baseUrl, remarkPlugins: [addData, inComposedAst(collect(trees), only)] },
+      };
+      const result = await evaluate({
+        source: 'import Child from "./child.mdx";\n\n<Child />',
+        options,
+      });
+      expect(result.error?.message).toContain(`Cannot capture "${childId}"`);
+      expect(result.error?.message).toContain("Use cloneable syntax tree data");
+      await evaluated({ source: 'import Child from "./child.mdx";\n\n# Unused', options });
+    }
+    expect(trees.map(content)).toEqual(Array(values.length).fill("Unused"));
+    expect(getter).not.toHaveBeenCalled();
+    expect(trap).not.toHaveBeenCalled();
+  });
+
+  it("reports detached-data depth errors for an unnamed root and bounds repeated copies", async () => {
+    const deep: Plugin<[], Root> = () => (tree) => {
+      let value: object = {};
+      for (let i = 0; i < 515; i++) value = { value };
+      tree.data = { custom: value };
+    };
+    const empty = inComposedAst(collect([]), only);
+    const invalid = await evaluate({
+      source: "# Root",
+      options: { enableComposedAst: true, mdxOptions: { remarkPlugins: [deep, empty] } },
+    });
+    expect(invalid.error?.message).toContain('Cannot capture "the root document"');
+    expect(invalid.error?.message).toContain("AST expansion limit exceeded");
+
+    const wide: Plugin<[], Root> = () => (tree) => {
+      if (getNodeDocumentId(tree) === childId)
+        tree.data = { custom: Array(90_000).fill("data") };
+    };
+    const expanded = await evaluate({
+      source: 'import Child from "./child.mdx";\n\n<Child />\n\n<Child />\n\n<Child />',
+      options: {
+        modules: { [childId]: "# Raw" },
+        enableComposedAst: true,
+        mdxOptions: { baseUrl, remarkPlugins: [wide, empty] },
+      },
+    });
+    expect(expanded.error?.message).toContain("AST expansion limit exceeded");
+  });
+
+  it("preserves child execution error precedence and rejects pathological expansion explicitly", async () => {
+    const trees: Root[] = [];
+    const unsafe: Plugin<[], Root> = () => (tree) => {
+      tree.data = { custom: () => {} };
+    };
+    const failed = await evaluate({
+      source: 'import Child from "./child.mdx";\n\n<Child />',
+      options: {
+        enableComposedAst: true,
+        modules: { [childId]: "export const failed = fail();\n\n# Child" },
+        scope: {
+          fail() {
+            throw new Error("ordinary child failure");
+          },
+        },
+        mdxOptions: { baseUrl, remarkPlugins: [unsafe, inComposedAst(collect(trees), only)] },
+      },
+    });
+    expect(failed.error?.message).toBe("ordinary child failure");
+    const chain = Object.fromEntries(
+      Array.from({ length: 66 }, (_, i) => [
+        `${origin}${i}.mdx`,
+        i === 65 ? "End" : `import Next from "./${i + 1}.mdx";\n\n<Next />`,
+      ]),
+    );
+    const expanded = await evaluate({
+      source: 'import First from "./0.mdx";\n\n<First />',
+      options: {
+        enableComposedAst: true,
+        modules: chain,
+        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+      },
+    });
+    expect(expanded.error?.message).toContain("AST expansion limit exceeded");
+    expect(trees).toEqual([]);
+  });
+});
+
+describe("composition metadata and evaluation lifecycle", () => {
+  it("commits final callback VFile metadata to the original root and reuses ordinary scope writes", async () => {
+    const file = new VFile({
+      value:
+        '---\ntitle: Root\n---\nimport Child from "./child.mdx";\n\nexport const data = [capture, toc, untouched];\n\n<Child />\n\n{toc}',
+      path: "root.mdx",
+    });
+    const ordinaryValue = { description: "ordinary metadata" };
+    const writes: unknown[] = [];
+    let scopeValue: unknown;
+    const scope = {
+      get toc() {
+        return scopeValue;
+      },
+      set toc(value: unknown) {
+        writes.push(value);
+        scopeValue = value;
+      },
+    };
+    const ordinary: Plugin<[], Root> = () => (tree, actual) => {
+      if (getNodeDocumentId(tree) === baseUrl) {
+        expect(actual).toBe(file);
+        actual.data.ordinary = "ordinary alias value";
+        actual.data.toc = "ordinary toc";
+        actual.data.untouched = ordinaryValue;
+      } else actual.data.toc = "child local";
+    };
+    const replace: Plugin<[], Root> = () => (tree, analysis, done) => {
+      expect(analysis).not.toBe(file);
+      expect(analysis.path).toBe(file.path);
+      expect(String(analysis)).toContain("<Child />");
+      expect(String(analysis)).not.toContain("title: Root");
+      expect(analysis.data).toEqual({});
+      analysis.data.discarded = true;
+      const output = new VFile(analysis.path);
+      output.data.toc = "composed toc";
+      output.data.ordinary = "deleted staged collision";
+      delete output.data.ordinary;
+      output.data.removed = true;
+      delete output.data.removed;
+      output.message("analysis note");
+      done(undefined, tree, output);
+    };
+    const modules = {
+      get [childId]() {
+        scope.toc = "registry getter";
+        return "---\ntitle: Child\n---\nexport const capture = [toc, untouched, frontmatter.title, import.meta.url];\n\nChild {toc}";
+      },
+    };
+    file.value = String(file).replace("import Child from", "import Child, { capture } from");
+    const result = await evaluated({
+      source: file,
+      options: {
+        scope,
+        modules,
+        parseFrontmatter: true,
+        enableComposedAst: true,
+        vfileDataIntoScope: [
+          { name: "toc", as: "toc" },
+          { name: "ordinary", as: "toc" },
+          "untouched",
+        ],
+        mdxOptions: { baseUrl, remarkPlugins: [ordinary, inComposedAst(replace, only)] },
+      },
+    });
+    expect(writes).toEqual([
+      "ordinary toc",
+      "ordinary alias value",
+      "registry getter",
+      "composed toc",
+    ]);
+    expect(result.scope).toBe(scope);
+    expect(result.mod.data).toEqual([
+      ["ordinary alias value", ordinaryValue, "Child", childId],
+      "composed toc",
+      ordinaryValue,
+    ]);
+    expect(result.frontmatter).toEqual({ title: "Root" });
+    expect(file.data).toEqual({
+      matter: { title: "Root" },
+      ordinary: "ordinary alias value",
+      toc: "composed toc",
+      untouched: ordinaryValue,
+    });
+    expect(file.messages.map(({ reason }) => reason)).toEqual(["analysis note"]);
+    expect(renderToStaticMarkup(result.content)).toBe(
+      "<p>Child ordinary alias value</p>\ncomposed toc",
+    );
+  });
+
+  it("injects only new composed keys when selecting all and never commits a failed phase", async () => {
+    const reads = vi.fn(() => "ordinary");
+    const setter = vi.fn();
+    const ordinary: Plugin<[], Root> = () => (_tree, file) => {
+      Object.defineProperty(file.data, "original", { enumerable: true, get: reads });
+    };
+    const produce: Plugin<[], Root> = () => (_tree, file) => {
+      file.data.added = "new";
+    };
+    const fail: Plugin<[], Root> = () => (_tree, file) => {
+      file.fail("failed composition");
+    };
+    const file = new VFile("export const result = added;\n\n{added}");
+    const scope = Object.defineProperty({}, "original", { set: setter });
+    const options = {
+      enableComposedAst: true,
+      scope,
+      vfileDataIntoScope: true as const,
+      mdxOptions: { remarkPlugins: [ordinary, inComposedAst(produce, only)] },
+    };
+    const result = await evaluated({ source: file, options });
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledExactlyOnceWith("ordinary");
+    expect(result.mod.result).toBe("new");
+    expect(file.data.added).toBe("new");
+    const failedFile = new VFile("ignored");
+    const failed = await evaluate({
+      source: failedFile,
+      options: {
+        ...options,
+        mdxOptions: {
+          remarkPlugins: [inComposedAst(produce, only), inComposedAst(fail, only)],
+        },
+      },
+    });
+    expect(failed.error?.message).toBe("failed composition");
+    expect(failedFile.data).toEqual({});
+  });
+
+  it("retains ordinary commit-time VFile and scope setter behavior", async () => {
+    const produce: Plugin<[], Root> = () => (_tree, analysis) => {
+      analysis.data.first = 1;
+      analysis.data.second = 2;
+    };
+    const options = {
+      enableComposedAst: true,
+      vfileDataIntoScope: ["first", "second"],
+      mdxOptions: { remarkPlugins: [inComposedAst(produce, only)] },
+    };
+    const file = new VFile("# Root");
+    Object.defineProperty(file.data, "second", {
+      set() {
+        throw new Error("metadata setter");
+      },
+    });
+    const metadataError = await evaluate({ source: file, options });
+    expect(metadataError.error?.message).toBe("metadata setter");
+    expect(file.data.first).toBe(1);
+    expect(metadataError.scope).toHaveProperty("first", undefined);
+    const second = new VFile("# Root");
+    const scope = Object.defineProperty({}, "second", {
+      set(value: unknown) {
+        if (value === 2) throw new Error("scope setter");
+      },
+    });
+    const scopeError = await evaluate({ source: second, options: { ...options, scope } });
+    expect(scopeError.error?.message).toBe("scope setter");
+    expect(second.data).toEqual({ first: 1, second: 2 });
+    expect(scopeError.scope).toHaveProperty("first", 1);
+  });
+
+  it("isolates concurrent and cached evaluations, including ordinary runtime HTML", async () => {
+    const inspect: Plugin<[], Root> = () => async (tree, file) => {
+      await Promise.resolve();
+      file.data.summary = [getNodeDocumentId(tree), file.path, content(tree)];
+      tree.children = [];
+    };
+    const remarkPlugins = [inComposedAst(inspect, only)];
+    const source =
+      'import Child from "./child.mdx";\n\nexport const report = summary;\n\n<Child />';
+    const debug = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const labels = ["first", "second", "third"];
+      const results = await Promise.all(
+        labels.map((label, index) =>
+          evaluated({
+            source: new VFile({ value: source, path: `${label}.mdx` }),
+            options: {
+              enableComposedAst: true,
+              modules: { [childId]: "# Child {label}" },
+              scope: { label },
+              disableRuntimeCache: index === 2,
+              vfileDataIntoScope: "summary",
+              mdxOptions: { baseUrl, remarkPlugins },
+              debug: { compiledSource: true },
+            },
+          }),
+        ),
+      );
+      const rootCode = debug.mock.calls
+        .flat()
+        .filter((code: unknown) => String(code).includes("const report = summary"));
+      expect(rootCode).toHaveLength(labels.length);
+      expect(new Set(rootCode).size).toBe(1);
+      for (const index of [1, 2, 0]) {
+        const label = labels[index];
+        expect(results[index].mod.report).toEqual([baseUrl, `${label}.mdx`, "Child label"]);
+        expect(renderToStaticMarkup(results[index].content)).toBe(`<h1>Child ${label}</h1>`);
+      }
+    } finally {
+      debug.mockRestore();
+    }
+  });
+});

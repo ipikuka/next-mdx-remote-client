@@ -410,3 +410,44 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - The RSC preparation phase snapshots the final root scope after VFile injection and before the first static registry lookup. Raw dependencies receive independent shallow copies. Imports-free documents skip the snapshot. The scope getter fixture observed one read, matching beta.3.
 - Static imports of ordinary JavaScript or precompiled MDX also trigger the snapshot. The packed beta.3 comparison observed one scope getter read in these cases and the current build observed two. Distinguishing raw sources before lookup would require inspecting the registry separately.
 - The 32 composition tests and all 444 tests in 37 files passed. Build, TypeScript, ESLint, and Prettier passed. Type coverage is 100% (3,560/3,560) and all four V8 metrics are 100%. Next.js integration verification remains a separate stage.
+
+## MR18A composed MDX AST feasibility
+
+- The [research report](MR18A-COMPOSED-MDX-AST.md) records beta.4 package probes on React 18 and 19. Passive capture, JSX-ordered composition and a dedicated Unified analysis phase worked with the tested plugins, including `remark-flexible-toc`. Named JSX exports and runtime expression regions remained opaque in the projection.
+- Duplicate and repeated headings produced TOC hrefs that rendered HTML did not contain. Staging the graph made composed metadata available before child execution and changed observable ordering and error precedence. These observations informed MR18B.
+- MR18A research is complete. The original analysis-only next step was superseded by the maintainer's mutable AST and root-owned metadata decisions for MR18B.
+
+## MR18B mutable composed MDX AST
+
+- The [mutable PoC](MR18B-MUTABLE-COMPOSED-MDX-AST.md) projected a normal remark plugin's edits into independently compiled beta.4 documents. Actual TOC hrefs matched rendered IDs in the admitted fixtures. Conflicting edits to a repeated origin and structural mutations were rejected explicitly.
+- Composed metadata reached the root VFile and selected root scope. The probe preserved the tested pre-registry ordinary scope snapshot and exposed observable differences in setter calls, sibling scheduling and error precedence. Later selected VFile writes and unproven compiler binding rewrites were rejected.
+- Runtime probes passed on Node 22 and 24 with React 18 and 19. The strict wrapper type check passed. MR18B is complete. The final contract supersedes the executable-projection direction.
+
+## MR18C final composed AST audit
+
+- The [audit](MR18C-FINAL-ARCHITECTURE-AUDIT.md) verifies the revised `inComposedAst` and `enableComposedAst` design. A detached mutable analysis tree supplied root metadata before evaluation. Ordinary compiler bytes, child effects, scope snapshot timing and tested error precedence matched beta.4.
+- Unified's duplicate options merge mutates caller containers without protection. Copying all duplicate containers can detach meaningful third-party references. The audit recorded open questions on metadata, cloning, provenance and late binding. The final contract and implementation plan below track their disposition.
+- The probe passed all four Node 22/24 and React 18/19 combinations, the React 19 `react-server` condition, strict TypeScript and documentation checks. MR18C research is complete. Its proposed decisions are historical where superseded by the final contract.
+
+## MR18 final architecture contract adoption
+
+- The [approved contract](MR18-FINAL-CONTRACT.md) is the active specification. It adopts `inComposedAst`, `enableComposedAst` and `getNodeDocumentId`, native cloning, prop-bearing static expansion and root-only composed metadata with phase precedence.
+- The [MR18D plan](MR18D-IMPLEMENTATION-PLAN.md) identifies the existing integration points and the remaining production risks. Short probes on Node 22.23.5 and 24.22.3 confirmed native getter invocation, shared buffer aliasing, function clone rejection and Unified's callback delivery of a replacement VFile.
+- The adoption phase completed the documentation and production plan. Companion plugin availability is independent of the core work.
+
+## MR18D composed AST implementation
+
+- The RSC entry exports `inComposedAst` and `getNodeDocumentId` and accepts `enableComposedAst`. The original Unified plugin identities, tuples and option references are routed to the applicable phases. Native duplicate option merging can mutate shared options. An effective wrapped registration is required to import the analysis engine.
+- Ordinary mdast and HAST receive document identity through a private WeakMap. A detached remark snapshot follows ordinary transforms. Analysis expands surviving default flow JSX bindings at supported occurrence sites, with independent copies for repeated uses. Recognized transparent JSX containers are fragments, `article`, `aside`, `blockquote`, `div`, `main` and `section`. Late compiler changes that break use-site or default-binding proof remain opaque.
+- Native cloning rejects unsafe AST data and defers capture errors until the affected document contributes. Expansion errors are explicit. A fresh Unified analysis processor runs after ordinary raw child execution and before root execution. Successful composed metadata and messages reach the original root VFile. Only selected produced metadata is reinjected into root scope. Ordinary child scope inheritance and execution order stay in the existing preparation path.
+- The existing Unified range `^11.0.5` moved from development to runtime dependencies. The packed candidate and published beta.4 matched compiled bytes, namespace values, render output and registry/child event order for the tested inactive graph. Isolated installs passed RSC and CSR smoke checks on Node 22.23.5 and 24.22.3 with React 18.3.1 and 19.3.1. React 19 also passed under the `react-server` condition on both Node versions. The local reproduction is `archive/mr18-probes/mr18d/packed-smoke.mjs`.
+- Node load tracing showed the wrapper and accessor on initial RSC import, the engine on the first effective composed evaluation, and no composition modules from CSR or serialization. Production bundler emission, chunk loading, performance and memory remain MR18E work. Next.js integration, streaming, hydration and the published companion plugins remain MR18F work.
+- All 467 tests in 38 files passed, including 23 composed AST tests. V8 reported 100% for statements, branches, functions and lines. The production build, strict TypeScript, installed RSC declaration check, 100% type coverage (4,997/4,997), ESLint, Prettier and both Git diff checks passed. The existing exact export-list assertion includes both approved RSC exports.
+- MR18D is complete and ready for maintainer review. MR18E starts after acceptance.
+
+## MR18E independent production source audit
+
+- The [source audit](MR18E-PRODUCTION-AUDIT.md) inspected the MR18D source archive, approved contract and 23 new regression cases. The architecture follows the analysis-only direction, with no evidence requiring redesign. The actual routing, guarded clone validation, independent assembly and weak associations were exercised through isolated source probes.
+- The source audit reproduced unguarded late recma snapshot behavior on synthetic ESTree and identified an unrecognized classic JSX lowering shape. Real compiler reachability and the supported boundary require targeted follow-up; the duplicate-options test can also be strengthened with invocation-time snapshots. No integrated production failure is claimed from synthetic fixtures.
+- The source import graph places the lightweight wrapper and accessor on the RSC entry and the engine behind a conditional dynamic import; CSR and serialization have no composition-specific source dependency. Actual production bundle emission and loaded chunks remain unverified independently.
+- The audit environment lacked installed dependencies, the published beta.4 archive and supported Node versions, and registry DNS resolution failed. Full runtime regression, quality gates, realistic performance, retained-result memory and production bundler verification remain pending. MR18E is partially complete (source audit), not accepted for release. MR18F remains gated by maintainer review.

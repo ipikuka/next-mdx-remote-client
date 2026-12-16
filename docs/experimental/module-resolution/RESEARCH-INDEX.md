@@ -16,6 +16,18 @@ The [MR12 resolver setup study](MR12-GETTER-COST.md) compares runtime adapter ca
 
 [MR13C release audit](MR13C-RELEASE-AUDIT.md) covers the final packed artifact, engine floors, browser matrix, standalone deployment, performance and allocation evidence, and the beta publication guard.
 
+[MR18 final architecture contract](MR18-FINAL-CONTRACT.md) records the maintainer-approved design and supersedes conflicting earlier proposals. The [MR18D implementation plan](MR18D-IMPLEMENTATION-PLAN.md) maps it to the existing compiler and RSC lifecycle.
+
+[MR18A composed MDX AST](MR18A-COMPOSED-MDX-AST.md) is the historical record of beta.4 capture, JSX occurrence order, wrapper, TOC and VFile experiments.
+
+[MR18B mutable composed MDX AST](MR18B-MUTABLE-COMPOSED-MDX-AST.md) is the historical record of executable projection, rendered heading ID parity and its lifecycle limits.
+
+[MR18C architecture and public API audit](MR18C-FINAL-ARCHITECTURE-AUDIT.md) is the historical record of real dual-target Unified execution, detached mutable trees, scope behavior and performance.
+
+MR18D implementation and validation are recorded in [STATUS.md](STATUS.md#mr18d-composed-ast-implementation). The [production regression tests](../../../tests/test.mrf-composed-ast.spec.tsx) cover routing, compilation evidence, detached mutation, metadata and scope.
+
+Keep runnable MR18 research probes in the Git-ignored local folder `archive/mr18-probes/`. The historical reports record the commands and local paths.
+
 Historical research, PoCs and the separate source and result ZIPs remain in the [local evidence directory](../../../archive/nmrc-module-resolution-handoff/evidence/). Links to the archive refer to Git-ignored, local-only material. A fresh Git clone does not contain these files. Consult them only for a specific historical question. Use `unzip -l` or `unzip -p` for targeted reads, and keep any necessary extraction in an authorized scratch directory away from the source tree. [CURRENT-SPEC.md](CURRENT-SPEC.md) governs accepted decisions and [STATUS.md](STATUS.md) records real-package validation.
 
 | Evidence                                                                                                     | Findings                                                                                                                                                                                                                                                                 |
@@ -44,3 +56,5 @@ Reference repositories (read only, outside authorized writes):
 - https://github.com/talatkuyuk/next-mdx-remote-client-benchmarks
 
 For later compatibility questions, prefer the installed compiler, plugin and bundler versions and the relevant package or consumer evidence. The historical notes about glob and context APIs do not establish compatibility outside the configurations documented in STATUS.
+
+[MR18E independent production source audit](MR18E-PRODUCTION-AUDIT.md) records the actual MR18D source review, isolated helper probes, static dependency graph, synthetic assembly measurements, and remaining integrated validation gates. The isolated probe and captured output are in `archive/mr18-probes/mr18e/`. This is a partial audit, not a fresh packed runtime or bundler PASS.

@@ -8,6 +8,8 @@ import { prepare } from "../lib/prepare.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
+import type { Composition } from "./composed-ast.js";
+import { routeComposedPlugins } from "./in-composed-ast.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 
 /**
@@ -24,6 +26,33 @@ export async function evaluate<
   options = {},
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
+  let composition: Composition | undefined;
+  try {
+    const routed = routeComposedPlugins(
+      options.mdxOptions?.remarkPlugins,
+      options.enableComposedAst,
+    );
+    if (routed) {
+      options = {
+        ...options,
+        mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
+      };
+      if (routed.composed) {
+        const { createComposition } = await import("./composed-ast.js");
+        composition = createComposition(routed.composed);
+      }
+    }
+  } catch (error) {
+    const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+    return {
+      content: <div className="mdx-empty" />,
+      mod: {},
+      frontmatter,
+      scope: options.scope ?? ({} as TScope),
+      error: error as Error,
+    };
+  }
+
   const { modules } = options;
   if (modules !== undefined) {
     const { evaluateWithModuleResolution } =
@@ -31,6 +60,7 @@ export async function evaluate<
     return evaluateWithModuleResolution<TFrontmatter, TScope>(
       { source, options, components },
       modules,
+      composition,
     );
   }
 
@@ -55,10 +85,12 @@ export async function evaluate<
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
+      observers: composition?.observe(vfile, baseUrl, true),
     });
 
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
+    if (composition) await composition.finish(vfile, scope, vfileDataIntoScope);
 
     const useMDXComponents = () => components;
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error

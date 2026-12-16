@@ -26,6 +26,7 @@ export type ModuleCompilation = {
   proof?: LoweringProof;
   readonly staticDependencies: Set<string>;
   readonly nativeFallback?: boolean;
+  readonly defaultBinding?: NonNullable<CompileOptions["observers"]>["defaultBinding"];
 };
 
 /**
@@ -35,7 +36,7 @@ function composeCompileOptions(
   state: ModuleCompilation,
   options: CompileOptions = {},
 ): CompileMDXOptions {
-  const { mdxOptions = {}, disableImports, disableExports } = options;
+  const { mdxOptions = {}, disableImports, disableExports, observers } = options;
 
   const remarkPlugins: PluggableList = [...(mdxOptions.remarkPlugins || [])];
 
@@ -44,6 +45,11 @@ function composeCompileOptions(
       remarkMdxRemoveEsm,
       [disableExports && "export", disableImports && "import"],
     ]);
+  }
+
+  if (observers) {
+    remarkPlugins.unshift(observers.beforeRemark);
+    remarkPlugins.push(observers.afterRemark);
   }
 
   const compilerOptions: CompileMDXOptions = {
@@ -56,11 +62,18 @@ function composeCompileOptions(
 
   return {
     ...compilerOptions,
-    rehypePlugins: [...(compilerOptions.rehypePlugins ?? []), [rehypeModuleProvenance, state]],
+    rehypePlugins: [
+      ...(observers ? [observers.beforeRehype] : []),
+      ...(compilerOptions.rehypePlugins ?? []),
+      ...(observers ? [observers.afterRehype] : []),
+      [rehypeModuleProvenance, state],
+    ],
     recmaPlugins: [
       [recmaModuleProvenance, state, compilerOptions],
+      ...(observers ? [observers.beforeRecma] : []),
       ...(compilerOptions.recmaPlugins ?? []),
       [recmaModuleResolution, state, baseUrl],
+      ...(observers ? [observers.afterRecma] : []),
     ],
   };
 }
@@ -76,6 +89,7 @@ export async function compile(
     const state: ModuleCompilation = {
       staticDependencies: new Set(),
       nativeFallback: options?.nativeFallback,
+      defaultBinding: options?.observers?.defaultBinding,
     };
     const compiledSource = await compileMDX(vfile, composeCompileOptions(state, options));
     if (options?.debugCompiledSource) {
