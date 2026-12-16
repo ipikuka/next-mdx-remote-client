@@ -44,12 +44,12 @@ export default defineConfig({
         "text",
       ],
       thresholds: {
-        lines: 90,
-        functions: 90,
-        branches: 90,
-        statements: 90,
+        lines: 100,
+        functions: 100,
+        branches: 100,
+        statements: 100,
       },
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts?(x)"],
       exclude: [
         "archive",
         "tests",
@@ -58,7 +58,7 @@ export default defineConfig({
         "src/lib/mdx-types.ts",
         // type-only bridge for React 18 and 19 JSX compatibility
         "tests/**",
-        "**/*.spec.ts",
+        "**/*.spec.ts?(x)",
         ...coverageConfigDefaults.exclude,
       ],
     },
