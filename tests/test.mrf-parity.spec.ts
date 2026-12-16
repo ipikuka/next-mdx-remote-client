@@ -52,7 +52,10 @@ it("preserves imports-free serialization, hydration and component output", async
 it("preserves imports-free RSC evaluation", async () => {
   const input = options();
   const stable = await evaluate(input);
-  const optedIn = await evaluate({ ...input, options: { ...input.options, modules: {} } });
+  const optedIn = await evaluate({
+    ...input,
+    options: { ...input.options, enableModuleResolution: true, modules: {} },
+  });
   expect(stable.error).toBeUndefined();
   expect(optedIn.error).toBeUndefined();
   expect(stable.mod).toEqual({ default: stable.content.type, answer: 42 });

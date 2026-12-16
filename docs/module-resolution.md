@@ -1,6 +1,6 @@
 # Module Resolution in `next-mdx-remote-client`
 
-Starting in `next-mdx-remote-client` **v3.1.0**, you can opt in to module resolution for remote MDX. Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
+Starting in `next-mdx-remote-client` **v3.1.0**, you can opt in to the **Module Resolution Feature (MRF)** with `enableModuleResolution: true`. The `modules` registry contains preloaded namespaces only. For automatic composition of raw MDX sources, see the separate [Source Composition Feature (SCF)](source-composition.md). Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
 ## How imports work in remote MDX
 
@@ -49,7 +49,25 @@ const modules = {
 };
 ```
 
-Pass `options={{ modules, mdxOptions: { baseUrl } }}` to `MDXRemote`. NMRC uses the URL as the key and takes the component from the registered namespace.
+Pass `options={{ enableModuleResolution: true, modules, mdxOptions: { baseUrl } }}` to `MDXRemote`. NMRC uses the URL as the key and takes the component from the registered namespace.
+
+## Enable module resolution
+
+MRF is disabled by default. Set `enableModuleResolution: true` explicitly; supplying `modules` does not enable it.
+
+In RSC, both `evaluate` and `MDXRemote` accept the following options:
+
+| Options | Behavior |
+| --- | --- |
+| `{}` or `{ enableModuleResolution: false }` | Standard evaluation when SCF is also disabled |
+| `{ enableModuleResolution: true }` | MRF with an empty registry |
+| `{ enableModuleResolution: true, modules: {} }` | Same as the previous configuration |
+| `{ enableModuleResolution: true, modules }` | MRF with the supplied namespace registry |
+| `{ modules }` or `{ enableModuleResolution: false, modules }` | Configuration error, even if the registry is empty |
+
+For CSR, enable MRF in the `serialize` options and supply `modules` at execution time, not to `serialize`. See [Entry points and compatibility](#entry-points-and-compatibility).
+
+MRF and SCF can be enabled independently or together. `modules` accepts only preloaded namespaces. See the [SCF guide](source-composition.md#enable-scf-and-mrf-together) for combined usage.
 
 ## Your first import
 
@@ -76,7 +94,7 @@ import { MDXRemote } from "next-mdx-remote-client/rsc";
 const modules = { "date-fns": DateFns };
 
 export function Article({ source }: { source: string }) {
-  return <MDXRemote source={source} options={{ modules }} />;
+  return <MDXRemote source={source} options={{ enableModuleResolution: true, modules }} />;
 }
 ```
 
@@ -177,6 +195,7 @@ export async function Article() {
     <MDXRemote
       source={source}
       options={{
+        enableModuleResolution: true,
         modules: { "@/components/Button": ButtonModule },
         mdxOptions: { baseUrl: pathToFileURL(file) },
       }}
@@ -187,14 +206,14 @@ export async function Article() {
 
 `evaluate` and `MDXRemote` use the same policy.
 
-| `modules`              | `disableImports`   | `nativeModuleImportFallback` | Resolution                              |
-| ---------------------- | ------------------ | ---------------------------- | --------------------------------------- |
-| Omitted or `undefined` | Any                | Any                          | Standard MDX pipeline                   |
-| Provided               | Omitted or `false` | Omitted or `true`            | Registry first, native import on a miss |
-| Provided               | Omitted or `false` | `false`                      | Registry only                           |
-| Provided               | `true`             | Any                          | Registry only for surviving lookups     |
+| `enableModuleResolution` | `disableImports` | `nativeModuleImportFallback` | Resolution |
+| --- | --- | --- | --- |
+| Omitted or `false` | Any | Any | Standard MDX pipeline when SCF is off; no `modules` option |
+| `true` | Omitted or `false` | Omitted or `true` | Registry first, native import on a miss |
+| `true` | Omitted or `false` | `false` | Registry only |
+| `true` | `true` | Any | Registry only for surviving lookups |
 
-Passing `{}` opts in with an empty registry. With `modules` omitted, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
+When enabled, an omitted registry and `modules: {}` are equivalent. Supplying a registry while MRF is disabled is a configuration error. Without MRF or SCF, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
 
 Fallback runs only when the registry has no own entry for the key. With `{ "date-fns": { format } }`, requesting `addDays` reports a missing export even when a native copy is available. On a miss, native loading follows standard MDX and JavaScript `import()` behavior. A missing native binding can evaluate to `undefined`, and a callable `then` export has JavaScript's usual Promise behavior. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
 
@@ -253,7 +272,7 @@ export function Article({ source }: { source: string }) {
     <MDXRemote
       source={source}
       components={{ Notice }}
-      options={{ scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
+      options={{ enableModuleResolution: true, scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
     />
   );
 }
@@ -271,7 +290,7 @@ import { serialize } from "next-mdx-remote-client/serialize";
 import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/csr";
 ```
 
-- **RSC.** Pass `options.modules` to `evaluate` or `MDXRemote`. Entries can be preloaded namespaces or [raw MDX strings](#second-way-register-raw-mdx-source-in-rsc).
+- **RSC.** Set `options.enableModuleResolution: true` and pass preloaded namespaces through `options.modules` to `evaluate` or `MDXRemote`.
 - **CSR.** Pass `options.enableModuleResolution: true` to `serialize`, then supply preloaded namespaces as a top-level `modules` prop or argument when the compiled MDX runs. The serializer flag enables lookups in the compiled output. Execution-time `modules` supplies the lookup values. Passing `modules` at execution time does not enable module resolution for MDX compiled without `enableModuleResolution: true`.
 
 Opted-in CSR output can run without a registry if it never executes a registry lookup. A static lookup that needs a registry reports an error during execution. A dynamic lookup rejects when called.
@@ -325,7 +344,7 @@ import Intro from "../partials/Intro.mdx";
 <Intro />
 ```
 
-The following approaches give the same import three ways to get its document base and matching key. In each example, `IntroModule` is a [precompiled namespace](#first-way-register-precompiled-mdx-namespaces-via-nextmdx) loaded by the application.
+The following examples show three ways to derive the document base and matching key for the same import. In each example, `IntroModule` is a [precompiled namespace](#first-way-register-precompiled-mdx-namespaces-via-nextmdx) loaded by the application.
 
 ### A. Assign a logical URL
 
@@ -334,7 +353,7 @@ For content from a CMS or database, you can assign a document URL and use it sol
 ```ts
 const baseUrl = "https://example.com/content/articles/article.mdx";
 
-const modules = {
+const partialModules = {
   "https://example.com/content/partials/Intro.mdx": IntroModule,
 };
 ```
@@ -408,7 +427,7 @@ With `https://example.com/content/articles/article.mdx` as the document base, th
 
 In opted-in MDX, NMRC uses the resulting URL as the sole key for `/`, `./`, `../`, and `//` imports. Already absolute URLs and other specifiers retain their exact spelling. With a Unix `file:` base, `/images/logo.png` resolves to `file:///images/logo.png`. With an HTTPS base, the path starts at the origin root. The browser handles ordinary Markdown image URLs.
 
-Provide a usable base for path-based imports. Static imports with a missing or unusable base fail compilation with a diagnostic such as `A valid mdxOptions.baseUrl is required for module specifier "./utils.ts"`. A reachable raw MDX import also needs a root base, and its registry key becomes the child's document URL. In RSC, a document that reads `import.meta.url` uses its supplied `baseUrl`.
+Provide a usable base for path-based imports. Static imports with a missing or unusable base fail compilation with a diagnostic such as `A valid mdxOptions.baseUrl is required for module specifier "./utils.ts"`. In RSC, a document that reads `import.meta.url` uses its supplied `baseUrl`.
 
 ## Build a registry by hand
 
@@ -421,8 +440,7 @@ my-project/
 │       └── [slug]/
 │           └── page.tsx
 ├── components/
-│   ├── Button.tsx
-│   └── mdx.tsx
+│   └── Button.tsx
 ├── content/
 │   ├── articles/
 │   │   ├── article-1.mdx
@@ -436,7 +454,6 @@ my-project/
 │       ├── banner.png
 │       └── cover.png
 ├── next.config.mjs
-├── mdx-components.tsx
 └── package.json
 ```
 
@@ -481,122 +498,79 @@ The import paths in the TypeScript page are relative to the page. The paths insi
 
 ### Create and import reusable MDX documents
 
-An MDX document can import another MDX document just like any other module. This makes it possible to split large documents into smaller, reusable parts and share those parts across multiple documents.
+Add these three files under `content/partials/`. `Intro.mdx` and `Disclaimer.mdx` both use the same `Note.mdx`.
 
-Consider the following content structure:
-
-```text
-content/
-├── articles/
-│   └── article-1.mdx
-└── partials/
-    ├── Introduction.mdx
-    ├── Disclaimer.mdx
-    └── Note.mdx
-```
-
-The article imports both `Introduction.mdx` and `Disclaimer.mdx`, and both partials import the same `Note.mdx`.
-
-```text
-                article-1.mdx
-                 /         \
-                /           \
-      Introduction.mdx   Disclaimer.mdx
-                \           /
-                 \         /
-                   Note.mdx
-```
-
-NMRC compiles the article source at runtime. There are **three ways** to supply the reusable MDX modules:
-
-- Register precompiled MDX namespaces via `@next/mdx`.
-- Register raw MDX source strings and let NMRC prepare their dependencies.
-- Evaluate the reusable MDX documents manually and register their resulting module namespaces.
-
-All three approaches use the same module resolution rules, but they differ in when and how the reusable documents are compiled, evaluated, and configured.
-
-### First way: Register precompiled MDX namespaces via `@next/mdx`
-
-In this approach, Next.js compiles the reusable MDX documents through its bundler (`@next/mdx`), while NMRC compiles and evaluates the article source at runtime.
-
-The two compilation pipelines are independent. The precompiled documents use their own loader configuration and receive runtime values through ordinary React component props.
-
-#### Create the MDX documents
-
-**`content/articles/article-1.mdx`**
-
-```mdx
----
-title: Understanding module resolution in MDX
----
-
-import Introduction from "../partials/Introduction.mdx";
-import Disclaimer from "../partials/Disclaimer.mdx";
-
-# {frontmatter.title}
-
-<Introduction author={author} />
-
-## Article content
-
-This article is marked as <Badge>Featured</Badge>.
-
-The article is about **module resolution**.
-
-<Disclaimer notice={notice} />
-```
-
-**`content/partials/Introduction.mdx`**
+**`Intro.mdx`**
 
 ```mdx
 import Note from "./Note.mdx";
 
-export const note = "Read the entire article for more details.";
+## Introduction
 
-Written by **{props.author}** and badged with <Badge>Author</Badge>.
+Welcome to the article.
 
-<Note text={note} />
+<Note />
 ```
 
-**`content/partials/Disclaimer.mdx`**
+**`Disclaimer.mdx`**
 
 ```mdx
 import Note from "./Note.mdx";
 
 ## Disclaimer
 
-This article is provided for **informational purposes only**.
+For reference only.
 
-<Note text={props.notice} />
+<Note />
 ```
 
-**`content/partials/Note.mdx`**
+**`Note.mdx`**
 
 ```mdx
-**Please note:** {props.text}
+**Please note:** The information may change over time.
 ```
 
-> [!IMPORTANT]
-> Unlike NMRC, **`@next/mdx` does not provide a runtime scope-injection mechanism.**
->
-> A precompiled MDX component receives values through ordinary React props, its own module declarations, or its imports.
->
-> The `author` and `notice` identifiers are provided to the article through NMRC's `scope` option and passed explicitly to the precompiled partials as props.
+Start `content/articles/article-1.mdx` with both partials.
 
-#### Install and configure the MDX loader
+```mdx
+import Intro from "../partials/Intro.mdx";
+import Disclaimer from "../partials/Disclaimer.mdx";
 
-Install the Next.js MDX loader and the plugins in the application.
+# My first article
+
+<Intro />
+
+Article content.
+
+<Disclaimer />
+```
+
+A second article can use only the introduction. Save this as `content/articles/article-2.mdx`.
+
+```mdx
+import Intro from "../partials/Intro.mdx";
+
+# My second article
+
+<Intro />
+
+This article shares the introduction.
+```
+
+There are **two ways** to supply these partials through MRF: register namespaces precompiled by the application bundler, or register namespaces obtained by evaluating each document with NMRC first.
+
+To supply the partials as raw MDX strings instead, use the [Source Composition Feature](source-composition.md#create-and-import-reusable-mdx-documents).
+
+### First way: Register precompiled MDX namespaces via `@next/mdx`
+
+Install the Next.js MDX loader and the plugins in the application. The partials under `content/` are imported as modules, so keep the default `pageExtensions`.
 
 ```bash
 npm install @next/mdx @mdx-js/loader @mdx-js/react remark-gfm rehype-slug
-npm install -D @types/mdx
+npm install -D @types/mdx@2
 ```
 
-The partials under `content/` are imported as modules, so there is no need to change the default `pageExtensions`.
-
-For Turbopack, pass plugin package names to `@next/mdx`. If you use Webpack, follow the [Webpack configuration](module-resolution-webpack.md#use-raw-and-precompiled-mdx-together).
-
-See also [Next.js MDX plugins with Turbopack](https://nextjs.org/docs/app/guides/mdx#using-plugins-with-turbopack).
+For Turbopack, pass plugin package names to `@next/mdx`. If you use Webpack, follow the [Webpack configuration](module-resolution-webpack.md#precompiled-mdx-in-rsc) and configure equivalent plugins for the loader. [Next.js MDX plugins with Turbopack](https://nextjs.org/docs/app/guides/mdx#using-plugins-with-turbopack)
 
 ```js
 // next.config.mjs
@@ -604,7 +578,7 @@ import createMDX from "@next/mdx";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Your existing Next.js options.
+  // Your existing Next.js options, no need to set "pageExtensions"
 };
 
 const withMDX = createMDX({
@@ -617,47 +591,31 @@ const withMDX = createMDX({
 export default withMDX(nextConfig);
 ```
 
-#### Define the component mapping
-
-Create a component mapping that can be used by both NMRC and Next.js.
+Define the component mapping once. Forward heading props so IDs from `rehype-slug` reach the rendered headings.
 
 ```tsx
 // components/mdx.tsx
-import type { ReactNode } from "react";
 import type { MDXComponents } from "mdx/types";
 
-function Badge({ children }: { children: ReactNode }) {
-  return <span style={{ color: "purple" }}>{children}</span>;
-}
-
 export const components: MDXComponents = {
-  Badge,
   h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
   h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
 };
 ```
 
-Forwarding the heading props preserves the IDs generated by `rehype-slug`.
-
-Add the required App Router `mdx-components.tsx` file at the project root.
+Add `mdx-components.tsx` at the project root. Next.js uses its mapping for loader-compiled MDX, including `Note.mdx` when another precompiled partial imports it.
 
 ```tsx
 // mdx-components.tsx
 import type { MDXComponents } from "mdx/types";
-import { components } from "@/components/mdx";
+import { components } from "./components/mdx";
 
 export function useMDXComponents(): MDXComponents {
   return components;
 }
 ```
 
-Next.js uses this mapping for its loader-compiled MDX documents, including `Note.mdx` when it is imported by another precompiled partial.
-
-An empty `useMDXComponents()` mapping is also valid if you do not need any component overrides.
-
-#### Register and render the precompiled modules
-
-Import the partials as module namespaces in the application and register them under their logical URL keys.
+In `app/articles/[slug]/page.tsx`, register the partials imported directly by the article. The bundler resolves their nested imports, so `Note.mdx` is already available to them. Render the article with the root source and pass the shared mapping and equivalent plugins to `MDXRemote`.
 
 ```tsx
 // In app/articles/[slug]/page.tsx
@@ -665,29 +623,24 @@ import { MDXRemote } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { components } from "@/components/mdx";
-import * as IntroductionModule from "@/content/partials/Introduction.mdx";
-import * as DisclaimerModule from "@/content/partials/Disclaimer.mdx";
+import { components } from "../../../components/mdx";
+import * as IntroModule from "../../../content/partials/Intro.mdx";
+import * as DisclaimerModule from "../../../content/partials/Disclaimer.mdx";
 
-const modules = {
-  "https://example.com/content/partials/Introduction.mdx": IntroductionModule,
+const partialModules = {
+  "https://example.com/content/partials/Intro.mdx": IntroModule,
   "https://example.com/content/partials/Disclaimer.mdx": DisclaimerModule,
 };
 
-function Article({ source }: { source: string }) {
+export function Article({ source }: { source: string }) {
   const baseUrl = "https://example.com/content/articles/article-1.mdx";
-
   return (
     <MDXRemote
       source={source}
       components={components}
       options={{
-        modules,
-        parseFrontmatter: true,
-        scope: {
-          author: "ipikuka",
-          notice: "The information may change over time.",
-        },
+        enableModuleResolution: true,
+        modules: partialModules,
         mdxOptions: {
           baseUrl,
           remarkPlugins: [remarkGfm],
@@ -699,372 +652,70 @@ function Article({ source }: { source: string }) {
 }
 ```
 
-There is no need to register `Note.mdx` separately. The bundler resolves the nested imports of the precompiled modules.
-
-The precompiled namespaces expose the default MDX component and any explicit named exports. An imported MDX layout can be registered in the same way.
+The precompiled namespaces expose a default component and any explicit named exports. Register an imported MDX layout the same way.
 
 > [!IMPORTANT]
-> Next.js compiles the precompiled partials. NMRC compiles the article and consumes the partials' JavaScript exports as supplied.
+> Next.js compiles the precompiled partials. NMRC compiles the article and uses the partials' JavaScript exports as supplied. The plugins, scope and component mapping passed to `MDXRemote` do not automatically propagate into precompiled partials. They use their loader's plugins and the Next.js mapping, with any component props you pass to them explicitly.
 >
-> The remark, rehype, and recma plugins passed to `MDXRemote` do not recompile or configure the precompiled modules. Similarly, NMRC's runtime scope and component mapping are not automatically injected into those modules.
->
-> For consistent rendering, configure equivalent plugins in both compilation pipelines where supported, and reuse the same component mapping in `MDXRemote` and `mdx-components.tsx`.
+> For consistent rendering, configure equivalent remark, rehype, and recma plugins in both pipelines where supported, and reuse the mapping in `MDXRemote` and `mdx-components.tsx`. An empty `useMDXComponents()` mapping is valid when you need no provider overrides.
 
-### Second way: Register raw MDX source in RSC
+### Second way: Register independently evaluated MDX namespaces
 
-In this approach, NMRC compiles and evaluates both the article and its reusable MDX dependencies at runtime.
+Instead of compiling the partials with `@next/mdx`, evaluate them with NMRC first and register their resulting `mod` namespaces. This approach does not require `@next/mdx` or `mdx-components.tsx`.
 
-Instead of registering precompiled module namespaces, supply the original MDX source strings in the `modules` registry.
-
-Reachable raw MDX modules inherit the root evaluation's scope, component mapping, and MDX compilation options. Each document still has its own module namespace, frontmatter, and base URL.
-
-#### Create the MDX documents
-
-**`content/articles/article-1.mdx`**
-
-```mdx
----
-title: Understanding module resolution in MDX
----
-
-import Introduction from "../partials/Introduction.mdx";
-import Disclaimer from "../partials/Disclaimer.mdx";
-
-# {frontmatter.title}
-
-<Introduction />
-
-## Article content
-
-This article is marked as <Badge>Featured</Badge>.
-
-The article is about **module resolution**.
-
-<Disclaimer />
-```
-
-**`content/partials/Introduction.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
-
-Written by **{author}** and badged with <Badge>Author</Badge>.
-
-<Note />
-```
-
-**`content/partials/Disclaimer.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
-
-## Disclaimer
-
-This article is provided for **informational purposes only**.
-
-<Note />
-```
-
-**`content/partials/Note.mdx`**
-
-```mdx
-**Please note:** {notice}
-```
-
-Notice that the partials use the `author` and `notice` identifiers directly.
-
-There is no need to forward the scope values or the component mapping through React props at every level of the dependency graph.
-
-Ordinary React props are still supported when you need to pass document-specific or invocation-specific values.
-
-#### Install the plugins
-
-This approach does not require `@next/mdx`, `@mdx-js/loader`, or `mdx-components.tsx`.
-
-Install the plugins used by NMRC:
-
-```bash
-npm install remark-gfm rehype-slug
-```
-
-`remark-gfm` adds GitHub Flavored Markdown support, and `rehype-slug` generates IDs for headings.
-
-#### Define the component mapping
-
-```tsx
-// components/mdx.tsx
-import type { ReactNode } from "react";
-import type { MDXComponents } from "mdx/types";
-
-function Badge({ children }: { children: ReactNode }) {
-  return <span style={{ color: "purple" }}>{children}</span>;
-}
-
-export const components: MDXComponents = {
-  Badge,
-  h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
-  h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
-};
-```
-
-#### Register and render the raw MDX modules
-
-Read the article and its reusable partials as raw source strings.
+The same `Intro.mdx`, `Disclaimer.mdx` and `Note.mdx` work unchanged. Evaluate `Note.mdx` first because both other partials import it. Use the same plugins and component mapping as in the first way. The `components/mdx.tsx` mapping can import `MDXComponents` from `next-mdx-remote-client/rsc` if you do not install `@types/mdx`.
 
 ```tsx
 // In app/articles/[slug]/page.tsx
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-
-import { MDXRemote } from "next-mdx-remote-client/rsc";
+import { evaluate, MDXRemote, type ModuleNamespace } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { components } from "@/components/mdx";
+import { components } from "../../../components/mdx";
 
-async function Article() {
-  const [source, introductionSource, disclaimerSource, noteSource] =
-    await Promise.all(
-      [
-        "articles/article-1.mdx",
-        "partials/Introduction.mdx",
-        "partials/Disclaimer.mdx",
-        "partials/Note.mdx",
-      ].map((path) =>
-        readFile(join(process.cwd(), "content", path), "utf8"),
-      ),
-    );
-
-  const modules = {
-    "https://example.com/content/partials/Introduction.mdx": introductionSource,
-    "https://example.com/content/partials/Disclaimer.mdx": disclaimerSource,
-    "https://example.com/content/partials/Note.mdx": noteSource,
-  };
-
-  return (
-    <MDXRemote
-      source={source}
-      components={components}
-      options={{
-        modules,
-        parseFrontmatter: true,
-        scope: {
-          author: "ipikuka",
-          notice: "The information may change over time.",
-        },
-        mdxOptions: {
-          baseUrl: "https://example.com/content/articles/article-1.mdx",
-          remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeSlug],
-        },
-      }}
-    />
-  );
-}
-```
-
-Unlike the first approach, `Note.mdx` must also be registered because NMRC, rather than the application bundler, resolves its imports.
-
-A CMS, database, or another content source can supply the same MDX strings under the same registry keys.
-
-For file URLs, use `pathToFileURL()` for both the article's base URL and each raw partial key. See [the filesystem approach](#b-derive-a-url-from-a-filesystem-path).
-
-#### How raw MDX module preparation works
-
-For each root evaluation, NMRC discovers and prepares the raw MDX modules reachable through static imports.
-
-In this example:
-
-- `Introduction.mdx` and `Disclaimer.mdx` are prepared as dependencies of `article-1.mdx`.
-- Both partials resolve `./Note.mdx` to the same canonical registry key.
-- `Note.mdx` is prepared once within the evaluation and its module namespace is shared.
-- Each `<Note />` renders independently wherever it appears.
-- Unreachable raw MDX modules are not compiled or evaluated.
-- Circular dependencies are reported with their document URL chain.
-
-Each reachable raw MDX module inherits the root's MDX compilation options, including the remark, rehype, and recma plugin lists.
-
-Its `baseUrl`, however, is set to its own canonical absolute registry key. This allows relative imports to resolve from the importing document rather than from the root article.
-
-Each raw MDX document also receives the root evaluation's scope and component mapping.
-
-The scope is available directly through its identifiers, while the component mapping is available without explicitly forwarding `props.components`.
-
-Explicit component props can still override the inherited component mapping.
-
-> [!NOTE]
-> Scope inheritance does not merge the documents into a single JavaScript module.
->
-> Each document retains its own frontmatter, module declarations, imports, exports, and execution scope. A locally declared value in one document does not automatically become a scope value in another document.
->
-> Share document-specific values through explicit imports, exports, or React props.
-
-### Third way: Register manually evaluated MDX namespaces
-
-In this approach, the application compiles and evaluates the reusable MDX documents explicitly by calling NMRC's `evaluate` function.
-
-The resulting module namespaces are then registered for use by the article.
-
-This approach does not require `@next/mdx`, and it does not rely on automatic raw MDX dependency preparation.
-
-It gives the application direct control over when and how each reusable MDX document is evaluated.
-
-#### Create the MDX documents
-
-**`content/articles/article-1.mdx`**
-
-```mdx
----
-title: Understanding module resolution in MDX
----
-
-import Introduction from "../partials/Introduction.mdx";
-import Disclaimer from "../partials/Disclaimer.mdx";
-
-# {frontmatter.title}
-
-<Introduction />
-
-## Article content
-
-This article is marked as <Badge>Featured</Badge>.
-
-The article is about **module resolution**.
-
-<Disclaimer />
-```
-
-**`content/partials/Introduction.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
-
-Written by **{author}** and badged with <Badge>Author</Badge>.
-
-<Note />
-```
-
-**`content/partials/Disclaimer.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
-
-## Disclaimer
-
-This article is provided for **informational purposes only**.
-
-<Note />
-```
-
-**`content/partials/Note.mdx`**
-
-```mdx
-**Please note:** {notice}
-```
-
-#### Install the plugins
-
-```bash
-npm install remark-gfm rehype-slug
-```
-
-The same plugins can be supplied to each `evaluate` call and to the root article.
-
-#### Define the component mapping
-
-```tsx
-// components/mdx.tsx
-import type { ReactNode } from "react";
-import type { MDXComponents } from "mdx/types";
-
-function Badge({ children }: { children: ReactNode }) {
-  return <span style={{ color: "purple" }}>{children}</span>;
-}
-
-export const components: MDXComponents = {
-  Badge,
-  h1: (props) => <h1 {...props} style={{ ...props.style, color: "darkblue" }} />,
-  h2: (props) => <h2 {...props} style={{ ...props.style, color: "darkgreen" }} />,
+const partialPaths = ["Note.mdx", "Intro.mdx", "Disclaimer.mdx"];
+const contentUrl = "https://example.com/content/";
+const mdxOptions = {
+  remarkPlugins: [remarkGfm],
+  rehypePlugins: [rehypeSlug],
 };
-```
 
-#### Evaluate and register the MDX modules
-
-Evaluate the partials in dependency order.
-
-Since both `Introduction.mdx` and `Disclaimer.mdx` import `Note.mdx`, evaluate and register `Note.mdx` first.
-
-```tsx
-// In app/articles/[slug]/page.tsx
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
-import remarkGfm from "remark-gfm";
-import rehypeSlug from "rehype-slug";
-
-import { components } from "@/components/mdx";
-
-const partialPaths = [
-  "Note.mdx",
-  "Introduction.mdx",
-  "Disclaimer.mdx",
-];
-
-async function Article() {
-  const modules: Record<string, Record<string, unknown>> = {};
+export async function Article({ source }: { source: string }) {
+  const partialModules: Record<string, ModuleNamespace> = {};
 
   for (const filename of partialPaths) {
-    const source = await readFile(
+    const partialSource = await readFile(
       join(process.cwd(), "content/partials", filename),
       "utf8",
     );
-
-    const baseUrl = `https://example.com/content/partials/${filename}`;
+    const baseUrl = new URL(`partials/${filename}`, contentUrl).href;
 
     const result = await evaluate({
-      source,
+      source: partialSource,
       components,
       options: {
-        modules,
-        parseFrontmatter: true,
-        scope: {
-          author: "ipikuka",
-          notice: "The information may change over time.",
-        },
-        mdxOptions: {
-          baseUrl,
-          remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeSlug],
-        },
+        enableModuleResolution: true,
+        modules: partialModules,
+        mdxOptions: { ...mdxOptions, baseUrl },
       },
     });
 
     if (result.error) throw result.error;
-
-    modules[baseUrl] = result.mod;
+    partialModules[baseUrl] = result.mod;
   }
-
-  const source = await readFile(
-    join(process.cwd(), "content/articles/article-1.mdx"),
-    "utf8",
-  );
 
   return (
     <MDXRemote
       source={source}
       components={components}
       options={{
-        modules,
-        parseFrontmatter: true,
-        scope: {
-          author: "ipikuka",
-          notice: "The information may change over time.",
-        },
+        enableModuleResolution: true,
+        modules: partialModules,
         mdxOptions: {
-          baseUrl: "https://example.com/content/articles/article-1.mdx",
-          remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeSlug],
+          ...mdxOptions,
+          baseUrl: new URL("articles/article-1.mdx", contentUrl),
         },
       }}
     />
@@ -1072,284 +723,28 @@ async function Article() {
 }
 ```
 
-The registry is populated incrementally:
+The first `evaluate` call uses an empty registry. The next two calls reuse the evaluated `Note.mdx` namespace. Finally, `MDXRemote` receives the populated registry and compiles the article. Pass the actual article URL when rendering another article.
 
-```text
-1. Evaluate Note.mdx
-   └── Register Note.mdx
+Each partial has its own compilation and execution. `mod` contains the default component and any named exports. Register the namespace, not `result.content` or the source string. Unlike automatic source composition, this example evaluates all three partials explicitly, even if the article uses only one. The application controls dependency ordering and when evaluated namespaces are reused.
 
-2. Evaluate Introduction.mdx
-   ├── Resolve Note.mdx from the registry
-   └── Register Introduction.mdx
+### Compare the two ways
 
-3. Evaluate Disclaimer.mdx
-   ├── Resolve Note.mdx from the registry
-   └── Register Disclaimer.mdx
+Both ways register ready-to-use namespaces in `modules` and require `enableModuleResolution: true` for the importing article. Neither enables SCF.
 
-4. Evaluate and render article-1.mdx
-   ├── Resolve Introduction.mdx from the registry
-   └── Resolve Disclaimer.mdx from the registry
-```
+| | First way: Precompiled via `@next/mdx` | Second way: Independently evaluated via NMRC |
+| --- | --- | --- |
+| Partial compilation | Next.js loader | Explicit `evaluate` calls |
+| Nested imports | Application bundler resolves them | Application prepares namespaces in dependency order |
+| Registry entries in the example | Imported `Intro` and `Disclaimer` namespaces | Evaluated `Note`, `Intro` and `Disclaimer` namespaces |
+| Remark and rehype plugins | Loader configuration for partials; NMRC options for article | Options supplied to each `evaluate` call and the article |
+| Component mapping | Next.js `mdx-components.tsx` for partials; NMRC `components` for article | `components` supplied explicitly to each evaluation |
+| Values used inside partials | Explicit component props | Each partial's explicit `scope` or component props |
+| Requires `@next/mdx` | Yes, for this loader-based example | No |
 
-Each `evaluate` call produces a module namespace containing the compiled default MDX component and any explicit named exports.
-
-The supplied scope values are available to that evaluated module. The component mapping is also available to its compiled MDX component without requiring an additional component wrapper.
-
-Registering the result is therefore as simple as:
-
-```ts
-modules[baseUrl] = result.mod;
-```
-
-There is no need to extract the default export or reconstruct the module namespace.
-
-When the article imports one of these modules, NMRC consumes its already evaluated JavaScript exports rather than compiling the MDX source again.
-
-#### Use the evaluated MDX component directly
-
-The `evaluate` function provides both a ready-to-render React element and the complete module namespace.
-
-```tsx
-const result = await evaluate({
-  source,
-  components,
-});
-
-if (result.error) throw result.error;
-```
-
-You can render the ready-to-use element:
-
-```tsx
-return result.content;
-```
-
-Alternatively, you can render the compiled MDX component from the module namespace:
-
-```tsx
-const Content = result.mod.default!;
-
-return <Content />;
-```
-
-The component uses the mapping supplied during its evaluation.
-
-You can also pass additional or overriding components explicitly:
-
-```tsx
-return <Content components={{ Badge: CustomBadge }} />;
-```
-
-The explicit component mapping takes precedence over the evaluation's default mapping for matching entries.
-
-The same compiled component supports all these usage patterns.
-
-#### Preserve and consume named exports
-
-An evaluated MDX document is a module, not just a React component.
-
-For example, a reusable MDX document may contain:
-
-```mdx
-export const version = "1.0";
-
-export function calculate(n) {
-  return n * 2;
-}
-
-<Badge>Featured</Badge>
-```
-
-The resulting namespace contains the default MDX component as well as the `version` and `calculate` exports.
-
-After registering the namespace, another MDX document can import any of them:
-
-```mdx
-import Introduction, { version, calculate } from "../partials/Introduction.mdx";
-
-<Introduction />
-
-Version: {version}
-
-Result: {calculate(5)}
-```
-
-Registering only the default component would make the other exports unavailable. Registering `result.mod` preserves the complete module.
-
-#### Control evaluation and reuse
-
-Manually evaluating MDX documents is useful when the application needs to:
-
-- Supply different scope values to individual documents.
-- Use different component mappings or compilation plugins for different documents.
-- Control the order and timing of module evaluation.
-- Prepare module namespaces before evaluating a consuming document.
-- Reuse previously evaluated namespaces across compatible evaluations.
-
-Reusing an evaluated namespace is different from reusing NMRC's runtime function cache.
-
-The runtime function cache reuses constructed JavaScript functions while allowing each execution to receive its own runtime values.
-
-An already evaluated namespace, on the other hand, retains the values and component mapping associated with that evaluation.
-
-> [!CAUTION]
-> Only reuse evaluated module namespaces when their evaluation inputs and lifetime are compatible.
->
-> Do not share namespaces containing request-specific or user-specific scope values across unrelated requests.
->
-> The application's responsibility for managing evaluated namespace reuse is independent of NMRC's internal runtime function cache.
-
-### Compare the three approaches
-
-All three approaches allow an MDX document to import another MDX document using the same import syntax and module registry keys.
-
-The main difference is who prepares the reusable modules and when that preparation takes place.
-
-| Feature | First way: Precompiled MDX | Second way: Raw MDX | Third way: Evaluated MDX |
-| :--- | :--- | :--- | :--- |
-| Registry value | Module namespace | MDX source string | `result.mod` |
-| Partial compilation | Next.js MDX loader | NMRC | NMRC |
-| Compilation time | Bundler compilation time | Runtime | Application-controlled runtime |
-| Partial evaluation | Application module system | Automatic dependency preparation | Explicit `evaluate` calls |
-| Root article compilation | NMRC | NMRC | NMRC |
-| Nested dependency resolution | Application bundler | NMRC | NMRC using prepared namespaces |
-| Dependency preparation order | Bundler-managed | Automatically determined | Application-managed |
-| `@next/mdx` required | Yes | No | No |
-| `mdx-components.tsx` required | Yes | No | No |
-| Scope injection into partials | No | Yes, inherited | Yes, supplied per evaluation |
-| Component mapping | Next.js mapping and props | Inherited from root evaluation | Supplied per evaluation |
-| Compilation plugins | Configured in the loader | Inherited from root evaluation | Configured per evaluation |
-| Default MDX export | Supported | Supported | Supported |
-| Named exports | Supported | Supported | Supported |
-| React component props | Supported | Supported | Supported |
-| Raw content from CMS or database | Not directly through the loader | Supported | Supported |
-| Explicit control over each partial's evaluation | Limited | Automatic | Full |
-| Automatic preparation of reachable raw dependencies | Not applicable | Yes | No, in the namespace-only approach |
-| Reuse of evaluated namespaces | Application module system | Within the root evaluation | Application-managed |
-
-### Compare how values reach the reusable documents
-
-The distinction between scope values, component mappings, module exports, and React props is important when composing MDX documents.
-
-| Value source | First way | Second way | Third way |
-| :--- | :--- | :--- | :--- |
-| Root `scope` values | Passed explicitly as props | Automatically inherited | Supplied to each `evaluate` call |
-| Root component mapping | Not automatically injected | Automatically inherited | Supplied to each `evaluate` call |
-| Explicit React props | Available | Available | Available |
-| Local module declarations | Available | Available | Available |
-| Imported named exports | Available | Available | Available |
-| Document frontmatter | Loader-specific configuration | Parsed independently by NMRC | Parsed independently by NMRC |
-
-In all three approaches, an imported document retains its own module-level declarations.
-
-Values exported by one module become available to another module through explicit imports.
-
-#### Scope values and identifier collisions
-
-NMRC's `scope` option makes values available as JavaScript identifiers within an evaluated MDX document.
-
-The normal JavaScript identifier rules still apply.
-
-For example, consider the following scope:
-
-```ts
-scope: {
-  format: "Article format",
-},
-```
-
-If the MDX document also imports a binding named `format`, the two identifiers conflict:
-
-```mdx
-import { format } from "date-fns";
-```
-
-Use a standard JavaScript import alias to avoid the collision:
-
-```mdx
-import { format as formatDate } from "date-fns";
-
-Format: {format}
-
-Today is {formatDate(new Date(), "PPP")}.
-```
-
-The `format` identifier refers to the scope value, while `formatDate` refers to the imported function.
-
-NMRC does not automatically rename conflicting identifiers or change JavaScript binding precedence.
-
-The same rule applies to inherited scope values in raw MDX modules.
-
-### Document isolation and compilation plugins
-
-In all three approaches, each reusable MDX document is compiled as a separate document and produces its own module namespace.
-
-Importing another MDX document does not merge its syntax tree into the importing document's syntax tree.
-
-This distinction matters for document-level remark, rehype, and recma plugins.
-
-For example:
-
-- A table-of-contents plugin sees headings in the document currently being compiled.
-- `rehype-slug` generates IDs from headings in that document.
-- Frontmatter parsing applies to the current document.
-- Document-level metadata is generated independently.
-- Imported MDX components render later as React components.
+For example, a precompiled `Note.mdx` can read `**Please note:** {props.notice}`. Pass the `notice` prop through the importing components. An independently evaluated `Note.mdx` can instead read `**Please note:** {notice}` when its own `evaluate` call supplies `options.scope: { notice: "The information may change over time." }`. Passing that scope only to the root article does not inject it into already evaluated namespaces.
 
 > [!NOTE]
-> Using equivalent plugins or inheriting the root's compilation options does not create a combined document AST.
->
-> Headings rendered by imported MDX components are not automatically included in the importing document's AST-derived table of contents.
->
-> If you need document-wide metadata covering multiple MDX modules, collect and combine that information explicitly.
-
-### Which approach should you use?
-
-**Use precompiled MDX namespaces** when the reusable documents are part of the application's source code and you want the Next.js bundler to compile and resolve them.
-
-This is a natural choice for application-owned MDX components, shared layouts, and reusable documents that change with application deployments.
-
-**Use raw MDX modules** when reusable content is loaded at runtime from files, a CMS, a database, or another content source, and you want NMRC to manage the reachable dependency graph automatically.
-
-This approach is particularly convenient when the imported documents share the same scope, component mapping, and compilation configuration.
-
-**Use manually evaluated MDX namespaces** when the application needs explicit control over individual module evaluation, including document-specific scope values, components, plugins, preparation order, and namespace reuse.
-
-This approach also makes it possible to prepare reusable MDX modules separately from the evaluation of the consuming document.
-
-### Mix the approaches
-
-The approaches are not mutually exclusive.
-
-The module registry can contain ordinary JavaScript namespaces, precompiled MDX namespaces, manually evaluated MDX namespaces, and raw MDX source strings at the same time.
-
-For example:
-
-```ts
-const modules = {
-  "https://example.com/content/partials/Introduction.mdx": IntroductionModule,
-  "https://example.com/content/partials/Disclaimer.mdx": disclaimerSource,
-  "https://example.com/content/partials/Note.mdx": evaluatedNote.mod,
-  "date-fns": DateFns,
-  "@/components/Button": ButtonModule,
-};
-```
-
-Each registry entry is consumed according to its value.
-
-Already compiled or evaluated namespaces are used as supplied, while reachable raw MDX source strings are prepared by NMRC.
-
-The scope and component mapping supplied to a root evaluation are inherited by its reachable raw MDX modules. They are not retroactively injected into module namespaces that have already been compiled or evaluated.
-
-This allows the application to choose the most appropriate preparation strategy for each reusable module without changing the MDX import syntax.
-
-> [!NOTE]
-> All three MDX composition approaches have been verified with
-> `next-mdx-remote-client@3.1.0-beta.4` in a Next.js 16.5.1 App
-> Router application using both Turbopack and Webpack production
-> builds, with JavaScript enabled and disabled.
->
-> See the [consumer application](https://github.com/talatkuyuk/next-mdx-remote-client-consumers/tree/main/next16-app-router-module-resolution-and-import).
+> In both ways, each MDX document is compiled independently. Document-level plugins see that document's AST, not headings rendered later by imported components. For automatic preparation of reachable source documents, inherited root options, and optional composed AST analysis, see the [SCF guide](source-composition.md).
 
 ### Register image namespaces by hand
 
@@ -1390,6 +785,7 @@ return (
     source={source}
     components={{ Image }}
     options={{
+      enableModuleResolution: true,
       modules,
       mdxOptions: { baseUrl: "https://example.com/content/articles/article-1.mdx" },
     }}
@@ -1397,7 +793,7 @@ return (
 );
 ```
 
-With `partialModules` from the previous example, the same registry supplies MDX partials and image namespaces. Next.js exposes static image metadata as the default export, so the MDX variable `Logo` passes the original source and dimensions to `Image`.
+With `partialModules` from either of the two ways, the same registry supplies MDX partials and image namespaces. Next.js exposes static image metadata as the default export, so the MDX variable `Logo` passes the original source and dimensions to `Image`.
 
 A separate image your app serves at `/images/public-banner.png` can be referenced as a plain URL. Both of these render with an empty registry.
 
@@ -1417,7 +813,7 @@ Use [recma-mdx-change-imports](https://github.com/ipikuka/recma-mdx-change-impor
 
 When your reusable content grows, your bundler can supply entries for files that match a pattern. The MDX imports you wrote above stay the same.
 
-The discovery examples below were verified with Next.js 16.5.1 and Turbopack. With the bundled Webpack 5.98.0, use `import.meta.webpackContext`. The [Webpack guide](module-resolution-webpack.md) shows how to build the same registry from context-relative paths.
+The earlier discovery examples were verified with Next.js 16.5.1 and Turbopack. With the bundled Webpack 5.98.0, use `import.meta.webpackContext`. The [Webpack guide](module-resolution-webpack.md) shows how to build the same registry from context-relative paths.
 
 ### Learn import.meta.glob with ordinary modules
 
@@ -1431,72 +827,6 @@ The result looks like `{ "../../../components/Button.tsx": ButtonModule }`. The 
 
 Build registry keys by resolving each glob path against the **glob caller's URL**. During MDX evaluation, NMRC resolves imports against the **MDX document's URL**. Use a consistent URL layout so both operations produce the same key for the same file.
 
-### Configure Turbopack for raw text
-
-The glob API works directly in the tested Next.js 16.5.1 Turbopack consumer. To request original source text with `?raw`, configure a rule that treats matching imports as text.
-
-```js
-// next.config.mjs for the raw source approach
-export default {
-  turbopack: {
-    rules: {
-      "*.mdx": {
-        condition: { query: "?raw" },
-        type: "text",
-      },
-    },
-  },
-};
-```
-
-The query-only rule worked in development and production. The glob limits discovery to the partials directory. The verified mixed setup kept raw discovery and precompiled MDX transforms in separate directories.
-
-Plain image imports go through Next.js's normal image pipeline. Filesystem reads and CMS strings already provide raw source. Next.js supplies the `import.meta.glob` types used below. [Turbopack glob and raw import documentation](https://nextjs.org/docs/app/guides/migrating/from-vite#step-7-migrate-the-environment-variables)
-
-### Discover the same MDX partials
-
-Replace the three manual source entries with a recursive glob in `app/articles/[slug]/page.tsx`.
-
-```ts
-const partials = import.meta.glob<string>("../../../content/partials/**/*.mdx", {
-  eager: true,
-  import: "default",
-  query: "?raw",
-});
-```
-
-The `**/*.mdx` pattern includes subdirectories. `query: "?raw"` activates the text rule, and `import: "default"` takes the source string from each text module. The result looks like this.
-
-```ts
-const partials = {
-  "../../../content/partials/Intro.mdx": "import Note from './Note.mdx'; …",
-  "../../../content/partials/Disclaimer.mdx": "import Note from './Note.mdx'; …",
-  "../../../content/partials/Note.mdx": "Updates are posted here.",
-};
-```
-
-Give the page that calls the glob a logical URL matching its location in the project tree. Resolve each glob path from that page URL.
-
-```ts
-const pageUrl = "https://example.com/app/articles/[slug]/page.tsx";
-
-const partialModules = Object.fromEntries(
-  Object.entries(partials).map(([path, source]) => [new URL(path, pageUrl).href, source]),
-);
-```
-
-The result has exactly the keys from the manual partial registry, with the same source strings.
-
-```text
-https://example.com/content/partials/Intro.mdx
-https://example.com/content/partials/Disclaimer.mdx
-https://example.com/content/partials/Note.mdx
-```
-
-The article still uses `https://example.com/content/articles/article-1.mdx` as its `baseUrl`, so its existing import of `../partials/Intro.mdx` finds the same key. Directory names stay in the keys, so files with the same name in different subdirectories stay distinct.
-
-In the tested setup, adding a matching file updated discovery in development. Rebuild to include new matches in production. Scope eager discovery to reusable MDX such as `content/partials/` or `content/shared/`. The build includes every match, and each evaluation prepares only the raw documents reachable through static imports.
-
 ### Discover the same image namespaces
 
 Replace the manual image entries with a recursive glob. The consumer verified PNG files and a nested JPEG.
@@ -1509,6 +839,7 @@ const images = import.meta.glob<{ default: StaticImageData }>(
   { eager: true },
 );
 
+const pageUrl = "https://example.com/app/articles/[slug]/page.tsx";
 const imageModules = Object.fromEntries(
   Object.entries(images).map(([path, namespace]) => [new URL(path, pageUrl).href, namespace]),
 );
@@ -1516,17 +847,12 @@ const imageModules = Object.fromEntries(
 
 Using the same `pageUrl` produces the manual image keys, including `https://example.com/content/assets/logo.png`. The values are whole namespaces, so `import Logo from "../assets/logo.png"` reads the original default export.
 
-| Option   | Raw MDX                                 | Image modules                                              |
-| -------- | --------------------------------------- | ---------------------------------------------------------- |
-| `eager`  | `true` to obtain the values directly    | `true` to obtain the namespaces directly                   |
-| `import` | `"default"` to select the source string | Omitted to preserve the namespace and its `default` export |
-| `query`  | `"?raw"` to select the text rule        | Omitted to use the image pipeline                          |
 
 Each eager match is included in the build. Scope the glob to assets intended for MDX.
 
 ### Alternatively, derive the URLs from import.meta.url
 
-You can use the page module's URL as the starting point for both globs. Resolve the article's URL from the same starting point so its relative imports match the resulting keys. The complete page below uses this approach.
+You can use the page module's URL as the starting point for namespace discovery. Resolve the article's URL from the same starting point so its relative imports match the resulting keys. The complete page below uses this approach.
 
 ```ts
 const moduleReference = import.meta.url;
@@ -1534,7 +860,7 @@ const moduleUrl = new URL(moduleReference);
 const baseUrl = new URL("../../../content/articles/article-1.mdx", moduleUrl);
 
 const modules = Object.fromEntries(
-  Object.entries({ ...partials, ...images }).map(([path, value]) => [
+  Object.entries(images).map(([path, value]) => [
     new URL(path, moduleUrl).href,
     value,
   ]),
@@ -1543,7 +869,7 @@ const modules = Object.fromEntries(
 
 ## Build a dynamic Next.js article page
 
-Use the [Turbopack text rule](#configure-turbopack-for-raw-text), both articles, the three partials, and the images already introduced. In `article-1.mdx`, keep the partial imports and the image markup you added. You can also import the date formatter and your Button. Put these imports with the others at the top of the article.
+Use the precompiled partial namespaces, both articles, and the images already introduced. In `article-1.mdx`, keep the partial imports and the image markup you added. You can also import the date formatter and your Button. Put these imports with the others at the top of the article.
 
 ```mdx
 import { format } from "date-fns";
@@ -1575,11 +901,8 @@ import * as ButtonModule from "../../../components/Button";
 const moduleReference = import.meta.url;
 const moduleUrl = new URL(moduleReference);
 
-const partials = import.meta.glob<string>("../../../content/partials/**/*.mdx", {
-  eager: true,
-  import: "default",
-  query: "?raw",
-});
+import * as IntroModule from "../../../content/partials/Intro.mdx";
+import * as DisclaimerModule from "../../../content/partials/Disclaimer.mdx";
 
 const images = import.meta.glob<{ default: StaticImageData }>(
   "../../../content/assets/**/*.{png,jpg,jpeg,webp}",
@@ -1589,8 +912,10 @@ const images = import.meta.glob<{ default: StaticImageData }>(
 const modules = {
   "date-fns": DateFns,
   "@/components/Button": ButtonModule,
+  [new URL("../../../content/partials/Intro.mdx", moduleUrl).href]: IntroModule,
+  [new URL("../../../content/partials/Disclaimer.mdx", moduleUrl).href]: DisclaimerModule,
   ...Object.fromEntries(
-    Object.entries({ ...partials, ...images }).map(([path, value]) => [
+    Object.entries(images).map(([path, value]) => [
       new URL(path, moduleUrl).href,
       value,
     ]),
@@ -1616,7 +941,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     <MDXRemote
       source={source}
       components={{ Image }}
-      options={{ modules, mdxOptions: { baseUrl } }}
+      options={{ enableModuleResolution: true, modules, mdxOptions: { baseUrl } }}
     />
   );
 }
@@ -1628,8 +953,8 @@ Start the app with `npm run dev` and open the two article routes.
 
 1. Visiting `/articles/article-1` makes Next.js pass `article-1` in `params`. The page reads `content/articles/article-1.mdx` and computes its URL from the same module reference used for glob keys.
 2. NMRC compiles the article. The package and alias imports match their exact keys. The partial and image imports resolve from the article's URL and match the discovered keys.
-3. NMRC prepares `Intro.mdx` and `Disclaimer.mdx` using their own URLs. Both resolve `Note.mdx` to one shared module. The image imports provide metadata to Next Image through the `Image` component supplied by the page.
-4. Visiting `/articles/article-2` reads a different file and sets a different base. The registry stays the same. This article reaches only `Intro.mdx` and `Note.mdx`.
+3. NMRC resolves `Intro.mdx` and `Disclaimer.mdx` to the precompiled namespaces. Their nested dependencies were resolved by the application bundler. The image imports provide metadata to Next Image through the `Image` component supplied by the page.
+4. Visiting `/articles/article-2` reads a different file and sets a different base. The registry stays the same. This article imports only the introduction namespace.
 
 New articles under `content/articles/` get routes independently of the registry. Deploy the article files where the server can read them at request time, relative to its working directory. For traced or standalone deployments, check that the article files are included. [Next.js output file tracing documentation](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)
 
@@ -1641,7 +966,7 @@ For the same page, import `evaluate` from `next-mdx-remote-client/rsc` in place 
 const result = await evaluate({
   source,
   components: { Image },
-  options: { modules, mdxOptions: { baseUrl } },
+  options: { enableModuleResolution: true, modules, mdxOptions: { baseUrl } },
 });
 
 if (result.error) throw result.error;
@@ -1654,7 +979,7 @@ Use `evaluate` to inspect the result or handle errors yourself. On success, `con
 
 ## Native imports in production
 
-The Next.js production builds worked with the full project tree. The verified Turbopack and Webpack standalone outputs omitted the runtime-only `date-fns` package and native `.mjs` utility. Both imports failed in those isolated deployments. A route-specific tracing rule restored them in the Webpack fixture. Native `file:` URLs still need to point to the deployed files.
+In the earlier verification, the Next.js production builds worked with the full project tree. The verified Turbopack and Webpack standalone outputs omitted the runtime-only `date-fns` package and native `.mjs` utility. Both imports failed in those isolated deployments. A route-specific tracing rule restored them in the Webpack fixture. Native `file:` URLs still need to point to the deployed files.
 
 Adapt these tracing includes to the routes, files, and packages your deployment needs. [Next.js output file tracing](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output#caveats)
 
@@ -1682,7 +1007,7 @@ Today is {dates.format(new Date(), "PPP")}.
 
 Literal and computed specifiers follow the same URL rules. A missing key in registry-only mode, a native loader failure, or a path without a usable base rejects the Promise. The async RSC path supports top-level `await`. On synchronous paths, including RSC with `disableImports: true`, await imports inside an async function, such as a browser event handler in CSR.
 
-Dynamic imports can reuse a raw MDX module prepared through a reachable static import. For a dependency reached only through `import()`, register a precompiled namespace.
+Dynamic imports use the preloaded namespaces or the applicable native fallback.
 
 ## Render serialized MDX in the browser (in App Router)
 
@@ -1836,11 +1161,10 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 | Separate `ClientArticle`      | Required in this example    | Not required                             |
 | Registry location             | Client Component module     | Page module                              |
 | NMRC API                      | `serialize` + `MDXClient`   | `serialize` + `MDXClient`                |
-| Automatic raw MDX preparation | No                          | No                                       |
 
 ## Limitations
 
-- **Reusable MDX in CSR.** Supply precompiled namespaces that the browser can load. Raw source preparation runs only in RSC.
+- **Reusable MDX in CSR.** Supply precompiled namespaces that the browser can load. For automatic source preparation in RSC, see [SCF](source-composition.md).
 - **Namespace re-exports.** MDX 3.1.1 lowers `export * as Dates from "date-fns"` like a wildcard re-export when compiling to a function body. To export the namespace under `Dates`, use `import * as Dates from "date-fns"` followed by `export { Dates }`.
 - **Trust.** Execute only trusted MDX. The registry and `disableImports` control import handling. MDX still executes JavaScript. [Security considerations](../README.md#security)
 
@@ -1848,22 +1172,22 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 | Symptom                                                                      | What to check                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `The "modules" option requires "enableModuleResolution" to be enabled.` | Set `enableModuleResolution: true` in RSC options or remove `modules`. |
 | `Expected a preloaded namespace for "…"`                                     | Supply a module namespace object, such as the result of `import * as Module`, or an object of selected exports.                                                                           |
 | `Module "…" is not registered`                                               | Use the key printed in the error. For `./` or `../` imports, supply the resolved URL rather than the relative spelling.                                                                   |
 | `"…" is not registered for module "…"`                                       | Include the requested export as an own property of the registry entry. For an aliased import, use the original name. A default import needs a `default` property.                         |
-| `A valid mdxOptions.baseUrl is required`                                     | Supply the document's URL. In CSR, pass it to `serialize`. In RSC, raw MDX reached through static imports also needs a root base.                                                         |
+| `A valid mdxOptions.baseUrl is required`                                     | Supply the document's URL. In CSR, pass it to `serialize`.                                                         |
 | Imports resolve from the wrong directory                                     | Use the MDX document's URL as `baseUrl`. Resolve glob paths from the caller and Webpack context keys from the context directory.                                                         |
-| The raw glob fails or returns modules with unexpected shapes                 | Check the Turbopack `?raw` text rule, `eager: true`, and `import: "default"`. For images, keep the full namespace and omit the raw query.                                                 |
-| Raw MDX fails during browser execution                                       | Register a browser-compatible precompiled MDX namespace, or prepare the raw documents through RSC.                                                                                        |
-| `Circular MDX dependency`                                                    | Follow the URL chain in the error to find and remove the import that closes the cycle.                                                                                                    |
 | Serialized MDX fails after upgrading                                         | Serialize and hydrate with matching NMRC builds and regenerate saved compiled output.                                                                                                     |
 
 ## Performance and compatibility
 
-With module resolution off, standard RSC evaluation and serialization leave the module-resolution compiler unloaded. The CSR bundle still includes the synchronous resolver code. With a registry supplied, the first import lookup initializes the resolver for that execution.
+With both MRF and SCF off, standard RSC evaluation leaves the module-resolution compiler unloaded. Serialization with MRF off also leaves that compiler unloaded. SCF can reuse module resolution infrastructure even when MRF is off. The CSR bundle still includes the synchronous resolver code. With MRF enabled, the first import lookup initializes the resolver for that execution.
 
-During 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
+During earlier 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 
-Opting in added about **20–23%** to compile, serialize, and RSC evaluation times for the measured 10 KiB imports-free fixture compared with the same integrated build with the feature off. Raw MDX preparation compiles reachable dependencies. Eager discovery can still add every matched file to the application build.
+In the earlier beta implementation, opting in added about **20–23%** to compile, serialize, and RSC evaluation times for the measured 10 KiB imports-free fixture compared with the same integrated build with the feature off. Eager discovery can still add every matched file to the application build.
 
 These measurements use React 19 and Node.js 24.22.3 with specific fixtures and toolchain versions. See the [cost analysis](experimental/module-resolution/MR10B-COST-ANALYSIS.md) for the comparison, variability, and reproduction commands.
+
+The explicit-activation examples in this revision follow the MR19 implementation contract. The earlier measurements are historical; production integration and bundle measurements for MR19 have not yet been repeated.

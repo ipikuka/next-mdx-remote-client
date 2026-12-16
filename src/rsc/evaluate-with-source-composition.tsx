@@ -1,0 +1,184 @@
+/**
+ * Copyright (c) @talatkuyuk AKA @ipikuka
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
+import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
+import { prepare } from "../lib/prepare.js";
+import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
+import { passVfileDataIntoScope } from "../lib/util.js";
+
+import type { Composition } from "../lib/source-composition/composed-ast.js";
+import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
+import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
+import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
+
+/** Evaluates raw sources and optionally preloaded modules and CAST. */
+export async function evaluateWithSourceComposition<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>({
+  source,
+  options,
+  components = {},
+}: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> }): Promise<
+  EvaluateResult<TFrontmatter, TScope>
+> {
+  const { disableImports, nativeModuleImportFallback, enableModuleResolution } = options;
+  const nativeFallback =
+    !disableImports &&
+    (enableModuleResolution !== true || nativeModuleImportFallback !== false);
+  const modules =
+    enableModuleResolution === true && options.modules !== undefined ? options.modules : {};
+  const sources = options.sources === undefined ? {} : options.sources;
+  let composition: Composition | undefined;
+  try {
+    if (!isNamespaceObject(sources)) {
+      throw new TypeError("[source composition in mdx] Expected a registry of raw MDX sources");
+    }
+    if (!isNamespaceObject(modules)) {
+      throw new TypeError(
+        "[module resolution in mdx] Expected a registry of preloaded namespaces",
+      );
+    }
+    if (enableModuleResolution === true) {
+      // Only enumerate keys, never read registry values.
+      for (const key of Object.getOwnPropertyNames(sources)) {
+        if (Object.hasOwn(modules, key)) {
+          throw new Error(
+            `[source composition in mdx] The specifier ${JSON.stringify(key)} cannot be defined in both "modules" and "sources".`,
+          );
+        }
+      }
+    }
+    const routed = routeComposedPlugins(
+      options.mdxOptions?.remarkPlugins,
+      options.enableComposedAst,
+    );
+    if (routed) {
+      options = {
+        ...options,
+        mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
+      };
+      if (routed.composed) {
+        const { createComposition } = await import("../lib/source-composition/composed-ast.js");
+        composition = createComposition(routed.composed);
+      }
+    }
+  } catch (error) {
+    const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+    return {
+      content: <div className="mdx-empty" />,
+      mod: {},
+      frontmatter,
+      scope: options.scope ?? ({} as TScope),
+      error: error as Error,
+    };
+  }
+
+  const prepareDependencies = prepareRawMdxModules(
+    sources,
+    modules,
+    options,
+    components,
+    (child, prepare, key) =>
+      evaluateDocument(child, prepare, nativeFallback, composition, false, key),
+  );
+  return evaluateDocument<TFrontmatter, TScope>(
+    { source, options, components },
+    prepareDependencies,
+    nativeFallback,
+    composition,
+    true,
+  );
+}
+
+/** Evaluates one document and optionally prepares its static registry dependencies. */
+async function evaluateDocument<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>(
+  {
+    source,
+    options,
+    components = {},
+  }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
+  prepareDependencies: PrepareDependencies,
+  nativeFallback = false,
+  composition?: Composition,
+  isRoot = false,
+  sourceKey?: string,
+): Promise<EvaluateResult<TFrontmatter, TScope>> {
+  const {
+    mdxOptions = {},
+    disableExports,
+    disableImports,
+    disableRuntimeCache,
+    scope = {} as TScope,
+    parseFrontmatter,
+    vfileDataIntoScope,
+    debug,
+  } = options;
+
+  const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+
+  const { baseUrl } = mdxOptions;
+
+  try {
+    const { compiledSource, staticDependencies } = await compile(vfile, {
+      mdxOptions: { ...mdxOptions, providerImportSource: "#" },
+      disableExports,
+      disableImports,
+      debugCompiledSource: debug?.compiledSource,
+      nativeFallback,
+      observers: composition?.observe(vfile, baseUrl, isRoot, sourceKey),
+    });
+
+    if (vfileDataIntoScope)
+      passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
+
+    const code = String(compiledSource);
+    if (staticDependencies.length > 0) assertRuntimeScope(scope);
+
+    const { modules } = await prepareDependencies(
+      staticDependencies,
+      vfileDataIntoScope ? scope : undefined,
+    );
+    if (composition && isRoot) await composition.finish(vfile, scope, vfileDataIntoScope);
+
+    const useMDXComponents = () => components;
+    // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error
+    const { Content, mod } = disableImports
+      ? runSync(code, {
+          modules,
+          mdxOptions: { useMDXComponents },
+          frontmatter,
+          scope,
+          disableRuntimeCache,
+        })
+      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(code, {
+          modules,
+          mdxOptions: { baseUrl, useMDXComponents },
+          frontmatter,
+          scope,
+          disableRuntimeCache,
+        });
+
+    return {
+      content: <Content components={components} />,
+      mod,
+      frontmatter,
+      scope,
+    };
+  } catch (error: unknown) {
+    return {
+      content: <div className="mdx-empty" />,
+      mod: {},
+      frontmatter,
+      scope,
+      error: error as Error,
+    };
+  }
+}

@@ -39,7 +39,10 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
   const [off, explicitOff, on] = await Promise.all([
     evaluate({ source }),
     evaluate({ source, options: { modules: undefined } }),
-    evaluate({ source, options: { modules: {}, disableImports: true } }),
+    evaluate({
+      source,
+      options: { enableModuleResolution: true, modules: {}, disableImports: true },
+    }),
   ]);
 
   expect(off.mod).toEqual({ default: off.content.type, value: 7 });
@@ -49,7 +52,11 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
   expect(renderToStaticMarkup(on.content)).toBe(renderToStaticMarkup(off.content));
 
   const sourceWithImport = 'import "node:path";';
-  const registryOnly = { modules: {}, nativeModuleImportFallback: false };
+  const registryOnly = {
+    enableModuleResolution: true,
+    modules: {},
+    nativeModuleImportFallback: false,
+  };
   const failed = await evaluate({ source: sourceWithImport, options: registryOnly });
   expect(failed.error?.message).toContain('Module "node:path" is not registered');
   await expect(MDXRemote({ source: sourceWithImport, options: registryOnly })).rejects.toThrow(
@@ -68,6 +75,7 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
 it("preserves namespace identity without enumerating the registry", async () => {
   const namespace = { value: "Alpha" };
   const options = {
+    enableModuleResolution: true,
     modules: new Proxy(
       { pkg: namespace },
       {
@@ -123,7 +131,7 @@ it("reports missing static and dynamic imports at execution even with no registr
 
   const removed = await evaluate({
     source: 'import "missing";\n\n# Plain',
-    options: { modules: {}, disableImports: true },
+    options: { enableModuleResolution: true, modules: {}, disableImports: true },
   });
   expect(removed.error).toBeUndefined();
   expect(renderToStaticMarkup(removed.content)).toBe("<h1>Plain</h1>");
@@ -155,7 +163,7 @@ it("validates registry and namespace values without executing loaders", async ()
   expect(loader).not.toHaveBeenCalled();
   const rsc = await evaluate({
     source: 'import "pkg";',
-    options: { modules: null as unknown as Modules },
+    options: { enableModuleResolution: true, modules: null as unknown as Modules },
   });
   expect(rsc.error?.message).toContain("Expected a registry");
 });
@@ -206,7 +214,10 @@ it("keeps dynamic errors at invocation and runs authored awaits on the RSC path"
   await expect(load()).rejects.toThrow(/valid mdxOptions.baseUrl/);
 
   const source = 'export const loaded = await import("pkg");';
-  const rsc = await evaluate({ source, options: { modules: { pkg: jsxRuntime } } });
+  const rsc = await evaluate({
+    source,
+    options: { enableModuleResolution: true, modules: { pkg: jsxRuntime } },
+  });
   expect(rsc.error).toBeUndefined();
   expect(rsc.mod.loaded).toBe(jsxRuntime);
   const sync = hydrate({ ...(await compile(source)), modules: { pkg: jsxRuntime } });
@@ -247,6 +258,7 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
   const evaluated = await evaluate({
     source,
     options: {
+      enableModuleResolution: true,
       modules: {},
       mdxOptions: plugins,
       vfileDataIntoScope: true,
@@ -268,7 +280,7 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
   );
   const invalidScope = await evaluate({
     source: 'import "pkg";',
-    options: { modules: neverRead, scope: nativeScope },
+    options: { enableModuleResolution: true, modules: neverRead, scope: nativeScope },
   });
   expect(invalidScope.error?.message).toContain("Scope conflicts");
 
@@ -276,6 +288,7 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
   const vfileConflict = await evaluate({
     source: 'import "pkg";',
     options: {
+      enableModuleResolution: true,
       modules: Object.defineProperty({}, "pkg", { get: lookup }),
       vfileDataIntoScope: "runMdxOptions",
       mdxOptions: {
@@ -297,7 +310,11 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
   });
   const afterPreparation = await evaluate({
     source: 'import "pkg";',
-    options: { modules: Object.defineProperty({}, "pkg", { get: lateLookup }), scope },
+    options: {
+      enableModuleResolution: true,
+      modules: Object.defineProperty({}, "pkg", { get: lateLookup }),
+      scope,
+    },
   });
   expect(afterPreparation.error?.message).toContain("Scope conflicts");
   expect(lateLookup).toHaveBeenCalledOnce();
@@ -350,7 +367,10 @@ it("accepts actual namespace imports and interface-typed namespaces on CSR and R
   const artifact = await compile(headingSource);
   expect(Object.keys(artifact).sort()).toEqual(["compiledSource", "frontmatter", "scope"]);
   const csr = hydrate({ ...artifact, modules });
-  const rsc = await evaluate({ source: headingSource, options: { modules: rscModules } });
+  const rsc = await evaluate({
+    source: headingSource,
+    options: { enableModuleResolution: true, modules: rscModules },
+  });
   expect(csr.error).toBeUndefined();
   expect(rsc.error).toBeUndefined();
   expect(csr.mod.original).toBe(heading);
@@ -358,7 +378,10 @@ it("accepts actual namespace imports and interface-typed namespaces on CSR and R
   expect(csr.mod.label).toBe(heading.label);
   expect(rsc.mod.label).toBe(heading.label);
   expect(renderToStaticMarkup(csr.content)).toBe("Preloaded heading");
-  const remote = await MDXRemote({ source: headingSource, options: { modules } });
+  const remote = await MDXRemote({
+    source: headingSource,
+    options: { enableModuleResolution: true, modules },
+  });
   expect(renderToStaticMarkup(remote)).toBe("Preloaded heading");
 });
 
@@ -462,7 +485,7 @@ it.each([undefined, {}])(
 export default function Layout({ children }) { return <aside>{children}</aside>; }
 
 # {props.title ?? "Original"}`,
-      options: { modules },
+      options: { enableModuleResolution: modules !== undefined, modules },
       components: { h1: ({ children }) => <h2>{children}</h2> },
     });
     if (local.error) throw local.error;
@@ -478,6 +501,7 @@ export default function Layout({ children }) { return <aside>{children}</aside>;
 
 <Local title="Imported" components={localComponents} />`,
       options: {
+        enableModuleResolution: true,
         modules: { local: local.mod },
         scope: {
           localComponents: {

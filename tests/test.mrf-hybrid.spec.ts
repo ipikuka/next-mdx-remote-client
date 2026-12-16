@@ -52,22 +52,28 @@ const deferred = (specifier: string) =>
 const load = (mod: Record<string, unknown>) => (mod.load as () => Promise<unknown>)();
 
 function evaluateMdx(source: string, options: EvaluateOptions = {}) {
-  return evaluate({ source, options: { modules: {}, mdxOptions: { baseUrl }, ...options } });
+  return evaluate({
+    source,
+    options: { enableModuleResolution: true, modules: {}, mdxOptions: { baseUrl }, ...options },
+  });
 }
 
 it("uses native built-ins without a base for default and explicit fallback", async () => {
   const source = 'import { basename } from "node:path";\n\n{basename("/a/b")}';
-  const result = await evaluate({ source, options: { modules: {} } });
+  const result = await evaluate({
+    source,
+    options: { enableModuleResolution: true, modules: {} },
+  });
   expect(result.error).toBeUndefined();
   expect(renderToStaticMarkup(result.content)).toBe("b");
   const content = await MDXRemote({
     source,
-    options: { modules: {}, nativeModuleImportFallback: true },
+    options: { enableModuleResolution: true, modules: {}, nativeModuleImportFallback: true },
   });
   expect(renderToStaticMarkup(content)).toBe("b");
   const strict = await evaluate({
     source,
-    options: { modules: {}, nativeModuleImportFallback: false },
+    options: { enableModuleResolution: true, modules: {}, nativeModuleImportFallback: false },
   });
   expect(strict.error?.message).toBe(
     '[module resolution in mdx] Module "node:path" is not registered',
@@ -253,7 +259,10 @@ it("does not fall back for present dynamic entries or initialize a loader for pl
   const first = await evaluateMdx(deferred("node:path"), { modules: { "node:path": [] } });
   await expect(load(first.mod)).rejects.toThrow("Expected a preloaded namespace");
   const absolute = key(native);
-  const raw = await evaluateMdx(deferred(absolute), { modules: { [absolute]: "# Raw MDX" } });
+  const raw = await evaluateMdx(deferred(absolute), {
+    enableSourceComposition: true,
+    sources: { [absolute]: "# Raw MDX" },
+  });
   await expect(load(raw.mod)).rejects.toThrow(
     `Module ${JSON.stringify(absolute)} is not registered`,
   );
@@ -271,26 +280,30 @@ it("prepares nested raw MDX with its own base and shares the child namespace", a
   const child = key("./context/partial.mdx");
   const leaf = key("./context/leaf.mdx");
   const namespace = { label: "registered" };
-  const modules = Object.freeze({
+  const sources = Object.freeze({
     [child]: 'import * as next from "./leaf.mdx";\nexport { next };',
     [leaf]:
       'import { double } from "./hybrid-native.mjs?child";\nexport { label } from "local";\nexport const value = double(7);',
-    local: namespace,
   });
+  const modules = { local: namespace };
   const source =
     'import * as parent from "./context/partial.mdx";\nimport * as shared from "./context/leaf.mdx";\nexport { parent, shared };';
-  const result = await evaluateMdx(source, { modules });
+  const result = await evaluateMdx(source, { enableSourceComposition: true, sources, modules });
   expect(result.error).toBeUndefined();
   expect(result.mod.parent).toHaveProperty("next", result.mod.shared);
   expect(result.mod.shared).toMatchObject({ label: "registered", value: 14 });
   expect(calls.loads).toEqual([key(fixture("child"))]);
 
   const broken = await evaluateMdx(source, {
-    modules: { ...modules, [leaf]: 'import "./unknown.mjs";' },
+    enableSourceComposition: true,
+    modules,
+    sources: { ...sources, [leaf]: 'import "./unknown.mjs";' },
   });
   expect(broken.error).toMatchObject({ code: "ERR_MODULE_NOT_FOUND" });
   const cycle = await evaluateMdx(source, {
-    modules: { ...modules, [leaf]: 'import "./partial.mdx";' },
+    enableSourceComposition: true,
+    modules,
+    sources: { ...sources, [leaf]: 'import "./partial.mdx";' },
   });
   expect(cycle.error?.message).toContain("Circular MDX dependency");
 });
@@ -317,7 +330,8 @@ it("keeps removed imports, surviving re-exports and dynamic lookups registry-onl
   const raw = key("./context/re-export.mdx");
   const child = await evaluateMdx('export { value } from "./context/re-export.mdx";', {
     ...options,
-    modules: { [raw]: 'export { double as value } from "./hybrid-native.mjs";' },
+    enableSourceComposition: true,
+    sources: { [raw]: 'export { double as value } from "./hybrid-native.mjs";' },
   });
   expect(child.error?.message).toContain(
     `Module ${JSON.stringify(key(native))} is not registered`,

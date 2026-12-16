@@ -10,7 +10,7 @@ import { expect, expectTypeOf, it, vi } from "vitest";
 import type { VFile } from "vfile";
 
 import type { Modules as CsrModules } from "../src/csr/index.js";
-import { evaluate, MDXRemote, type Modules } from "../src/rsc/index.js";
+import { evaluate, MDXRemote, type Modules, type Sources } from "../src/rsc/index.js";
 
 const rootUrl = new URL("https://content.example/docs/root");
 
@@ -47,23 +47,27 @@ export const run = executed("right");
     throw new Error("unused module must not be read");
   });
   const sharedUrl = "https://content.example/docs/shared";
-  const modules = {
-    tracker: { executed },
+  const modules = { tracker: { executed } } satisfies Modules;
+  const sources = {
     "https://content.example/docs/left": left,
     "https://content.example/docs/nested/right": right,
     [sharedUrl]: shared,
     "https://content.example/docs/unused": "import './would-fail';",
-  } satisfies Modules;
+  } satisfies Sources;
   Object.defineProperty(modules, "https://content.example/docs/preloaded", {
     get: lookupExternal,
   });
   Object.defineProperty(modules, "then", { get: lookupUnused });
   Object.freeze(modules);
+  Object.freeze(sources);
 
   const result = await evaluate({
     source: rootSource,
     options: {
+      enableModuleResolution: true,
+      enableSourceComposition: true,
       modules,
+      sources,
       mdxOptions: {
         baseUrl: rootUrl,
         remarkPlugins: [
@@ -84,8 +88,9 @@ export const run = executed("right");
   expect(leftNamespace).toHaveProperty("default", expect.any(Function));
   expect(lookupExternal).toHaveBeenCalledOnce();
   expect(lookupUnused).not.toHaveBeenCalled();
-  expect(modules[sharedUrl]).toBe(shared);
-  expectTypeOf(modules).not.toMatchTypeOf<CsrModules>();
+  expect(sources[sharedUrl]).toBe(shared);
+  expectTypeOf(modules).toMatchTypeOf<CsrModules>();
+  expectTypeOf(sources).not.toMatchTypeOf<CsrModules>();
 });
 
 it("uses document-local data and preserves the imported default, props, components and layout", async () => {
@@ -110,7 +115,8 @@ export { Child, details };
           h1: ({ children }: { children?: ReactNode }) => createElement("h3", null, children),
         },
       },
-      modules: {
+      enableSourceComposition: true,
+      sources: {
         [childUrl]: `---
 title: Child frontmatter
 ---
@@ -140,7 +146,11 @@ it("reports a circular dependency back to the root, even when the root is absent
   const childUrl = "https://content.example/docs/child";
   const result = await evaluate({
     source: 'import "./child";',
-    options: { modules: { [childUrl]: 'import "./root";' }, mdxOptions: { baseUrl: rootUrl } },
+    options: {
+      enableSourceComposition: true,
+      sources: { [childUrl]: 'import "./root";' },
+      mdxOptions: { baseUrl: rootUrl },
+    },
   });
   expect(result.error?.message).toContain(
     `Circular MDX dependency: ${rootUrl.href} -> ${childUrl} -> ${rootUrl.href}`,
@@ -155,7 +165,8 @@ export { shared };
 export const load = () => import("./dynamic");`,
     options: {
       mdxOptions: { baseUrl: rootUrl },
-      modules: {
+      enableSourceComposition: true,
+      sources: {
         "https://content.example/docs/shared": "export const value = {};",
         "https://content.example/docs/dynamic": 'import "./would-fail";',
       },
@@ -174,15 +185,15 @@ export const load = () => import("./dynamic");`,
 it("requires a root base URL only when a raw source is reached statically", async () => {
   const rawUrl = "https://content.example/docs/child";
   const namespace = { default: "Literal default value" };
-  const modules = {
-    [rawUrl]: "# Child",
-    "unused-alias": "Invalid raw search key",
-    pkg: namespace,
-  };
+  const modules = { pkg: namespace };
+  const sources = { [rawUrl]: "# Child", "unused-alias": "Unreached raw source" };
   const loaded = await evaluate({
     source:
       'import * as pkg from "pkg";\nexport { pkg };\nexport const load = () => import("pkg");',
     options: {
+      enableSourceComposition: true,
+      enableModuleResolution: true,
+      sources,
       modules: new Proxy(modules, {
         ownKeys() {
           throw new Error("registry entries must not be enumerated");
@@ -196,19 +207,23 @@ it("requires a root base URL only when a raw source is reached statically", asyn
 
   const result = await evaluate({
     source: `import ${JSON.stringify(rawUrl)};`,
-    options: { modules },
+    options: { enableSourceComposition: true, sources },
   });
   expect(result.error?.message).toContain(
     "A valid mdxOptions.baseUrl is required to prepare MDX source",
   );
 });
 
-it.each(["child-alias", "https://CONTENT.example/docs/child"])(
-  "rejects the reached raw source key %s unless it is a canonical URL",
+it.each(["https://CONTENT.example/docs/child"])(
+  "rejects a reached noncanonical absolute source URL %s",
   async (key) => {
     const result = await evaluate({
       source: `import ${JSON.stringify(key)};`,
-      options: { modules: { [key]: "# Child" }, mdxOptions: { baseUrl: rootUrl } },
+      options: {
+        enableSourceComposition: true,
+        sources: { [key]: "# Child" },
+        mdxOptions: { baseUrl: rootUrl },
+      },
     });
     expect(result.error?.message).toContain(
       `Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
@@ -220,7 +235,8 @@ it("renders raw source modules through the existing MDXRemote entry point", asyn
   const content = await MDXRemote({
     source: 'import Child from "./child";\n\n<Child />',
     options: {
-      modules: { "https://content.example/docs/child": "# Imported child" },
+      enableSourceComposition: true,
+      sources: { "https://content.example/docs/child": "# Imported child" },
       mdxOptions: { baseUrl: rootUrl },
     },
   });

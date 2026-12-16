@@ -11,10 +11,10 @@ import type {} from "mdast-util-mdx";
 import { unified, type PluggableList } from "unified";
 import { VFile } from "vfile";
 
-import { canonicalizeSpecifier } from "../lib/module-resolution/module-specifier.js";
-import { exportName } from "../lib/module-resolution/plugins/mdx-module-ast.js";
-import type { CompileOptions } from "../lib/types.js";
-import { passVfileDataIntoScope, type VfileDataIntoScope } from "../lib/util.js";
+import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
+import { exportName } from "../module-resolution/plugins/mdx-module-ast.js";
+import type { CompileOptions } from "../types.js";
+import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import { registerNodeDocumentId } from "./node-document-id.js";
 
 type SyntaxNode = Root | RootContent | HastRoot | HastContent;
@@ -320,9 +320,10 @@ export function createComposition(plugins: PluggableList) {
     file: VFile,
     baseUrl: string | URL | null | undefined,
     isRoot: boolean,
+    sourceKey?: string,
   ): NonNullable<CompileOptions["observers"]> {
     const canonical = baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;
-    const id = canonical ?? file.path;
+    const id = sourceKey ?? canonical ?? file.path;
     const document: Document = {
       id,
       source: String(file),
@@ -331,7 +332,7 @@ export function createComposition(plugins: PluggableList) {
       uses: new Map(),
     };
     if (isRoot) root = document;
-    else if (canonical) documents.set(canonical, document);
+    else if (sourceKey !== undefined) documents.set(sourceKey, document);
     let candidates: UseSites<Use>;
     let hast: UseSites<Use>;
     let lowered: ReturnType<typeof loweredUses>;

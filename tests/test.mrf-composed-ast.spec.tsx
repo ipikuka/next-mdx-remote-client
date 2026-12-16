@@ -15,7 +15,13 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { serialize } from "../src/csr/serialize.js";
 import { visit } from "../src/lib/module-resolution/plugins/mdx-module-ast.js";
-import { evaluate, getNodeDocumentId, inComposedAst, MDXRemote } from "../src/rsc/index.js";
+import {
+  evaluate,
+  getNodeDocumentId,
+  operateInComposedAst,
+  operateOnlyInComposedAst,
+  MDXRemote,
+} from "../src/rsc/index.js";
 import type { EvaluateProps } from "../src/rsc/types.js";
 
 declare module "unified" {
@@ -33,7 +39,6 @@ const origin = "https://content.example/";
 const baseUrl = origin + "root.mdx";
 const childId = origin + "child.mdx";
 const leafId = origin + "leaf.mdx";
-const only = { target: "only-composed-ast" } as const;
 const content = (node: Root | RootContent): string =>
   "value" in node && typeof node.value === "string"
     ? node.value
@@ -68,7 +73,7 @@ describe("composed remark plugin configuration", () => {
           heading.children.unshift({ type: "text", value: config.label });
       };
     };
-    const wrapped = inComposedAst(prefix, {});
+    const wrapped = operateInComposedAst(prefix);
     expectTypeOf(wrapped).toEqualTypeOf<typeof prefix>();
     const ordinary: Plugin<[], Root> = () => (tree) => {
       events.push(`ordinary ${content(tree)}`);
@@ -81,11 +86,12 @@ describe("composed remark plugin configuration", () => {
     const remarkPlugins = [
       { settings: { fragment: true }, plugins: [tuple] },
       ordinary,
-      inComposedAst(inspect, only),
+      operateOnlyInComposedAst(inspect),
     ];
     const result = await evaluated({
       source: "# Title",
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
         vfileDataIntoScope: "summary",
         mdxOptions: { remarkPlugins },
@@ -118,13 +124,15 @@ describe("composed remark plugin configuration", () => {
 
   it("honors disabled and reactivated registrations with native Unified duplicate behavior", async () => {
     const calls: unknown[] = [];
+    const snapshots: unknown[] = [];
     const plugin: Plugin<[option?: boolean | { first?: number; last?: number }], Root> = (
       option,
     ) => {
       calls.push(option);
+      snapshots.push(structuredClone(option));
     };
-    const wrapped = inComposedAst(plugin);
-    const another = inComposedAst(plugin, only);
+    const wrapped = operateInComposedAst(plugin);
+    const another = operateOnlyInComposedAst(plugin);
     await evaluated({
       source: "ok",
       options: { mdxOptions: { remarkPlugins: [[wrapped, false], another] } },
@@ -134,6 +142,7 @@ describe("composed remark plugin configuration", () => {
     await evaluated({
       source: "ok",
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
         mdxOptions: {
           remarkPlugins: [
@@ -149,14 +158,15 @@ describe("composed remark plugin configuration", () => {
       { first: 1, last: 2 },
     ]);
     expect(first).toEqual({ first: 1, last: 2 });
+    expect(snapshots).toEqual([{ first: 1 }, { first: 1, last: 2 }]);
   });
 
   it("rejects active wrappers before compiling and keeps the error in both RSC APIs", async () => {
     const ordinary = vi.fn();
-    const wrapped = inComposedAst(collect([]));
+    const wrapped = operateInComposedAst(collect([]));
     const options = { mdxOptions: { remarkPlugins: [ordinary, wrapped] } };
     const message =
-      "[composed ast in mdx] Using inComposedAst() requires enableComposedAst to be set to true.";
+      "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.";
     for (const enableComposedAst of [undefined, false]) {
       const result = await evaluate({
         source: "# title",
@@ -167,40 +177,47 @@ describe("composed remark plugin configuration", () => {
     }
     await expect(MDXRemote({ source: "# title", options })).rejects.toThrow(message);
     expect(ordinary).not.toHaveBeenCalled();
-    expect(() => inComposedAst(wrapped)).toThrow("Expected an unwrapped remark plugin");
-    expect(() => inComposedAst(null as never)).toThrow("Expected an unwrapped remark plugin");
-    expect(() => inComposedAst(ordinary, { target: "unknown" as never })).toThrow(
-      'Expected target "only-composed-ast"',
+    expect(() => operateInComposedAst(wrapped)).toThrow("Expected an unwrapped remark plugin");
+    expect(() => operateInComposedAst(null as never)).toThrow(
+      "Expected an unwrapped remark plugin",
     );
-    for (const options of [null, 1, []]) {
-      expect(() => inComposedAst(ordinary, options as never)).toThrow(
-        "Expected an options object",
-      );
-    }
+    expect(() => operateOnlyInComposedAst(wrapped)).toThrow(
+      "Expected an unwrapped remark plugin",
+    );
+    expect(() => operateOnlyInComposedAst(null as never)).toThrow(
+      "Expected an unwrapped remark plugin",
+    );
+    expectTypeOf<Parameters<typeof operateInComposedAst>["length"]>().toEqualTypeOf<1>();
+    expectTypeOf<Parameters<typeof operateOnlyInComposedAst>["length"]>().toEqualTypeOf<1>();
     const serialized = await serialize({ source: "# title", options });
     expect("error" in serialized && serialized.error?.message).toContain(
-      "Configure inComposedAst() in RSC remarkPlugins",
+      "Configure CAST wrappers in RSC remarkPlugins",
     );
     const unsupported = await evaluate({
       source: "# title",
-      options: { enableComposedAst: true, mdxOptions: { rehypePlugins: [wrapped] } },
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        mdxOptions: { rehypePlugins: [wrapped] },
+      },
     });
     expect(unsupported.error?.message).toContain(
-      "Configure inComposedAst() in RSC remarkPlugins",
+      "Configure CAST wrappers in RSC remarkPlugins",
     );
   });
 
   it("leaves inactive evaluation byte-identical even when the flag is true", async () => {
     const debug = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
-      for (const modules of [undefined, {}]) {
+      for (const sources of [undefined, {}]) {
         const trees: Root[] = [];
         const plain = collect(trees);
         for (const enableComposedAst of [undefined, true]) {
           const result = await evaluated({
             source: new VFile({ path: "root.mdx", value: "# Hello" }),
             options: {
-              modules,
+              enableSourceComposition: true,
+              sources,
               enableComposedAst,
               debug: { compiledSource: true },
               mdxOptions: { remarkPlugins: [plain] },
@@ -221,17 +238,18 @@ describe("composed remark plugin configuration", () => {
       expect(tree.children.map(({ type }) => type)).toEqual(["heading", "mdxFlowExpression"]);
       file.data.summary = "Composed";
     };
-    for (const modules of [undefined, {}]) {
+    for (const sources of [undefined, {}]) {
       const result = await evaluated({
         source:
           'import Removed from "absent";\n\nexport const removed = 1;\n\n# Root\n\n{summary}',
         options: {
-          modules,
+          sources,
           disableImports: true,
           disableExports: true,
+          enableSourceComposition: true,
           enableComposedAst: true,
           vfileDataIntoScope: "summary",
-          mdxOptions: { remarkPlugins: [inComposedAst(summary, only)] },
+          mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(summary)] },
         },
       });
       expect(Object.keys(result.mod)).toEqual(["default"]);
@@ -244,7 +262,7 @@ describe("raw document composition and compiler evidence", () => {
   it("expands flow imports in JSX order, with alias, literal, expression, spread and children props", async () => {
     const trees: Root[] = [];
     const events: string[] = [];
-    const modules = {
+    const sources = {
       get [childId]() {
         events.push("child registry");
         return `import Leaf from "./leaf.mdx";
@@ -290,14 +308,15 @@ export const ready = mark("root");
 {false && <Leaf />}
 `,
       options: {
-        modules,
+        sources,
+        enableSourceComposition: true,
         enableComposedAst: true,
         scope: {
           mark: (value: string) => events.push(value),
           label: "two",
           more: { title: "three" },
         },
-        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+        mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
       },
     });
     expect(events).toEqual([
@@ -349,18 +368,22 @@ import Opaque from "opaque";
 {[1].map((n) => <Child.default key={n} />)}
 `,
       options: {
-        modules: {
+        sources: {
           [origin + "layout.mdx"]:
             "export default function Layout(props) { return <aside>{props.children}</aside> }\n\n# Layout",
           [childId]: "export const Named = () => <b>Named</b>;\n\n# Child",
+        },
+        enableModuleResolution: true,
+        modules: {
           opaque: {
             default: ({ children }: { children: React.ReactNode }) => (
               <article>{children}</article>
             ),
           },
         },
+        enableSourceComposition: true,
         enableComposedAst: true,
-        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+        mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
       },
     });
     expect(trees[0].children.map(({ type }) => type)).toEqual([
@@ -397,11 +420,12 @@ import Opaque from "opaque";
       source:
         'import Removed from "./child.mdx";\nimport Changed from "./child.mdx";\nimport Kept from "./leaf.mdx";\n\n<Removed />\n\n<Changed />\n\n<Kept />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: { [childId]: "# Child", [leafId]: "# Leaf" },
+        sources: { [childId]: "# Child", [leafId]: "# Leaf" },
         mdxOptions: {
           baseUrl,
-          remarkPlugins: [inComposedAst(collect(trees), only)],
+          remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
           rehypePlugins: [removeFirst],
           recmaPlugins: [rewrite],
         },
@@ -435,15 +459,16 @@ import Opaque from "opaque";
       source:
         'import Child, * as Space from "./child.mdx";\nimport Changed from "./changed.mdx";\n\n<Child />\n\n<Changed />\n\n<Space.default />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: {
+        sources: {
           [childId]: "# Child",
           [origin + "changed.mdx"]:
             "export const Other = () => <aside>Different</aside>;\n\n# Original",
         },
         mdxOptions: {
           baseUrl,
-          remarkPlugins: [inComposedAst(collect(trees), only)],
+          remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
           recmaPlugins: [rewrite],
         },
       },
@@ -471,12 +496,13 @@ import Opaque from "opaque";
     const redirected = await evaluated({
       source: 'import Child, * as Space from "./child.mdx";\n\n<Child />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: { [childId]: "# Child" },
+        sources: { [childId]: "# Child" },
         scope: { other: { default: () => "Different" } },
         mdxOptions: {
           baseUrl,
-          remarkPlugins: [inComposedAst(collect(trees), only)],
+          remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
           recmaPlugins: [redirect],
         },
       },
@@ -542,11 +568,12 @@ import Opaque from "opaque";
       await evaluated({
         source,
         options: {
+          enableSourceComposition: true,
           enableComposedAst: true,
-          modules: { [childId]: "# Child", [leafId]: "# Leaf" },
+          sources: { [childId]: "# Child", [leafId]: "# Leaf" },
           mdxOptions: {
             baseUrl,
-            remarkPlugins: [inComposedAst(collect(trees), only)],
+            remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
             recmaPlugins: [rewrite],
           },
         },
@@ -583,13 +610,14 @@ import Opaque from "opaque";
     const result = await evaluated({
       source: 'import Child from "./child.mdx";\n\n<Child />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: {
+        sources: {
           [childId]: 'export function Replacement() { return "Changed"; }\n\n# Child',
         },
         mdxOptions: {
           baseUrl,
-          remarkPlugins: [inComposedAst(collect(trees), only)],
+          remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
           recmaPlugins: [late],
         },
       },
@@ -605,13 +633,14 @@ import Opaque from "opaque";
       if (authored) tree.children.push(structuredClone(authored));
     };
     const original = 'import Child from "./child.mdx";\n\n<Child />';
-    const modules = { [childId]: "# Child" };
-    const collector = inComposedAst(collect(trees), only);
+    const sources = { [childId]: "# Child" };
+    const collector = operateOnlyInComposedAst(collect(trees));
     const duplicated = await evaluated({
       source: original,
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules,
+        sources,
         mdxOptions: { baseUrl, remarkPlugins: [repeat, collector] },
       },
     });
@@ -649,8 +678,9 @@ import Opaque from "opaque";
       const result = await evaluated({
         source: original,
         options: {
+          enableSourceComposition: true,
           enableComposedAst: true,
-          modules,
+          sources,
           mdxOptions: { baseUrl, remarkPlugins: [collector], recmaPlugins: [replace] },
         },
       });
@@ -665,9 +695,10 @@ import Opaque from "opaque";
       tree.children.push({ type: "mdxjsEsm", value: "" });
     };
     const options = {
+      enableSourceComposition: true,
       enableComposedAst: true,
-      modules: {},
-      mdxOptions: { remarkPlugins: [addEmptyEsm, inComposedAst(collect(trees), only)] },
+      sources: {},
+      mdxOptions: { remarkPlugins: [addEmptyEsm, operateOnlyInComposedAst(collect(trees))] },
     };
     await evaluated({ source: "# Empty ESM", options });
     expect(trees.map(content)).toEqual(["Empty ESM"]);
@@ -719,12 +750,17 @@ describe("analysis isolation and document identities", () => {
     const result = await evaluated({
       source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />\n\n<Child />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: { [childId]: "## Child" },
+        sources: { [childId]: "## Child" },
         vfileDataIntoScope: "outline",
         mdxOptions: {
           baseUrl: "https://content.example/articles/../root.mdx",
-          remarkPlugins: [mdast, inComposedAst(change, only), inComposedAst(inspect, only)],
+          remarkPlugins: [
+            mdast,
+            operateOnlyInComposedAst(change),
+            operateOnlyInComposedAst(inspect),
+          ],
           rehypePlugins: [hast],
         },
       },
@@ -747,18 +783,19 @@ describe("analysis isolation and document identities", () => {
 
   it("retains VFile path spelling without a usable URL and supports an unknown identity", async () => {
     const trees: Root[] = [];
-    for (const [path, modules] of [
+    for (const [path, sources] of [
       ["content/../article.mdx", {}],
       [undefined, undefined],
     ] as const) {
       await evaluated({
         source: new VFile({ value: "# Root", path }),
         options: {
-          modules,
+          sources,
+          enableSourceComposition: true,
           enableComposedAst: true,
           mdxOptions: {
             baseUrl: "not a URL",
-            remarkPlugins: [inComposedAst(collect(trees), only)],
+            remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
           },
         },
       });
@@ -788,8 +825,9 @@ describe("analysis isolation and document identities", () => {
     await evaluated({
       source: "# Test",
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        mdxOptions: { remarkPlugins: [addData, inComposedAst(collect(trees), only)] },
+        mdxOptions: { remarkPlugins: [addData, operateOnlyInComposedAst(collect(trees))] },
       },
     });
     const clone = trees[0].data?.custom as Map<string, unknown>;
@@ -822,9 +860,13 @@ describe("analysis isolation and document identities", () => {
         if (getNodeDocumentId(tree) === childId) tree.data = { custom: value };
       };
       const options = {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: { [childId]: "# Raw" },
-        mdxOptions: { baseUrl, remarkPlugins: [addData, inComposedAst(collect(trees), only)] },
+        sources: { [childId]: "# Raw" },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [addData, operateOnlyInComposedAst(collect(trees))],
+        },
       };
       const result = await evaluate({
         source: 'import Child from "./child.mdx";\n\n<Child />',
@@ -845,10 +887,14 @@ describe("analysis isolation and document identities", () => {
       for (let i = 0; i < 515; i++) value = { value };
       tree.data = { custom: value };
     };
-    const empty = inComposedAst(collect([]), only);
+    const empty = operateOnlyInComposedAst(collect([]));
     const invalid = await evaluate({
       source: "# Root",
-      options: { enableComposedAst: true, mdxOptions: { remarkPlugins: [deep, empty] } },
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        mdxOptions: { remarkPlugins: [deep, empty] },
+      },
     });
     expect(invalid.error?.message).toContain('Cannot capture "the root document"');
     expect(invalid.error?.message).toContain("AST expansion limit exceeded");
@@ -860,7 +906,8 @@ describe("analysis isolation and document identities", () => {
     const expanded = await evaluate({
       source: 'import Child from "./child.mdx";\n\n<Child />\n\n<Child />\n\n<Child />',
       options: {
-        modules: { [childId]: "# Raw" },
+        sources: { [childId]: "# Raw" },
+        enableSourceComposition: true,
         enableComposedAst: true,
         mdxOptions: { baseUrl, remarkPlugins: [wide, empty] },
       },
@@ -876,14 +923,18 @@ describe("analysis isolation and document identities", () => {
     const failed = await evaluate({
       source: 'import Child from "./child.mdx";\n\n<Child />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: { [childId]: "export const failed = fail();\n\n# Child" },
+        sources: { [childId]: "export const failed = fail();\n\n# Child" },
         scope: {
           fail() {
             throw new Error("ordinary child failure");
           },
         },
-        mdxOptions: { baseUrl, remarkPlugins: [unsafe, inComposedAst(collect(trees), only)] },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [unsafe, operateOnlyInComposedAst(collect(trees))],
+        },
       },
     });
     expect(failed.error?.message).toBe("ordinary child failure");
@@ -896,9 +947,10 @@ describe("analysis isolation and document identities", () => {
     const expanded = await evaluate({
       source: 'import First from "./0.mdx";\n\n<First />',
       options: {
+        enableSourceComposition: true,
         enableComposedAst: true,
-        modules: chain,
-        mdxOptions: { baseUrl, remarkPlugins: [inComposedAst(collect(trees), only)] },
+        sources: chain,
+        mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
       },
     });
     expect(expanded.error?.message).toContain("AST expansion limit exceeded");
@@ -949,7 +1001,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       output.message("analysis note");
       done(undefined, tree, output);
     };
-    const modules = {
+    const sources = {
       get [childId]() {
         scope.toc = "registry getter";
         return "---\ntitle: Child\n---\nexport const capture = [toc, untouched, frontmatter.title, import.meta.url];\n\nChild {toc}";
@@ -960,15 +1012,16 @@ describe("composition metadata and evaluation lifecycle", () => {
       source: file,
       options: {
         scope,
-        modules,
+        sources,
         parseFrontmatter: true,
+        enableSourceComposition: true,
         enableComposedAst: true,
         vfileDataIntoScope: [
           { name: "toc", as: "toc" },
           { name: "ordinary", as: "toc" },
           "untouched",
         ],
-        mdxOptions: { baseUrl, remarkPlugins: [ordinary, inComposedAst(replace, only)] },
+        mdxOptions: { baseUrl, remarkPlugins: [ordinary, operateOnlyInComposedAst(replace)] },
       },
     });
     expect(writes).toEqual([
@@ -1011,10 +1064,11 @@ describe("composition metadata and evaluation lifecycle", () => {
     const file = new VFile("export const result = added;\n\n{added}");
     const scope = Object.defineProperty({}, "original", { set: setter });
     const options = {
+      enableSourceComposition: true,
       enableComposedAst: true,
       scope,
       vfileDataIntoScope: true as const,
-      mdxOptions: { remarkPlugins: [ordinary, inComposedAst(produce, only)] },
+      mdxOptions: { remarkPlugins: [ordinary, operateOnlyInComposedAst(produce)] },
     };
     const result = await evaluated({ source: file, options });
     expect(reads).toHaveBeenCalledTimes(1);
@@ -1027,7 +1081,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       options: {
         ...options,
         mdxOptions: {
-          remarkPlugins: [inComposedAst(produce, only), inComposedAst(fail, only)],
+          remarkPlugins: [operateOnlyInComposedAst(produce), operateOnlyInComposedAst(fail)],
         },
       },
     });
@@ -1041,9 +1095,10 @@ describe("composition metadata and evaluation lifecycle", () => {
       analysis.data.second = 2;
     };
     const options = {
+      enableSourceComposition: true,
       enableComposedAst: true,
       vfileDataIntoScope: ["first", "second"],
-      mdxOptions: { remarkPlugins: [inComposedAst(produce, only)] },
+      mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(produce)] },
     };
     const file = new VFile("# Root");
     Object.defineProperty(file.data, "second", {
@@ -1073,7 +1128,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       file.data.summary = [getNodeDocumentId(tree), file.path, content(tree)];
       tree.children = [];
     };
-    const remarkPlugins = [inComposedAst(inspect, only)];
+    const remarkPlugins = [operateOnlyInComposedAst(inspect)];
     const source =
       'import Child from "./child.mdx";\n\nexport const report = summary;\n\n<Child />';
     const debug = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -1084,8 +1139,9 @@ describe("composition metadata and evaluation lifecycle", () => {
           evaluated({
             source: new VFile({ value: source, path: `${label}.mdx` }),
             options: {
+              enableSourceComposition: true,
               enableComposedAst: true,
-              modules: { [childId]: "# Child {label}" },
+              sources: { [childId]: "# Child {label}" },
               scope: { label },
               disableRuntimeCache: index === 2,
               vfileDataIntoScope: "summary",

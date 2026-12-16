@@ -5,8 +5,11 @@
 
 export { MDXRemote } from "./MDXRemote.js";
 export { evaluate } from "./evaluate.js";
-export { inComposedAst, type ComposedAstOptions } from "./in-composed-ast.js";
-export { getNodeDocumentId } from "./node-document-id.js";
+export {
+  operateInComposedAst,
+  operateOnlyInComposedAst,
+} from "../lib/source-composition/operate-in-composed-ast.js";
+export { getNodeDocumentId } from "../lib/source-composition/node-document-id.js";
 
 export type {
   MDXRemoteProps,
@@ -15,6 +18,7 @@ export type {
   EvaluateOptions,
   EvaluateResult,
   Modules,
+  Sources,
 } from "./types.js";
 export type { ModuleNamespace } from "../lib/module-resolution/module-registry.js";
 

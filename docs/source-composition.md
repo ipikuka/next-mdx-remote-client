@@ -1,0 +1,346 @@
+# Source Composition Feature in `next-mdx-remote-client`
+
+Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`.
+
+The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Neither registry enables its feature automatically. The `enableSourceComposition` option defaults to `false`. Set it to `true` to use SCF; supplying `sources` without enabling it is a configuration error, even when `sources` is empty.
+
+> Execute only trusted MDX. Source composition and module resolution are not security sandboxes.
+
+## Create and import reusable MDX documents
+
+Suppose your project has the following files:
+
+```text
+content/
+├── articles/
+│   ├── article-1.mdx
+│   └── article-2.mdx
+└── partials/
+    ├── Intro.mdx
+    ├── Disclaimer.mdx
+    └── Note.mdx
+```
+
+**`article-1.mdx`**
+
+```mdx
+import Intro from "../partials/Intro.mdx";
+import Disclaimer from "../partials/Disclaimer.mdx";
+
+# My first article
+
+<Intro />
+
+Article content.
+
+<Disclaimer />
+```
+
+**`article-2.mdx`**
+
+```mdx
+import Intro from "../partials/Intro.mdx";
+
+# My second article
+
+<Intro />
+
+This article shares the introduction.
+```
+
+**`Intro.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+## Introduction
+
+Welcome to the article.
+
+Written by **{author}**.
+
+<Note />
+```
+
+**`Disclaimer.mdx`**
+
+```mdx
+import Note from "./Note.mdx";
+
+## Disclaimer
+
+For reference only.
+
+<Note />
+```
+
+**`Note.mdx`**
+
+```mdx
+**Please note:** {notice}
+```
+
+### Register raw MDX sources
+
+Unlike the [two namespace registration approaches in the MRF guide](module-resolution.md#create-and-import-reusable-mdx-documents), SCF accepts the partials as raw source text and prepares the dependency graph automatically. This approach does not require `@next/mdx` or `mdx-components.tsx`. The shared component mapping and ordinary plugins used in that guide can also be used here.
+
+For a local filesystem example:
+
+```tsx
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+import remarkGfm from "remark-gfm";
+import rehypeSlug from "rehype-slug";
+
+import { components } from "../../../components/mdx";
+
+const origin = "https://example.com/content/";
+
+// In app/articles/[slug]/page.tsx
+export async function Article() {
+  const [source, introSource, disclaimerSource, noteSource] = await Promise.all(
+    [
+      "articles/article-1.mdx",
+      "partials/Intro.mdx",
+      "partials/Disclaimer.mdx",
+      "partials/Note.mdx",
+    ].map((path) => readFile(join(process.cwd(), "content", path), "utf8")),
+  );
+
+  const sources = {
+    [new URL("partials/Intro.mdx", origin).href]: introSource,
+    [new URL("partials/Disclaimer.mdx", origin).href]: disclaimerSource,
+    [new URL("partials/Note.mdx", origin).href]: noteSource,
+  };
+
+  return (
+    <MDXRemote
+      source={source}
+      components={components}
+      options={{
+        enableSourceComposition: true,
+        sources,
+        scope: {
+          author: "Alice",
+          notice: "The information may change over time.",
+        },
+        mdxOptions: {
+          baseUrl: new URL("articles/article-1.mdx", origin),
+          remarkPlugins: [remarkGfm],
+          rehypePlugins: [rehypeSlug],
+        },
+      }}
+    />
+  );
+}
+```
+
+The second article can use the same registry with its own source and `baseUrl`. Unlike the manually evaluated MRF example, `Disclaimer.mdx` is not prepared when only the introduction is imported.
+
+A CMS or database can supply the same strings. The logical URLs are lookup keys; NMRC does not fetch them. With filesystem URLs, derive the root and child keys using `pathToFileURL()`.
+
+### Document URL and registry keys
+
+Relative and root-relative specifiers resolve against the importing document's `baseUrl`. Each reached URL-keyed child uses its own canonical URL. The root needs a valid base URL when a raw document is statically reached. Supply exact bare or alias keys when appropriate, for example `"shared-note"` or `"@/Intro"`; no `.mdx` suffix is required. Such keys do not encode a document location, so their child evaluation uses the configured root base for relative imports and `import.meta.url`. Prefer canonical URL keys for children in different directories. See [module specifiers and baseUrl](module-resolution.md#module-specifiers-and-baseurl).
+
+### Independent compilation and execution
+
+NMRC compiles and executes only raw documents reached through static dependencies, once per evaluation. Both partials above share one `Note.mdx` namespace. The component renders wherever it is used. A source that is not reached is not prepared. Circular dependencies report their chain of keys.
+
+The ordinary `mdxOptions` plugin lists are inherited by reached raw documents; each is compiled with its own document base. A child keeps its own lexical variables, module namespace, exports, frontmatter, VFile and base URL. It receives an independent shallow copy of the final root scope, including selected ordinary root VFile metadata, before registry getters run. It also receives the root component mapping. Explicit props and component overrides continue to work through the compiled component. Child-local metadata is not injected back into the root scope. The root's returned `mod` contains its original compiled default component and named exports.
+
+In this example, `author` and `notice` are available directly in child MDX expressions because SCF inherits the root scope. They do not need to be forwarded through component props. With the MRF precompiled approach, pass values through props; with the manually evaluated approach, explicitly supply each document's scope. Ordinary plugins still see one document at a time unless CAST is enabled with effective wrapped plugins.
+
+A dynamic `import()` can reuse a source already prepared through a static dependency. A raw source reached only dynamically is not automatically prepared. Register a preloaded namespace through MRF instead when dynamic loading is needed.
+
+## Enable SCF and MRF together
+
+SCF does not implicitly activate MRF. When SCF is enabled by itself, unregistered imports use native JavaScript loading. If the server cannot load a module, the native import error is returned. To provide an application-bundled dependency, explicitly enable MRF:
+
+```tsx
+import * as DateFns from "date-fns";
+import { evaluate } from "next-mdx-remote-client/rsc";
+
+const result = await evaluate({
+  source,
+  options: {
+    enableModuleResolution: true,
+    enableSourceComposition: true,
+    modules: { "date-fns": DateFns },
+    sources,
+    mdxOptions: { baseUrl },
+  },
+});
+```
+
+The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered lookups registry-only. SCF alone uses native loading for other imports. Existing `disableImports` restrictions still apply to surviving lookups.
+
+All three RSC feature flags default to `false`. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires `enableSourceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
+
+## Discover reusable sources automatically
+
+Applications can construct `sources` at build time or obtain them from the filesystem, database or CMS. NMRC does not scan the filesystem or implement bundler glob APIs.
+
+### Turbopack raw text
+
+The earlier Next.js 16.5.1 consumer used a query-scoped text rule and eager glob discovery. The revised SCF API uses the same discovery pattern, but the raw strings now belong in `sources`. Production integration of the revised API must be revalidated.
+
+```js
+// next.config.mjs
+export default {
+  turbopack: {
+    rules: {
+      "*.mdx": {
+        condition: { query: "?raw" },
+        type: "text",
+      },
+    },
+  },
+};
+```
+
+```ts
+// app/articles/[slug]/page.tsx
+const partials = import.meta.glob<string>("../../../content/partials/**/*.mdx", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
+
+const moduleUrl = new URL(import.meta.url);
+const sources = Object.fromEntries(
+  Object.entries(partials).map(([path, raw]) => [new URL(path, moduleUrl).href, raw]),
+);
+```
+
+Resolve the root document's base URL using the same URL layout. Discover image or other module namespaces separately and register them in `modules` with MRF enabled. A raw file import is not a namespace registration. Scope eager discovery to reusable partials because every matched file may be included in the application build, even if a particular evaluation does not prepare it.
+
+Keep raw and precompiled MDX handling separate. For the `import.meta.webpackContext` TypeScript declaration, see the [Webpack supplement](module-resolution-webpack.md#declare-the-typescript-api).
+
+### Webpack raw text
+
+Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as above. Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
+
+```js
+// next.config.mjs
+import { fileURLToPath } from "node:url";
+
+const partialsDirectory = fileURLToPath(new URL("./content/partials/", import.meta.url));
+
+export default {
+  webpack(config) {
+    config.module.rules.push({
+      test: /\.mdx$/,
+      include: partialsDirectory,
+      type: "asset/source",
+    });
+    return config;
+  },
+};
+```
+
+At module scope in `app/articles/[slug]/page.tsx`, replace the partial glob with a context. The following code produces the same logical keys as manual registration.
+
+```ts
+const partials = import.meta.webpackContext("../../../content/partials", {
+  recursive: true,
+  regExp: /\.mdx$/,
+  mode: "sync",
+});
+
+const sources = Object.fromEntries(
+  partials.keys().map((path) => {
+    const source = partials(path);
+    if (typeof source !== "string") throw new TypeError(`Expected MDX text for ${path}`);
+    return [new URL(path, "https://example.com/content/partials/").href, source] as const;
+  }),
+);
+```
+
+Pass the resulting `sources` with `enableSourceComposition: true`. If also supplying namespace entries, keep their registry separate and enable MRF. The revised integration still needs production validation.
+
+## Composed AST (CAST)
+
+The composed tree is a **mutable static content-analysis AST**, not the render AST. SCF does not need CAST to render raw source components. Enable CAST only when you need analysis over the composed document: a table of contents, reading time, search indexing or other metadata.
+
+### Register remark plugins
+
+```ts
+import {
+  operateInComposedAst,
+  operateOnlyInComposedAst,
+  getNodeDocumentId,
+} from "next-mdx-remote-client/rsc";
+```
+
+| Registration | Ordinary document AST | Composed AST |
+| --- | --- | --- |
+| `plugin` | Yes | No |
+| `operateInComposedAst(plugin)` | Yes | Yes |
+| `operateOnlyInComposedAst(plugin)` | No | Yes |
+
+Use the normal Unified tuple syntax to pass plugin options. Original plugin identities, order and Unified option merging remain intact. A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires both `enableSourceComposition: true` and `enableComposedAst: true`. If no effective wrapped registrations exist, the CAST engine is not loaded.
+
+### Create a table of contents from composed documents
+
+Install `remark-flexible-toc` with function-based prefix support and `rehype-flexible-slug` independently. These are optional companion packages, not NMRC dependencies.
+
+```tsx
+import type { Node } from "unist";
+import remarkFlexibleToc from "remark-flexible-toc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import {
+  evaluate,
+  getNodeDocumentId,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
+
+function getPrefix(node: Node): string {
+  const id = getNodeDocumentId(node);
+  if (!id) return "";
+  const name = id.split("/").pop()?.replace(/\.mdx$/, "");
+  return name ? `${name}-` : "";
+}
+
+const result = await evaluate({
+  source,
+  options: {
+    enableSourceComposition: true,
+    enableComposedAst: true,
+    sources,
+    mdxOptions: {
+      baseUrl: "https://example.com/content/articles/article-1.mdx",
+      remarkPlugins: [[operateOnlyInComposedAst(remarkFlexibleToc), { prefix: getPrefix }]],
+      rehypePlugins: [[rehypeFlexibleSlug, { prefix: getPrefix }]],
+    },
+    vfileDataIntoScope: ["toc"],
+  },
+});
+
+if (result.error) throw result.error;
+```
+
+With effective CAST, the ordinary mdast, ordinary hast and composed mdast nodes receive document identities. The root uses its usable base URL, otherwise the original VFile path, otherwise no identity. Raw children use their exact resolved registry key. The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
+
+After ordinary compilation and child module execution, NMRC runs one fresh composed Unified processor. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A plugin failure prevents metadata commit; assignment-time setter failures remain nontransactional.
+
+### Static analysis limits
+
+- Eligible direct default flow JSX uses of registered raw sources expand in JSX order, including repeated and nested occurrences and props without authored body children. Props and expressions are not evaluated.
+- Named/namespace usages, precompiled components, layouts, unsupported runtime constructs, ambiguous compiler rewrites and authored body children stay opaque according to the existing static grammar. Classic JSX runtime expansion requires separate validation; the automatic-runtime use-site evidence is the implemented baseline.
+- Each expanded occurrence is independently mutable. Native cloning rejects unsafe/unsupported data and enforces expansion bounds. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
+- Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
+
+## Feature boundaries
+
+| MRF | SCF | CAST | Result |
+| --- | --- | --- | --- |
+| Off | Off | Off | Standard evaluation |
+| On | Off | Off | MRF only |
+| Off | On | Off | SCF, with native imports on misses |
+| On | On | Off | SCF with preloaded namespaces |
+| Off or on | On | On | SCF with optional effective CAST |
+| Off or on | Off | On | Configuration error |
+
+SCF and CAST are RSC-only. Their implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk. Production Webpack/Turbopack graph validation of this revised architecture remains pending. The revised examples must be tested with the installed, packed NMRC package before a release is accepted.

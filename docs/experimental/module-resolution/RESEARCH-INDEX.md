@@ -58,3 +58,9 @@ Reference repositories (read only, outside authorized writes):
 For later compatibility questions, prefer the installed compiler, plugin and bundler versions and the relevant package or consumer evidence. The historical notes about glob and context APIs do not establish compatibility outside the configurations documented in STATUS.
 
 [MR18E independent production source audit](MR18E-PRODUCTION-AUDIT.md) records the actual MR18D source review, isolated helper probes, static dependency graph, synthetic assembly measurements, and remaining integrated validation gates. The isolated probe and captured output are in `archive/mr18-probes/mr18e/`. This is a partial audit, not a fresh packed runtime or bundler PASS.
+
+## MR19 — MRF / SCF / CAST architecture
+
+- [Revised architecture contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) — supersedes mixed registry and general CAST activation decisions.
+- [Implementation report](MR19-IMPLEMENTATION-REPORT.md) — candidate source changes, offline validation and pending local gates.
+- [Source composition feature guide](../../source-composition.md) — RSC sources, combined MRF/SCF and CAST examples.

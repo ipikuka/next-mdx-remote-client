@@ -7,12 +7,13 @@ import type { EvaluateOptions as OriginalEvaluateOptions } from "@mdx-js/mdx";
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
-import type { ModuleNamespace } from "../lib/module-resolution/module-registry.js";
+import type { Modules } from "../lib/module-resolution/module-registry.js";
+export type { Modules } from "../lib/module-resolution/module-registry.js";
 import type { MDXExports } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
-/** Preloaded module namespaces and raw MDX source keyed by canonical document URLs. */
-export type Modules = Readonly<Record<string, ModuleNamespace | string>>;
+/** Raw MDX source strings keyed by module specifiers. */
+export type Sources = Readonly<Record<string, string>>;
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
 
@@ -41,15 +42,21 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: EvaluateMdxOptions;
-    /** Enables module resolution when provided, including an empty registry. */
+    /** Enables the Module Resolution Feature. Defaults to false. */
+    enableModuleResolution?: boolean;
+    /** Preloaded module namespaces. Requires enableModuleResolution. */
     modules?: Modules;
-    /** Enables static composed AST processing for plugins registered with inComposedAst(). */
+    /** Enables the Source Composition Feature in RSC. Defaults to false. */
+    enableSourceComposition?: boolean;
+    /** Raw MDX source registry. Requires enableSourceComposition. */
+    sources?: Sources;
+    /** Enables static composed AST processing within SCF. Defaults to false. */
     enableComposedAst?: boolean;
     /**
      * Whether to fall back to native module imports when a module
      * is not registered in `modules`.
      *
-     * Only applicable when `modules` is provided and
+     * Only applicable when `enableModuleResolution` is true and
      * `disableImports` is not enabled.
      *
      * @default true

@@ -7,47 +7,40 @@ import type { Pluggable, PluggableList, Processor } from "unified";
 
 type Attacher = Extract<Pluggable, (...parameters: never[]) => unknown>;
 
-export type ComposedAstOptions = {
-  target?: "only-composed-ast";
-};
-
 let registrations: WeakMap<object, { plugin: Attacher; onlyComposed: boolean }> | undefined;
 
 function isTuple(entry: Pluggable): entry is [Attacher, ...unknown[]] {
   return Array.isArray(entry);
 }
 
-/** Registers a remark plugin for composed AST processing. */
-export function inComposedAst<
-  Parameters extends unknown[],
-  Result extends ReturnType<Attacher>,
->(
+function wrap<Parameters extends unknown[], Result extends ReturnType<Attacher>>(
   plugin: (this: Processor, ...parameters: Parameters) => Result,
-  options?: ComposedAstOptions,
+  onlyComposed: boolean,
 ): (this: Processor, ...parameters: Parameters) => Result {
   if (typeof plugin !== "function" || registrations?.has(plugin)) {
     throw new TypeError("[composed ast in mdx] Expected an unwrapped remark plugin.");
   }
-  if (
-    options !== undefined &&
-    (options === null || typeof options !== "object" || Array.isArray(options))
-  ) {
-    throw new TypeError("[composed ast in mdx] Expected an options object.");
-  }
-  const target = options?.target;
-  if (target !== undefined && target !== "only-composed-ast") {
-    throw new TypeError(
-      '[composed ast in mdx] Expected target "only-composed-ast" or undefined.',
-    );
-  }
   function marker(): never {
-    throw new Error("[composed ast in mdx] Configure inComposedAst() in RSC remarkPlugins.");
+    throw new Error("[composed ast in mdx] Configure CAST wrappers in RSC remarkPlugins.");
   }
-  (registrations ??= new WeakMap()).set(marker, {
-    plugin,
-    onlyComposed: target === "only-composed-ast",
-  });
+  (registrations ??= new WeakMap()).set(marker, { plugin, onlyComposed });
   return marker;
+}
+
+/** Runs a remark plugin in ordinary documents and in the composed analysis tree. */
+export function operateInComposedAst<
+  Parameters extends unknown[],
+  Result extends ReturnType<Attacher>,
+>(plugin: (this: Processor, ...parameters: Parameters) => Result) {
+  return wrap(plugin, false);
+}
+
+/** Runs a remark plugin only in the composed analysis tree. */
+export function operateOnlyInComposedAst<
+  Parameters extends unknown[],
+  Result extends ReturnType<Attacher>,
+>(plugin: (this: Processor, ...parameters: Parameters) => Result) {
+  return wrap(plugin, true);
 }
 
 export function routeComposedPlugins(
@@ -95,7 +88,7 @@ export function routeComposedPlugins(
   if (![...active.values()].some(Boolean)) return { remarkPlugins };
   if (enabled !== true) {
     throw new Error(
-      "[composed ast in mdx] Using inComposedAst() requires enableComposedAst to be set to true.",
+      "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
     );
   }
   return { remarkPlugins, composed };

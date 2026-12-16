@@ -79,3 +79,19 @@ Measure baseline costs for the audit candidates before selecting any optimizatio
 - Production CSR bundle contribution from the async function constructor and development JSX runtime, accounting for tree shaking.
 
 Use the same machine, Node/React/compiler/dependency versions, fixtures, warmups, repetitions and production bundler settings. Report raw samples, median and spread. Preserve the planned compilation, function cache hit/miss and opt-out, repeated execution, concurrency, 1,000 rerenders, lazy timing, retained heap, minified/gzip size and browser graph measurements. Investigate meaningful stable regressions. Compare emitted bytes only when relevant to a concrete discrepancy. Benchmark under the authorized consumer root using the historical benchmark repository as a read-only reference. For the 10/100/1,000+ image corpus, measure build and startup time, server and client JS, emitted asset count, metadata and memory. Compare existing proxy or copy methods where practical. Keep stable React 18/19 checks where relevant and use the current stable framework for the experimental consumer.
+
+## MR19 — MRF / SCF / CAST architectural separation
+
+The [revised contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
+
+| Stage | Deliverable                                                     | Status                                                        |
+| ----- | --------------------------------------------------------------- | ------------------------------------------------------------- |
+| MR19A | Contract and impact analysis                                    | Candidate complete                                            |
+| MR19B | Explicit activation and namespace/source registry separation    | Candidate implemented                                         |
+| MR19C | Independent SCF evaluator                                       | Candidate implemented                                         |
+| MR19D | CAST relocation and two public wrappers                         | Candidate implemented                                         |
+| MR19E | Separate MRF and SCF documentation                              | Candidate prepared; current public guide migration guarded    |
+| MR19F | Regression, coverage, runtime, performance and bundle isolation | Partial static/offline verification; full local gates pending |
+| MR19G | Packed Next.js and companion integration                        | Migration plan prepared; execution pending                    |
+
+No new version, commit or publication until maintainer validation. See [MR19 implementation report](MR19-IMPLEMENTATION-REPORT.md).

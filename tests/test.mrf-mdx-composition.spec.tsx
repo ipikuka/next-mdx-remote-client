@@ -100,7 +100,11 @@ export function Named() { return <Badge>Named JSX</Badge>; }
 
 <Badge>Featured</Badge>`,
       components: { Badge },
-      options: { modules: { fixture: { label: "kept" } }, nativeModuleImportFallback: false },
+      options: {
+        enableModuleResolution: true,
+        modules: { fixture: { label: "kept" } },
+        nativeModuleImportFallback: false,
+      },
     });
     const Named = result.mod.Named as ComponentType;
 
@@ -171,22 +175,26 @@ export function Badge({ children }) { return <small>{children}</small>; }
     },
     {
       name: "registry-only async",
-      options: { modules: { fixture: { word: "Path" } }, nativeModuleImportFallback: false },
+      options: {
+        enableModuleResolution: true,
+        modules: { fixture: { word: "Path" } },
+        nativeModuleImportFallback: false,
+      },
       source: 'import { word } from "fixture";\n\n<Badge>{word}</Badge>',
     },
     {
       name: "MRF sync with imports disabled",
-      options: { modules: {}, disableImports: true },
+      options: { enableModuleResolution: true, modules: {}, disableImports: true },
       source: 'import "removed";\n\n<Badge>Path</Badge>',
     },
     {
       name: "hybrid native fallback",
-      options: { modules: {} },
+      options: { enableModuleResolution: true, modules: {} },
       source: 'import { basename } from "node:path";\n\n<Badge>{basename("/dir/Path")}</Badge>',
     },
     {
       name: "hybrid with exports disabled",
-      options: { modules: {}, disableExports: true },
+      options: { enableModuleResolution: true, modules: {}, disableExports: true },
       source: "export const hidden = 1;\n\n<Badge>Path</Badge>",
     },
   ];
@@ -211,7 +219,7 @@ describe("raw MDX composition", () => {
       const scope = { author: "Caller author" };
       const lookups: string[] = [];
       const partial = "export const inheritedAuthor = author;";
-      const modules = {
+      const sources = {
         get [introductionUrl]() {
           lookups.push("Introduction");
           scope.author = "Introduction getter";
@@ -230,7 +238,8 @@ export const rootAuthor = author;`;
       const { result } = await evaluated({
         source,
         options: {
-          modules,
+          enableSourceComposition: true,
+          sources,
           scope,
           vfileDataIntoScope: injectScope ? "author" : undefined,
           mdxOptions: {
@@ -264,7 +273,8 @@ export const rootAuthor = author;`;
     const { result } = await evaluated({
       source: "export const readsSeen = author;\nexport const contents = toc;",
       options: {
-        modules: {},
+        enableSourceComposition: true,
+        sources: {},
         scope,
         vfileDataIntoScope: "toc",
         mdxOptions: {
@@ -329,7 +339,7 @@ export const contents = toc;
 
 <Badge>{notice} {value}</Badge>
 <Badge>{toc.title}</Badge>`;
-      const modules = Object.freeze({
+      const sources = Object.freeze({
         [introductionUrl]: introduction,
         [disclaimerUrl]: disclaimer,
         [noteUrl]: note,
@@ -343,7 +353,8 @@ export const contents = toc;
         OverrideBadge: CustomBadge,
       };
       const options: EvaluateOptions = {
-        modules,
+        enableSourceComposition: true,
+        sources,
         vfileDataIntoScope: "toc",
         mdxOptions: {
           baseUrl: rootUrl,
@@ -360,7 +371,12 @@ export const contents = toc;
       const output = await MDXRemote({
         source,
         components: { Badge, h2: Heading },
-        options: { ...options, scope: firstScope, nativeModuleImportFallback: false },
+        options: {
+          ...options,
+          scope: firstScope,
+          enableModuleResolution: true,
+          nativeModuleImportFallback: false,
+        },
       });
       const html = renderToStaticMarkup(output);
       expect(html).toContain("<i>Passed title Alice Introduction author</i>");
@@ -376,7 +392,7 @@ export const contents = toc;
       );
       expect(firstScope.author).toBe("Alice");
       expect(firstScope).toHaveProperty("toc", toc);
-      expect(modules[noteUrl]).toBe(note);
+      expect(sources[noteUrl]).toBe(note);
 
       // The same public evaluator exposes both prepared branches for identity checks.
       const { result } = await evaluated({
@@ -405,6 +421,7 @@ export const contents = toc;
 
     const prepare = prepareRawMdxModules(
       { [introductionUrl]: "# Left", [disclaimerUrl]: "# Right" },
+      {},
       { scope, mdxOptions: { baseUrl: rootUrl } },
       { Badge },
       async ({ options, components }) => {
@@ -460,7 +477,8 @@ export { left, right };
             },
           ],
         },
-        modules: {
+        enableSourceComposition: true,
+        sources: {
           [introductionUrl]: `---
 title: Introduction
 ---
@@ -515,7 +533,7 @@ ${childDetails}
     async (disableRuntimeCache) => {
       const source =
         'import * as Note from "../partials/Note.mdx";\nexport { Note };\n\n<Note.default />';
-      const modules = {
+      const sources = {
         [noteUrl]: "export const contents = toc;\n\n<Badge>{toc.title}</Badge>",
       };
       const firstToc = { title: "First contents" };
@@ -527,7 +545,8 @@ ${childDetails}
             source,
             components: { Badge },
             options: {
-              modules,
+              enableSourceComposition: true,
+              sources,
               disableRuntimeCache,
               vfileDataIntoScope: "toc",
               mdxOptions: {
@@ -561,7 +580,8 @@ ${childDetails}
     const result = await evaluate({
       source: 'import "../partials/Note.mdx";',
       options: {
-        modules: { [noteUrl]: 'import "../articles/article.mdx";' },
+        enableSourceComposition: true,
+        sources: { [noteUrl]: 'import "../articles/article.mdx";' },
         scope: { author: "Alice" },
         mdxOptions: { baseUrl: rootUrl },
       },
@@ -579,7 +599,12 @@ describe("registering evaluated and precompiled modules", () => {
     const modules: Record<string, Modules[string]> = {};
     const note = await evaluated({
       source: "export const title = notice;\n\n<Badge>{notice}</Badge>",
-      options: { modules, scope: { notice: "Note scope" }, mdxOptions: { baseUrl: noteUrl } },
+      options: {
+        enableModuleResolution: true,
+        modules,
+        scope: { notice: "Note scope" },
+        mdxOptions: { baseUrl: noteUrl },
+      },
       components: { Badge: Button },
     });
     modules[noteUrl] = note.result.mod;
@@ -595,7 +620,12 @@ export const part = author;
 
 <Badge>{author}</Badge>
 <Note />`,
-        options: { modules, scope: { author }, mdxOptions: { baseUrl } },
+        options: {
+          enableModuleResolution: true,
+          modules,
+          scope: { author },
+          mdxOptions: { baseUrl },
+        },
         components: { Badge: badge },
       });
       modules[baseUrl] = result.mod;
@@ -612,7 +642,12 @@ export { Introduction, Disclaimer };
 <Badge>{author}</Badge>
 <Introduction.default />
 <Disclaimer.default />`,
-      options: { modules, scope: { author: "Root scope" }, mdxOptions: { baseUrl: rootUrl } },
+      options: {
+        enableModuleResolution: true,
+        modules,
+        scope: { author: "Root scope" },
+        mdxOptions: { baseUrl: rootUrl },
+      },
       components: { Badge: Heading },
     });
     expect(result.mod.Introduction).toBe(modules[introductionUrl]);
@@ -639,6 +674,7 @@ export { Precompiled };
     const { result } = await evaluated({
       source,
       options: {
+        enableModuleResolution: true,
         modules: { precompiled: namespace },
         scope: { author: "Root", Alternate: CustomBadge },
         mdxOptions: {
@@ -674,7 +710,8 @@ describe("scope collisions and cache isolation", () => {
           source: 'import Child from "../partials/Note.mdx";\n\n<Child />',
           options: {
             scope: injectScope ? undefined : scope,
-            modules: { [noteUrl]: source },
+            enableSourceComposition: true,
+            sources: { [noteUrl]: source },
             vfileDataIntoScope: injectScope ? "basename" : undefined,
             mdxOptions: {
               baseUrl: rootUrl,
@@ -730,7 +767,7 @@ describe("scope collisions and cache isolation", () => {
       const rootSource =
         'import * as Partial from "../partials/Note.mdx";\nexport { Partial };\n\n<Partial.default />';
       for (const raw of [false, true]) {
-        const modules = raw ? { [noteUrl]: source } : undefined;
+        const sources = raw ? { [noteUrl]: source } : undefined;
         const evaluations = await Promise.all(
           (
             [
@@ -742,7 +779,8 @@ describe("scope collisions and cache isolation", () => {
               source: raw ? rootSource : source,
               options: {
                 scope: { label },
-                modules,
+                enableSourceComposition: raw,
+                sources,
                 disableRuntimeCache,
                 mdxOptions: { baseUrl: rootUrl },
               },

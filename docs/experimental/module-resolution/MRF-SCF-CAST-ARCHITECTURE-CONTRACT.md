@@ -1,0 +1,110 @@
+# MRF / SCF / CAST — Revised Architecture Contract
+
+Status: maintainer-approved design; MR19 implementation candidate, pending full validation.
+
+Reference: MR18D and published v3.1.0-beta.4. This contract supersedes conflicting decisions in [MR18-FINAL-CONTRACT.md](MR18-FINAL-CONTRACT.md). Preserve its analysis-only, cloning, identity, compiler evidence, metadata, and lifecycle contracts except as explicitly revised below. Earlier beta compatibility is not required. Stable behavior outside the experimental features remains protected.
+
+## Terminology and public API
+
+- **MRF (Module Resolution Feature)** resolves preloaded namespaces.
+- **SCF (Source Composition Feature)** prepares and composes raw MDX source documents in RSC.
+- **CAST (Composed AST)** is an optional mutable static content-analysis capability of SCF, not a separate evaluator.
+
+RSC `evaluate` and `MDXRemote` accept:
+
+```ts
+enableModuleResolution?: boolean;
+enableSourceComposition?: boolean;
+enableComposedAst?: boolean;
+modules?: Modules;
+sources?: Sources;
+```
+
+All flags default to false; only explicit true activates a feature. `Modules` is the existing namespace-only type shared with CSR. `Sources` is `Readonly<Record<string, string>>`. The root is supplied as `source`. No legacy raw strings in `modules`, implicit activation, target options, or deprecated aliases are retained.
+
+| Configuration                                          | Result                                     |
+| ------------------------------------------------------ | ------------------------------------------ |
+| MRF false/omitted, `modules` supplied (even `{}`)      | Error                                      |
+| SCF false/omitted, `sources` supplied (even `{}`)      | Error                                      |
+| Enabled feature, registry omitted or `{}`              | Same empty registry, feature still enabled |
+| CAST true, SCF false/omitted                           | Error                                      |
+| Active wrapped remark registration, CAST false/omitted | Error                                      |
+| SCF + CAST true, no effective wrapper                  | No CAST execution                          |
+| SCF + CAST true, empty sources                         | Root-only analysis allowed                 |
+
+`undefined` is equivalent to omission. Preserve disabled and reactivated Unified registration semantics. Report configuration errors through existing evaluate error results and `MDXRemote.onError`. Do not implicitly enable another feature.
+
+## Independent evaluation paths
+
+| MRF | SCF | Evaluator                              |
+| --- | --- | -------------------------------------- |
+| Off | Off | `evaluate.tsx`                         |
+| On  | Off | `evaluate-with-module-resolution.tsx`  |
+| Off | On  | `evaluate-with-source-composition.tsx` |
+| On  | On  | `evaluate-with-source-composition.tsx` |
+
+Dispatch SCF first, MRF second, standard last. CAST belongs exclusively to the SCF evaluator. Do not delegate SCF orchestration to the MRF evaluator or introduce `evaluateCore`, generic feature context, callback orchestration frameworks, or common evaluator classes. Limited duplicate orchestration is intentional. Reuse existing compiler, resolver, runtime, cache, scope, VFile and component binding utilities.
+
+MRF must have no runtime dependency on raw preparation or CAST implementation. Standard evaluation has no composition execution or compiler observation. Minimal entry-point validation/routing of disabled markers is permitted. SCF can use the existing resolution-aware compiler even with MRF off. Do not parse twice to select a compiler; import-free documents avoid dependency traversal work.
+
+## Registries and resolution
+
+Use exact own keys. Preserve the existing resolution policy: path-based imports (`./`, `../`, `/`, `//`) use the single absolute URL derived from `baseUrl`; bare, alias and absolute specifiers follow the existing exact-key policy. Precompiled/evaluated MDX namespaces belong to `modules`. Raw documents belong to `sources`; no required `.mdx` suffix, scanning, fetching or extension guessing.
+
+When both features are enabled, reject duplicate own string keys without reading values or executing value getters. Neither registry has priority over the other; do not implement a conflict-resolution framework. Developers must supply nonconflicting keys and must not mutate the registry's key set during evaluation.
+
+With SCF enabled and MRF disabled, registered raw sources resolve through SCF; other imports follow native JavaScript loading (success or native failure). Preloaded registries remain unavailable until MRF is explicitly enabled. Do not auto-enable MRF. The MRF-only `nativeModuleImportFallback` option is ignored in SCF-only mode. When MRF is enabled, keep the existing fallback policy: absent own key only, default true, false is registry-only; registered entries and binding errors remain authoritative. With `disableImports` true preserve existing registry-only surviving-lookups behavior, including the effective policy inherited by reached children. CSR and serialization keep their current contracts.
+
+Preserve the existing raw-source root base requirement when a raw source is statically reached. Canonical URL source keys identify each child's own document URL. Bare/alias keys are allowed and use the configured root base for relative imports and `import.meta.url`, because these keys do not encode a document location. Their document identity is the exact source key, not the root URL. Prefer URL keys for nested documents with distinct locations. Reached noncanonical absolute URL keys retain the prior rejection rule. These explicit details resolve the bare-key integration question without adding another source-location option.
+
+## Raw document lifecycle
+
+SCF owns raw lookup, static graph preparation, cycles, child scope/component inheritance and raw document compilation/execution. Reuse `prepare-raw-mdx-modules.ts` in RSC. Do not prepare unreachable entries. Prepare and execute each statically reached document once per invocation in the existing order, including unused static imports; preserve original module namespace, named/default exports, lexical scope, VFile/frontmatter, provider and component override behavior. Shared dependency namespaces initialize once. Keep the root scope snapshot before any registry value lookup; selected ordinary VFile data is already included. Child scopes are independent shallow copies, child VFile metadata remains local. Dynamic-only raw entries are unsupported; already prepared sources can be reused by dynamic imports. Dynamic-only raw keys fail without loading/compiling their text. Never treat raw source as a preloaded namespace. Keep caches limited to constructed functions and invocation state local.
+
+## CAST public API and routing
+
+Export only the approved RSC wrappers and accessor:
+
+```ts
+operateInComposedAst(plugin); // ordinary documents + composed analysis
+operateOnlyInComposedAst(plugin); // composed analysis only
+getNodeDocumentId(node); // string | undefined
+```
+
+Remove `inComposedAst`, `ComposedAstOptions`, `target`, and `"only-composed-ast"`. A single remark plugin list controls both phases. Preserve original plugin identity, parameter types, tuple arguments, relative order, presets, effective disabled registrations, processor-local state and external option references. Unified owns duplicate attachment and merging. No custom options merging or cloning. A non-idempotent dual-target plugin can intentionally transform ordinary content and then transform its composed copy again. Do not special-case particular plugins.
+
+CAST is only effectively active with SCF true, CAST true and at least one effective wrapped remark registration. With no effective wrapper, do not load the engine, capture/clone ASTs, register identities or create a composed Unified processor. Recognized active wrappers with incompatible flags error before compilation; unsupported attachment sites report the marker diagnostic.
+
+## CAST construction and metadata
+
+Keep MR18's mutable **static content-analysis AST**, not a render AST. Capture transformed ordinary mdast during the one existing compilation. Reconcile existing use-site/compiler evidence and surviving default bindings. After ordinary root metadata and scope snapshot, prepare and execute reached child modules. Assemble one mdast root by expanding eligible raw default flow JSX occurrences in JSX order, including aliases, nested documents and props without authored body children. Props and expressions are not evaluated. Opaque/ambiguous forms, layouts, named or namespace uses, runtime expressions, precompiled/native components and authored body children retain their existing opaque semantics. No runtime rendering simulation, child substitution, heading-specific processing or mutation projection. Each occurrence is an independently mutable copy. Use native structuredClone with existing safety checks, deferred capture failures and expansion limits. No custom clone engine.
+
+The private WeakMap associates ordinary mdast, ordinary hast and composed mdast nodes with document identity when CAST is active. Root: canonical usable base URL, otherwise exact VFile path, otherwise undefined. Child: exact resolved source registry key. Existing moved nodes retain identity; user-created or replaced nodes may be unknown until an internal registration boundary. No public provenance framework or node/VFile metadata injection.
+
+Run one fresh Unified composed processor after child execution and before root execution. Fresh analysis VFile carries root source/path and fresh data. On success commit produced metadata and messages to the original root VFile, then inject selected produced fields into root scope. Composed metadata takes precedence over colliding ordinary keys and aliases. Do not replay ordinary values, inject into already-executed children or add transactional metadata infrastructure. Preserve original VFile identity, frontmatter, replacement VFile semantics, normal assignment/getter/setter behavior, child error precedence and nontransactional commit failure semantics. Mutations only affect later composed plugins; intentional root output changes through produced metadata are allowed.
+
+## Source organization and loading
+
+```text
+src/lib/source-composition/
+  operate-in-composed-ast.ts
+  node-document-id.ts
+  composed-ast.ts
+src/rsc/
+  evaluate.tsx
+  evaluate-with-module-resolution.tsx
+  evaluate-with-source-composition.tsx
+  prepare-raw-mdx-modules.ts
+```
+
+Keep raw preparation in RSC. Dynamically load selected evaluator; SCF dynamically loads CAST engine only when effectively active. Keep wrapper and accessor lightweight; WeakMaps lazily initialized. Standard and MRF-only evaluation do not load raw preparation or CAST engine. CSR/serialization must not reach these modules. Generic type-only compiler hooks permitted. No new package entry point or dependencies. Retain existing ESM packaging and unified dependency range. Runtime gating is not complete build-time tree shaking: a bundler may emit lazy chunks. Require actual Webpack/Turbopack production graph evidence before making bundle elimination claims.
+
+## Diagnostics and documentation
+
+Feature prefixes: `[module resolution in mdx]`, `[source composition in mdx]`, `[composed ast in mdx]`. Preserve native import errors instead of relabeling unrelated runtime failures. Report key conflicts with the key and both registry names. Document MRF separately from SCF. MRF covers namespace registration, static/dynamic imports, native fallback and CSR. SCF covers raw source registration, inheritance, preparation, combined features and CAST as a dedicated section. Precompiled/evaluated namespaces remain MRF examples. Raw examples move to SCF. Companion `remark-flexible-toc` and `rehype-flexible-slug` remain independent packages; no NMRC dependency or slug-specific logic. Preserve limitations concerning repeated document occurrences, slug collisions and runtime-generated headings.
+
+## Validation and scope
+
+Test all valid and invalid activation combinations, empty registries, no implicit activation, no getter reads in conflict validation, source and module behavior, native misses, child graph/order/cache/scope isolation, CAST wrappers and metadata, and dependency boundaries. Preserve stable tests and all existing regression intent; change earlier beta API assertions only where this contract intentionally supersedes them. No Vitest or dependency upgrades, version, staging, commit, push or publish. Require production build, strict TS and 100% type and V8 coverage, lint/Prettier, Node 22/24 × React 18/19, react-server condition, packed latest-stable Next.js Webpack/Turbopack consumer integration, runtime and memory comparisons before final acceptance. Keep MR18 historical findings separate; E1 recma observation safety and E2 classic JSX reconciliation remain targeted validation topics.
+
+Out of scope: second compilation, executable projection, compiler barriers, duplicate independent resolver, custom option merging/clone framework, comprehensive provenance, asynchronous source loaders/execution research, runtime slug generation, shared evaluator orchestration, new entry points, and compatibility shims for earlier beta APIs.

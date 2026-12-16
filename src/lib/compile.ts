@@ -18,7 +18,7 @@ import { createFormattedMDXError } from "./util.js";
  * @returns CompileOptions of the "@mdx-js/mdx"
  */
 function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions {
-  const { mdxOptions = {}, disableImports, disableExports, observers } = options;
+  const { mdxOptions = {}, disableImports, disableExports } = options;
 
   const remarkPlugins: PluggableList = [...(mdxOptions.remarkPlugins || [])];
 
@@ -29,17 +29,9 @@ function composeCompileOptions(options: CompileOptions = {}): CompileMDXOptions 
     ]);
   }
 
-  if (observers) {
-    remarkPlugins.unshift(observers.beforeRemark);
-    remarkPlugins.push(observers.afterRemark);
-  }
-
   return {
     ...mdxOptions,
     remarkPlugins,
-    ...(observers && {
-      rehypePlugins: [observers.beforeRehype, ...(mdxOptions.rehypePlugins || [])],
-    }),
     outputFormat: "function-body",
   };
 }

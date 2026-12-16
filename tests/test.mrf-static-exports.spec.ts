@@ -20,7 +20,15 @@ async function executeBoth(
 ) {
   const [serialized, rsc] = await Promise.all([
     serialize({ source, options: { enableModuleResolution: true, mdxOptions } }),
-    evaluate({ source, options: { modules, mdxOptions, nativeModuleImportFallback } }),
+    evaluate({
+      source,
+      options: {
+        enableModuleResolution: true,
+        modules,
+        mdxOptions,
+        nativeModuleImportFallback,
+      },
+    }),
   ]);
   // A missing binding must not prevent serialization.
   if ("error" in serialized) throw serialized.error;
@@ -158,7 +166,7 @@ it("validates binding names on raw MDX namespaces and their nested dependencies 
     [childUrl]: 'export { title } from "./leaf.mdx";\n\n# Child',
     [leafUrl]: 'export const title = "Leaf";',
   };
-  const options = { modules, mdxOptions: { baseUrl } };
+  const options = { enableSourceComposition: true, sources: modules, mdxOptions: { baseUrl } };
   const source = 'import Child, { title } from "./child.mdx";\nexport { title };\n\n<Child />';
   const present = await evaluate({ source, options });
   expect(present.error).toBeUndefined();
@@ -174,7 +182,7 @@ it("validates binding names on raw MDX namespaces and their nested dependencies 
   );
   const missingLeaf = await evaluate({
     source,
-    options: { ...options, modules: { ...modules, [leafUrl]: "# Leaf" } },
+    options: { ...options, sources: { ...modules, [leafUrl]: "# Leaf" } },
   });
   expect(missingLeaf.error?.message).toBe(
     `[module resolution in mdx] "title" is not registered for module "${leafUrl}"`,

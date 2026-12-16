@@ -8,8 +8,7 @@ import { prepare } from "../lib/prepare.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import type { Composition } from "./composed-ast.js";
-import { routeComposedPlugins } from "./in-composed-ast.js";
+import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 
 /**
@@ -26,20 +25,38 @@ export async function evaluate<
   options = {},
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  let composition: Composition | undefined;
+  const {
+    enableModuleResolution,
+    enableSourceComposition,
+    enableComposedAst,
+    modules,
+    sources,
+  } = options;
   try {
-    const routed = routeComposedPlugins(
-      options.mdxOptions?.remarkPlugins,
-      options.enableComposedAst,
-    );
-    if (routed) {
-      options = {
-        ...options,
-        mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
-      };
-      if (routed.composed) {
-        const { createComposition } = await import("./composed-ast.js");
-        composition = createComposition(routed.composed);
+    if (modules !== undefined && enableModuleResolution !== true) {
+      throw new Error(
+        '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
+      );
+    }
+    if (sources !== undefined && enableSourceComposition !== true) {
+      throw new Error(
+        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+      );
+    }
+    if (enableComposedAst === true && enableSourceComposition !== true) {
+      throw new Error(
+        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+      );
+    }
+    // Disabled registrations must still be unwrapped before ordinary compilation.
+    // Active CAST routing is owned by the SCF evaluator.
+    if (enableSourceComposition !== true) {
+      const routed = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
+      if (routed) {
+        options = {
+          ...options,
+          mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
+        };
       }
     }
   } catch (error) {
@@ -53,14 +70,17 @@ export async function evaluate<
     };
   }
 
-  const { modules } = options;
-  if (modules !== undefined) {
+  if (enableSourceComposition === true) {
+    const { evaluateWithSourceComposition } =
+      await import("./evaluate-with-source-composition.js");
+    return evaluateWithSourceComposition<TFrontmatter, TScope>({ source, options, components });
+  }
+  if (enableModuleResolution === true) {
     const { evaluateWithModuleResolution } =
       await import("./evaluate-with-module-resolution.js");
     return evaluateWithModuleResolution<TFrontmatter, TScope>(
       { source, options, components },
-      modules,
-      composition,
+      modules === undefined ? {} : modules,
     );
   }
 
@@ -85,12 +105,10 @@ export async function evaluate<
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
-      observers: composition?.observe(vfile, baseUrl, true),
     });
 
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
-    if (composition) await composition.finish(vfile, scope, vfileDataIntoScope);
 
     const useMDXComponents = () => components;
     // This check is necessary otherwise "await" expression in the compiledSource throws a syntax error

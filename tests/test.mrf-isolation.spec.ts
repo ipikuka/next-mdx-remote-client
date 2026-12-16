@@ -47,7 +47,9 @@ it("loads the MRF compiler on demand and initializes a resolver only for transfo
   expect(hydrate(probe).mod.hasResolver).toBe(false);
   expect(calls).toEqual({ compilerLoads: 0, resolvers: 0 });
 
-  expect((await evaluate({ source, options: { modules: {} } })).error).toBeUndefined();
+  expect(
+    (await evaluate({ source, options: { enableModuleResolution: true, modules: {} } })).error,
+  ).toBeUndefined();
   expect(calls).toEqual({ compilerLoads: 1, resolvers: 0 });
 
   const on = await serialize({ source, options: { enableModuleResolution: true } });
@@ -183,10 +185,30 @@ it("keeps the MRF compiler and RSC-only modules behind the public async import b
     const files = walkImports(entry, false);
     expect(
       files.some((file) =>
-        /module-resolution\/plugins\/|(?:-with-module-resolution|prepare-raw-mdx-modules|run-with-native-module-resolution)\.js$/.test(
+        /module-resolution\/plugins\/|(?:-with-module-resolution|-with-source-composition|prepare-raw-mdx-modules|run-with-native-module-resolution|\/composed-ast)\.js$/.test(
           file.replaceAll("\\", "/"),
         ),
       ),
     ).toBe(false);
   }
+});
+
+it("isolates SCF and CAST implementation from MRF, CSR and serialization", () => {
+  for (const entry of [
+    "dist/rsc/evaluate-with-module-resolution.js",
+    "dist/csr/index.js",
+    "dist/csr/serialize.js",
+    "dist/csr/serialize-with-module-resolution.js",
+  ]) {
+    const files = walkImports(entry, false);
+    for (const file of files) {
+      expect(file.replaceAll("\\", "/")).not.toMatch(
+        /\/source-composition\/|\/evaluate-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/,
+      );
+    }
+  }
+  const scf = walkImports("dist/rsc/evaluate-with-source-composition.js", false);
+  expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
+  expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
+  expect(scf.some((file) => file.endsWith("/evaluate-with-module-resolution.js"))).toBe(false);
 });

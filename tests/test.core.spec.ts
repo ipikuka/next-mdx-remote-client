@@ -20,7 +20,8 @@ test("should expose the public apis", async function () {
     "MDXRemote",
     "evaluate",
     "getNodeDocumentId",
-    "inComposedAst",
+    "operateInComposedAst",
+    "operateOnlyInComposedAst",
   ]);
 
   assert.deepEqual(Object.keys(await import("../src/utils")).sort(), ["getFrontmatter"]);

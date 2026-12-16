@@ -23,12 +23,12 @@ Do not mark MR18E fully passed or advance release readiness on this report alone
 
 ## 2. Production organization and size
 
-| New file | Physical lines, including comments and blanks | Responsibility |
-| --- | ---: | --- |
-| `src/rsc/in-composed-ast.ts` | 102 | Marker, target validation and phase routing |
-| `src/rsc/node-document-id.ts` | 16 | WeakMap association and public lookup |
-| `src/rsc/composed-ast.ts` | 432 | Capture, safety validation, compiler observations, assembly and metadata |
-| Total | 550 | Excludes modifications to existing files |
+| New file                      | Physical lines, including comments and blanks | Responsibility                                                           |
+| ----------------------------- | --------------------------------------------: | ------------------------------------------------------------------------ |
+| `src/rsc/in-composed-ast.ts`  |                                           102 | Marker, target validation and phase routing                              |
+| `src/rsc/node-document-id.ts` |                                            16 | WeakMap association and public lookup                                    |
+| `src/rsc/composed-ast.ts`     |                                           432 | Capture, safety validation, compiler observations, assembly and metadata |
+| Total                         |                                           550 | Excludes modifications to existing files                                 |
 
 The actual test file is `tests/test.mrf-composed-ast.spec.tsx` (1,112 physical lines, 23 `it` cases). A complete MR18D diff cannot be reconstructed without the reference source or Git history. No total added-line count for existing files is claimed.
 
@@ -38,26 +38,26 @@ The three-file division is appropriate. The largest complexity is in compiler re
 
 “Source” means the control flow is present and consistent on inspection, not independently verified on the complete runtime. “Probe” means the actual local helper was tested in isolation. “Reported” refers to the existing MR18D status record.
 
-| Contract section | Assessment |
-| --- | --- |
-| 1–2: static content analysis and architectural principles | Source: detached view, one existing compiler invocation per document, no runtime simulation. Existing raw preparation is reused. |
-| 3–4: public API and targets | Source + probe: correct names, optional flag, target routing, original identities and option references. Strict generic typing not independently checked. |
-| 5: Unified registration | Source + probe: no custom merge engine. Native attachment and merge behavior still require actual Unified tests. |
-| 6: activation | Source + probe: inactive path, disabled marker and actionable error. Unsupported pipeline marker throws at attachment. No engine import until effective routing. |
-| 7: lifecycle | Source: ordinary metadata, existing child preparation, then root finish before execution. Full lifecycle parity reported, not independently run. |
-| 8: tree structure | Probe: single root and independent copies; ESM nodes removed; original order preserved for pre-reconciled sites. |
+| Contract section                                            | Assessment                                                                                                                                                                                                                  |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1–2: static content analysis and architectural principles   | Source: detached view, one existing compiler invocation per document, no runtime simulation. Existing raw preparation is reused.                                                                                            |
+| 3–4: public API and targets                                 | Source + probe: correct names, optional flag, target routing, original identities and option references. Strict generic typing not independently checked.                                                                   |
+| 5: Unified registration                                     | Source + probe: no custom merge engine. Native attachment and merge behavior still require actual Unified tests.                                                                                                            |
+| 6: activation                                               | Source + probe: inactive path, disabled marker and actionable error. Unsupported pipeline marker throws at attachment. No engine import until effective routing.                                                            |
+| 7: lifecycle                                                | Source: ordinary metadata, existing child preparation, then root finish before execution. Full lifecycle parity reported, not independently run.                                                                            |
+| 8: tree structure                                           | Probe: single root and independent copies; ESM nodes removed; original order preserved for pre-reconciled sites.                                                                                                            |
 | 9–11: expansion, opaque content and compiler reconciliation | Partial: props are accepted without evaluation; use sites, HAST observations and final default bindings are checked. Classic lowering unrecognized; late snapshot safety needs closure. Actual compiler evidence not rerun. |
-| 12: Markdown nodes | Source: no heading, footnote, link or slug-specific logic. Ordinary containers are traversed and copied. |
-| 13: mutable analysis | Probe: changes to one copy did not affect captured source or a second copy. Real HTML/JS parity is reported. |
-| 14: cloning | Probe: guarded mdast clone rejects functions, symbols, proxies, accessors and shared memory; ordinary Map cycle and views detach. Late recma snapshots do not use this guard. |
-| 15: document identity | Source + probe: weak association; same source ID for repeated copies, moved nodes retain association. mdast/HAST integration reported. Canonical raw source URLs only, as required by existing resolver. |
-| 16: repeated occurrences | Probe: independent copies; source includes explicit budgets. Full compiler stress tests not rerun. |
-| 17: metadata | Source: fresh analysis VFile; callback final file; top-level commit after success; only produced keys reinjected using existing helper. Actual setter/error/alias behavior reported. |
-| 18–19: companion interoperability | Source: no companion production dependencies or special handling. Published integration remains MR18F. |
-| 20: limitations | Existing static-analysis limits retained. Clarify classic runtime scope and duplicate anchor limitations. |
-| 21: isolation/performance | Source and partial probe only; engine lazy import, weak keys, no obvious cache link. Integrated performance, memory and bundle results pending. |
-| 22: exclusions | Source: no barrier, second compilation, projection, mutation diff, custom merging, clone engine or expanded provenance API. |
-| 23–24: acceptance and final principle | Architecture conforms broadly; release validation incomplete. |
+| 12: Markdown nodes                                          | Source: no heading, footnote, link or slug-specific logic. Ordinary containers are traversed and copied.                                                                                                                    |
+| 13: mutable analysis                                        | Probe: changes to one copy did not affect captured source or a second copy. Real HTML/JS parity is reported.                                                                                                                |
+| 14: cloning                                                 | Probe: guarded mdast clone rejects functions, symbols, proxies, accessors and shared memory; ordinary Map cycle and views detach. Late recma snapshots do not use this guard.                                               |
+| 15: document identity                                       | Source + probe: weak association; same source ID for repeated copies, moved nodes retain association. mdast/HAST integration reported. Canonical raw source URLs only, as required by existing resolver.                    |
+| 16: repeated occurrences                                    | Probe: independent copies; source includes explicit budgets. Full compiler stress tests not rerun.                                                                                                                          |
+| 17: metadata                                                | Source: fresh analysis VFile; callback final file; top-level commit after success; only produced keys reinjected using existing helper. Actual setter/error/alias behavior reported.                                        |
+| 18–19: companion interoperability                           | Source: no companion production dependencies or special handling. Published integration remains MR18F.                                                                                                                      |
+| 20: limitations                                             | Existing static-analysis limits retained. Clarify classic runtime scope and duplicate anchor limitations.                                                                                                                   |
+| 21: isolation/performance                                   | Source and partial probe only; engine lazy import, weak keys, no obvious cache link. Integrated performance, memory and bundle results pending.                                                                             |
+| 22: exclusions                                              | Source: no barrier, second compilation, projection, mutation diff, custom merging, clone engine or expanded provenance API.                                                                                                 |
+| 23–24: acceptance and final principle                       | Architecture conforms broadly; release validation incomplete.                                                                                                                                                               |
 
 ## 4. Lifecycle and baseline compatibility
 
@@ -115,11 +115,11 @@ The tests at `910–1068` cover replacement VFile, child snapshot, aliases, sour
 
 A TypeScript syntax scan ignores type-only imports and follows local static imports from the package entries. A separate search of `src/csr` and `src/lib` found no runtime references to the three composition modules or to the RSC directory. The source observations are:
 
-| Entry | Initial local static composition modules | Conditional composition import |
-| --- | --- | --- |
-| `src/rsc/index.ts` | `in-composed-ast.ts`, `node-document-id.ts` | `composed-ast.ts` |
-| `src/csr/index.ts` | None | None |
-| `src/csr/serialize.ts` | None | None |
+| Entry                  | Initial local static composition modules    | Conditional composition import |
+| ---------------------- | ------------------------------------------- | ------------------------------ |
+| `src/rsc/index.ts`     | `in-composed-ast.ts`, `node-document-id.ts` | `composed-ast.ts`              |
+| `src/csr/index.ts`     | None                                        | None                           |
+| `src/csr/serialize.ts` | None                                        | None                           |
 
 `evaluate.tsx:41` is the only engine load in the normal RSC dispatcher and is conditional on a composed route. `node-document-id.ts` has lazy WeakMap allocation; the marker map is initialized when the wrapper is constructed, even when a subsequently disabled registration never composes. `unified` is in runtime dependencies at `^11.0.5`; the lockfile resolves `11.0.5`. No additional direct clone dependency was introduced.
 
@@ -129,12 +129,12 @@ This verifies the source design, not emitted chunks or tree shaking. An applicat
 
 These are assembly-only measurements using actual `assemble`, synthetic pre-reconciled records, minimal source positions, one heading per document and two child occurrences at each nonleaf. They exclude MDX parsing, ordinary compilation, capture, reconciliation, Unified, module execution and React rendering. Five warm-ups and 25 measured calls per row, no beta.4 comparison, shared virtual CPU environment. Values are milliseconds; report only the final probe run.
 
-| Documents | Occurrences | Median | Q1 | Q3 |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 1 | 0.020 | 0.019 | 0.023 |
-| 4 | 15 | 0.504 | 0.355 | 0.669 |
-| 7 | 127 | 2.566 | 1.342 | 4.948 |
-| 10 | 1023 | 14.779 | 12.989 | 16.817 |
+| Documents | Occurrences | Median |     Q1 |     Q3 |
+| --------: | ----------: | -----: | -----: | -----: |
+|         1 |           1 |  0.020 |  0.019 |  0.023 |
+|         4 |          15 |  0.504 |  0.355 |  0.669 |
+|         7 |         127 |  2.566 |  1.342 |  4.948 |
+|        10 |        1023 | 14.779 | 12.989 | 16.817 |
 
 This confirms that occurrence expansion has a nonzero, growing cost, but is not suitable for comparison with MR18C end-to-end measurements on an Intel Mac. Realistic document workloads, inactive-path comparison and full stage timings remain open. Do not optimize based on these isolated samples alone.
 
@@ -156,14 +156,14 @@ Coverage scope note: `vite.config.js` uses `coverage.include: ["src/**/*.ts"]`. 
 
 ## 12. Severity and recommended disposition
 
-| Finding | Severity | Evidence | Disposition |
-| --- | --- | --- | --- |
-| E1 unguarded recma clone snapshots | Medium, potentially higher if ordinary errors change in actual pipeline | Isolated actual observer reproduction; real compiler propagation pending | Focused integrated verification; minimal correction if confirmed |
-| E2 classic lowering not recognized | Medium | Source and synthetic ESTree | Verify real case; choose documented boundary or small support |
-| T1 duplicate-option test uses shared references | Low | Actual test source | Strengthen invocation-time assertion |
-| Global WeakMap first identity for externally reused object | Accepted edge limitation | Source | No new architecture unless real usage demonstrates need |
-| Duplicate anchors for repeated modules / normalized prefix collisions | Accepted limitation | Approved contract | Companion integration documentation |
-| Full independent runtime/performance/bundle checks unavailable | Verification blocker, not production defect | Environment and missing artifacts | Complete on supported local environment |
+| Finding                                                               | Severity                                                                | Evidence                                                                 | Disposition                                                      |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| E1 unguarded recma clone snapshots                                    | Medium, potentially higher if ordinary errors change in actual pipeline | Isolated actual observer reproduction; real compiler propagation pending | Focused integrated verification; minimal correction if confirmed |
+| E2 classic lowering not recognized                                    | Medium                                                                  | Source and synthetic ESTree                                              | Verify real case; choose documented boundary or small support    |
+| T1 duplicate-option test uses shared references                       | Low                                                                     | Actual test source                                                       | Strengthen invocation-time assertion                             |
+| Global WeakMap first identity for externally reused object            | Accepted edge limitation                                                | Source                                                                   | No new architecture unless real usage demonstrates need          |
+| Duplicate anchors for repeated modules / normalized prefix collisions | Accepted limitation                                                     | Approved contract                                                        | Companion integration documentation                              |
+| Full independent runtime/performance/bundle checks unavailable        | Verification blocker, not production defect                             | Environment and missing artifacts                                        | Complete on supported local environment                          |
 
 No critical production defect has been demonstrated in a real installed MDX pipeline during this source audit. Do not promote synthetic probes to integrated PASS or FAIL claims. The approved architecture stands. Recommend retaining MR18D and performing a small targeted MR18E closure rather than reopening MR18 research or implementing speculative optimizations.
 

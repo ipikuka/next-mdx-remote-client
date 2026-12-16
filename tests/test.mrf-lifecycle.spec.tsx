@@ -34,11 +34,19 @@ export { before, after };
   try {
     const first = evaluate({
       source,
-      options: { modules: { pkg: heading }, scope: { pauseRegistry: pauseLeft } },
+      options: {
+        enableModuleResolution: true,
+        modules: { pkg: heading },
+        scope: { pauseRegistry: pauseLeft },
+      },
     });
     const second = evaluate({
       source,
-      options: { modules: { pkg: jsxRuntime }, scope: { pauseRegistry: pauseRight } },
+      options: {
+        enableModuleResolution: true,
+        modules: { pkg: jsxRuntime },
+        scope: { pauseRegistry: pauseRight },
+      },
     });
     await vi.waitFor(() => {
       expect(pauseLeft).toHaveBeenCalledOnce();
@@ -63,6 +71,7 @@ export { before, after };
     const bypassed = await evaluate({
       source,
       options: {
+        enableModuleResolution: true,
         modules: { pkg: heading },
         scope: { pauseRegistry: pauseLeft },
         disableRuntimeCache: true,
