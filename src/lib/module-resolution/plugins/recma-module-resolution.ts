@@ -156,12 +156,12 @@ function lowerLateImport(
 
 type ResolutionState = Pick<
   ModuleCompilation,
-  "proof" | "staticDependencies" | "nativeFallback" | "defaultBinding"
+  "proof" | "staticDependencies" | "nativeFallback"
 >;
 
 function resolveModules(
   tree: Program,
-  { proof, staticDependencies, nativeFallback = false, defaultBinding }: ResolutionState,
+  { proof, staticDependencies, nativeFallback = false }: ResolutionState,
   baseUrl: string | undefined,
 ) {
   const slots = proof && topLevelAwaits(tree);
@@ -266,32 +266,6 @@ function resolveModules(
     }
 
     const key = resolveStaticSpecifier(original.key, baseUrl, source);
-    if (
-      defaultBinding &&
-      original.bindings?.includes("default") &&
-      slot.owner.type === "VariableDeclarator"
-    ) {
-      // MDX may destructure the default directly or from the namespace in the same declaration.
-      let pattern = slot.owner.id;
-      if (pattern.type === "Identifier" && slot.statement.type === "VariableDeclaration") {
-        const namespace = pattern.name;
-        const index = slot.statement.declarations.indexOf(slot.owner);
-        const next = slot.statement.declarations[index + 1];
-        if (next?.init?.type === "Identifier" && next.init.name === namespace)
-          pattern = next.id;
-      }
-      for (const property of pattern.type === "ObjectPattern" ? pattern.properties : []) {
-        if (
-          property.type === "Property" &&
-          !property.computed &&
-          ((property.key.type === "Identifier" && property.key.name === "default") ||
-            (property.key.type === "Literal" && property.key.value === "default")) &&
-          property.value.type === "Identifier"
-        ) {
-          defaultBinding(property.value.name, key);
-        }
-      }
-    }
     edits.push((binding) => {
       const args: [Literal, ...CallExpression["arguments"]] = [
         { ...literal(key), loc: source.loc, range: source.range },

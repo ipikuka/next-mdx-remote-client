@@ -258,7 +258,7 @@ describe("composed remark plugin configuration", () => {
   });
 });
 
-describe("raw document composition and compiler evidence", () => {
+describe("raw document composition and stage-local analysis", () => {
   it("expands flow imports in JSX order, with alias, literal, expression, spread and children props", async () => {
     const trees: Root[] = [];
     const events: string[] = [];
@@ -399,7 +399,7 @@ import Opaque from "opaque";
     expect(renderToStaticMarkup(result.content)).toContain("<aside><h1>Layout</h1></aside>");
   });
 
-  it("checks per-use HAST removal and recma rewrites without suppressing unrelated uses", async () => {
+  it("keeps final mdast occurrences despite downstream HAST removal and recma rewrites", async () => {
     const trees: Root[] = [];
     const removeFirst: Plugin<[], HastRoot> = () => (tree, file) => {
       if (file.data.rootRun) return;
@@ -434,15 +434,15 @@ import Opaque from "opaque";
       },
     });
     expect(trees[0].children.map(({ type }) => type)).toEqual([
-      "mdxJsxFlowElement",
-      "mdxJsxFlowElement",
+      "heading",
+      "heading",
       "heading",
     ]);
-    expect(content(trees[0])).toBe("Leaf");
+    expect(content(trees[0])).toBe("ChildChildLeaf");
     expect(renderToStaticMarkup(result.content)).toBe("<h1>Leaf</h1>\n<h1>Leaf</h1>");
   });
 
-  it("reconciles combined namespace/default imports and a rewritten destructuring binding", async () => {
+  it("uses final mdast default imports despite downstream destructuring rewrites", async () => {
     const trees: Root[] = [];
     const rewrite: Plugin<[], Program> = () => (tree) => {
       visit(tree, (node) => {
@@ -477,9 +477,10 @@ import Opaque from "opaque";
     });
     expect(trees[0].children.map(({ type }) => type)).toEqual([
       "heading",
-      "mdxJsxFlowElement",
+      "heading",
       "mdxJsxFlowElement",
     ]);
+    expect(content(trees[0])).toBe("ChildOriginal");
     expect(renderToStaticMarkup(result.content)).toBe(
       "<h1>Child</h1>\n<aside>Different</aside>\n<h1>Child</h1>",
     );
@@ -509,11 +510,12 @@ import Opaque from "opaque";
         },
       },
     });
-    expect(trees[1].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+    expect(trees[1].children.map(({ type }) => type)).toEqual(["heading"]);
+    expect(content(trees[1])).toBe("Child");
     expect(renderToStaticMarkup(redirected.content)).toBe("Different");
   });
 
-  it("leaves generated render rewrites opaque while preserving the authored analysis nodes", async () => {
+  it("keeps composition independent of generated render rewrites", async () => {
     const source =
       'import Child from "./child.mdx";\nimport Leaf from "./leaf.mdx";\n\n<Child />\n\n<Leaf />';
     for (const mode of [
@@ -580,17 +582,12 @@ import Opaque from "opaque";
           },
         },
       });
-      expect(trees[0].children.map(({ type }) => type)).toEqual(
-        mode === "literal-children"
-          ? ["heading", "heading"]
-          : mode === "no-object-props"
-            ? ["mdxJsxFlowElement", "heading"]
-            : ["mdxJsxFlowElement", "mdxJsxFlowElement"],
-      );
+      expect(trees[0].children.map(({ type }) => type)).toEqual(["heading", "heading"]);
+      expect(content(trees[0])).toBe("ChildLeaf");
     }
   });
 
-  it("keeps downstream replacement default components opaque despite a surviving import", async () => {
+  it("ignores downstream replacement of a child default component", async () => {
     const trees: Root[] = [];
     const late: Plugin<[], Program> = () => (tree) => {
       if (
@@ -624,11 +621,12 @@ import Opaque from "opaque";
         },
       },
     });
-    expect(trees[0].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["heading"]);
+    expect(content(trees[0])).toBe("Child");
     expect(renderToStaticMarkup(result.content)).toBe("Changed");
   });
 
-  it("preserves ambiguous copied uses and exported namespace shapes left by plugins", async () => {
+  it("expands copied remark occurrences and ignores downstream namespace shapes", async () => {
     const trees: Root[] = [];
     const repeat: Plugin<[], Root> = () => (tree) => {
       const authored = tree.children.find((node) => node.type === "mdxJsxFlowElement");
@@ -646,10 +644,9 @@ import Opaque from "opaque";
         mdxOptions: { baseUrl, remarkPlugins: [repeat, collector] },
       },
     });
-    expect(trees[0].children.map(({ type }) => type)).toEqual([
-      "mdxJsxFlowElement",
-      "mdxJsxFlowElement",
-    ]);
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["heading", "heading"]);
+    expect(content(trees[0])).toBe("ChildChild");
+    expect(trees[0].children[0]).not.toBe(trees[0].children[1]);
     expect(renderToStaticMarkup(duplicated.content)).toBe("<h1>Child</h1>\n<h1>Child</h1>");
     for (const wrap of ["spread", "call"]) {
       const replace: Plugin<[], Program> = () => (tree) => {
@@ -686,9 +683,90 @@ import Opaque from "opaque";
           mdxOptions: { baseUrl, remarkPlugins: [collector], recmaPlugins: [replace] },
         },
       });
-      expect(trees.at(-1)?.children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+      expect(trees.at(-1)?.children.map(({ type }) => type)).toEqual(["heading"]);
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Child</h1>");
     }
+  });
+
+  it("uses the final remark order, including inserted positionless occurrences", async () => {
+    const trees: Root[] = [];
+    const transform: Plugin<[], Root> = () => (tree) => {
+      const uses = tree.children.filter((node) => node.type === "mdxJsxFlowElement");
+      if (uses.length !== 3) return;
+      const [first, second] = uses;
+      tree.children = tree.children.filter((node) => node.type !== "mdxJsxFlowElement");
+      tree.children.push(second, first, {
+        type: "mdxJsxFlowElement",
+        name: "Leaf",
+        attributes: [],
+        children: [],
+      });
+    };
+    const result = await evaluated({
+      source:
+        'import Child from "./child.mdx";\nimport Leaf from "./leaf.mdx";\n\n<Child />\n\n<Leaf />\n\n<Child />',
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        sources: { [childId]: "# Child", [leafId]: "# Leaf" },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [transform, operateOnlyInComposedAst(collect(trees))],
+        },
+      },
+    });
+    expect(content(trees[0])).toBe("LeafChildLeaf");
+    expect(trees[0].children.map(getNodeDocumentId)).toEqual([leafId, childId, leafId]);
+    expect(trees[0].children[0]).not.toBe(trees[0].children[2]);
+    expect(renderToStaticMarkup(result.content)).toBe(
+      "<h1>Leaf</h1>\n<h1>Child</h1>\n<h1>Leaf</h1>",
+    );
+  });
+
+  it("keeps final mdast uses opaque when a later plugin removes the entire dependency", async () => {
+    const trees: Root[] = [];
+    const readChild = vi.fn(() => "# Child");
+    const remove: Plugin<[], HastRoot> = () => (tree) => {
+      tree.children = tree.children.filter(
+        (node) => node.type !== "mdxjsEsm" && node.type !== "mdxJsxFlowElement",
+      );
+    };
+    const result = await evaluated({
+      source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />',
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        sources: {
+          get [childId]() {
+            return readChild();
+          },
+        },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [operateOnlyInComposedAst(collect(trees))],
+          rehypePlugins: [remove],
+        },
+      },
+    });
+    expect(readChild).not.toHaveBeenCalled();
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["heading", "mdxJsxFlowElement"]);
+    expect(content(trees[0])).toBe("Root");
+    expect(renderToStaticMarkup(result.content)).toContain("<h1>Root</h1>");
+  });
+
+  it("preserves the existing opaque layout rule for the root document", async () => {
+    const trees: Root[] = [];
+    await evaluated({
+      source:
+        'import Child from "./child.mdx";\nexport default function Layout(props) { return <section>{props.children}</section> }\n\n<Child />',
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        sources: { [childId]: "# Child" },
+        mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
+      },
+    });
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
   });
 
   it("leaves base URL errors and native resolution in their existing pipeline", async () => {

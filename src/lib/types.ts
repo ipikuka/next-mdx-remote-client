@@ -8,7 +8,6 @@ import type {
   RunOptions as OriginalRunOptions,
 } from "@mdx-js/mdx";
 import type { Compatible, VFile } from "vfile";
-import type { Program } from "estree-jsx";
 import type { Root as HastRoot } from "hast";
 import type { Root as MdastRoot } from "mdast";
 import type { Plugin } from "unified";
@@ -43,10 +42,6 @@ export type CompileOptions = {
     beforeRemark: Plugin<[], MdastRoot>;
     afterRemark: Plugin<[], MdastRoot>;
     beforeRehype: Plugin<[], HastRoot>;
-    afterRehype: Plugin<[], HastRoot>;
-    beforeRecma: Plugin<[], Program>;
-    afterRecma: Plugin<[], Program>;
-    defaultBinding: (name: string, key: string) => void;
   };
   /**
    * These options are passed to the MDX compiler.
