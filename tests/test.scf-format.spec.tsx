@@ -179,7 +179,7 @@ describe("format selection with module resolution and source composition", () =>
       enumerable: true,
       get: readSource,
     });
-    const inspect = vi.fn((_tree: Root) => undefined);
+    const inspect = vi.fn<(tree: Root) => void>();
     const plugin: Plugin<[], Root> = () => (tree) => {
       inspect(tree);
     };

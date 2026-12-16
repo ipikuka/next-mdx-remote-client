@@ -868,20 +868,47 @@ describe("analysis isolation and document identities", () => {
     expect((linked[2] as Uint8Array).buffer).not.toBe(buffer);
   });
 
+  it("captures a detached mdast snapshot before subsequent compiler stages", async () => {
+    const trees: Root[] = [];
+    let ordinary: Root | undefined;
+    const original = { label: "remark" };
+    const remember: Plugin<[], Root> = () => (tree) => {
+      ordinary = tree;
+      tree.data = { custom: original };
+    };
+    const later: Plugin<[], HastRoot> = () => () => {
+      original.label = "rehype";
+      if (ordinary) ordinary.children.length = 0;
+    };
+    await evaluated({
+      source: "# Root",
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        mdxOptions: {
+          remarkPlugins: [remember, operateOnlyInComposedAst(collect(trees))],
+          rehypePlugins: [later],
+        },
+      },
+    });
+    expect(ordinary?.children).toEqual([]);
+    expect(original.label).toBe("rehype");
+    expect(trees.map(content)).toEqual(["Root"]);
+    expect(trees[0].data?.custom).toEqual({ label: "remark" });
+    expect(trees[0].data?.custom).not.toBe(original);
+  });
+
   it("defers unsafe capture errors until a document contributes to the tree", async () => {
     const getter = vi.fn(() => "unexpected");
-    const trap = vi.fn(() => []);
+    // The utility is browser-compatible: Proxy traps may run during validation.
     const values = [
       Object.defineProperty({}, "unsafe", { enumerable: true, get: getter }),
-      new Proxy({}, { ownKeys: trap }),
+      new Proxy({}, { ownKeys: () => [] }),
       new SharedArrayBuffer(4),
       new DataView(new SharedArrayBuffer(4)),
       new Uint8Array(new SharedArrayBuffer(4)),
       Symbol("not cloneable"),
       () => undefined,
-      new (class Custom {})(),
-      Object.create(new Proxy({}, { ownKeys: trap })),
-      Object.create(Object.create(null)),
     ];
     const trees: Root[] = [];
     for (const value of values) {
@@ -902,12 +929,11 @@ describe("analysis isolation and document identities", () => {
         options,
       });
       expect(result.error?.message).toContain(`Cannot capture "${childId}"`);
-      expect(result.error?.message).toContain("Use cloneable syntax tree data");
+      expect(result.error?.message).toContain("[mdast-util-compose]");
       await evaluated({ source: 'import Child from "./child.mdx";\n\n# Unused', options });
     }
     expect(trees.map(content)).toEqual(Array(values.length).fill("Unused"));
     expect(getter).not.toHaveBeenCalled();
-    expect(trap).not.toHaveBeenCalled();
   });
 
   it("reports detached-data depth errors for an unnamed root and bounds repeated copies", async () => {
@@ -926,7 +952,8 @@ describe("analysis isolation and document identities", () => {
       },
     });
     expect(invalid.error?.message).toContain('Cannot capture "the root document"');
-    expect(invalid.error?.message).toContain("AST expansion limit exceeded");
+    expect(invalid.error?.message).toContain("[mdast-util-compose]");
+    expect(invalid.error?.message).toMatch(/depth/i);
     for (const [url, path, label] of [
       [baseUrl, "root.mdx", baseUrl],
       ["not a URL", "content/root.mdx", "content/root.mdx"],
@@ -943,19 +970,27 @@ describe("analysis isolation and document identities", () => {
     }
 
     const wide: Plugin<[], Root> = () => (tree) => {
-      if (getNodeDocumentId(tree) === childId)
-        tree.data = { custom: Array(90_000).fill("data") };
+      if (getNodeDocumentId(tree) === childId) {
+        Object.assign((tree.children[0].data ??= {}), {
+          custom: Array<string>(180_000).fill("data"),
+        });
+      }
     };
-    const expanded = await evaluate({
-      source: 'import Child from "./child.mdx";\n\n<Child />\n\n<Child />\n\n<Child />',
-      options: {
-        sources: { [childId]: "# Raw" },
-        enableSourceComposition: true,
-        enableComposedAst: true,
-        mdxOptions: { baseUrl, remarkPlugins: [wide, empty] },
-      },
-    });
-    expect(expanded.error?.message).toContain("AST expansion limit exceeded");
+    const options = {
+      sources: { [childId]: "# Raw" },
+      enableSourceComposition: true,
+      enableComposedAst: true,
+      mdxOptions: { baseUrl, remarkPlugins: [wide, empty] },
+    };
+    const repeatedSource = (count: number) =>
+      'import Child from "./child.mdx";\n\n' +
+      Array<string>(count).fill("<Child />").join("\n\n");
+    // Exceed the removed NMRC 250,000-entry aggregate limit, but not the utility's limit.
+    await evaluated({ source: repeatedSource(2), options });
+    const expanded = await evaluate({ source: repeatedSource(32), options });
+    expect(expanded.error?.message).toContain("[composed ast in mdx] [mdast-util-compose]");
+    expect(expanded.error?.message).toMatch(/aggregate|total|budget|limit/i);
+    expect(expanded.error?.message).not.toContain("Cannot capture");
   });
 
   it("preserves child execution error precedence and rejects pathological expansion explicitly", async () => {
@@ -982,9 +1017,9 @@ describe("analysis isolation and document identities", () => {
     });
     expect(failed.error?.message).toBe("ordinary child failure");
     const chain = Object.fromEntries(
-      Array.from({ length: 66 }, (_, i) => [
+      Array.from({ length: 101 }, (_, i) => [
         `${origin}${i}.mdx`,
-        i === 65 ? "End" : `import Next from "./${i + 1}.mdx";\n\n<Next />`,
+        i === 100 ? "End" : `import Next from "./${i + 1}.mdx";\n\n<Next />`,
       ]),
     );
     const expanded = await evaluate({
@@ -997,7 +1032,7 @@ describe("analysis isolation and document identities", () => {
       },
     });
     expect(expanded.error?.message).toContain(
-      "[composed ast in mdx] [mdast-util-compose] Maximum source depth (64) exceeded.",
+      "[composed ast in mdx] [mdast-util-compose] Maximum source depth (100) exceeded.",
     );
     expect(trees).toEqual([]);
   });

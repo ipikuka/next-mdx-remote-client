@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { isDeepStrictEqual, types } from "node:util";
+import { isDeepStrictEqual } from "node:util";
 import type { FunctionDeclaration, Node as EstreeNode, Program } from "estree-jsx";
 import type { Root as HastRoot, RootContent as HastContent } from "hast";
 import type { Root, RootContent } from "mdast";
 import type {} from "mdast-util-mdx";
-import { composeMdast, getSourceId } from "mdast-util-compose";
+import { cloneMdast, composeMdast, getSourceId } from "mdast-util-compose";
 import { unified, type PluggableList } from "unified";
 import { VFile } from "vfile";
 
@@ -24,7 +24,6 @@ type UseSites<T> = Map<string, T | undefined>;
 type Document = {
   source: string;
   tree: Root;
-  size: number;
   error?: Error;
   layout?: boolean;
   uses: Map<string, Use>;
@@ -32,90 +31,6 @@ type Document = {
 
 const prefix = "[composed ast in mdx]";
 const hosts = new Set([null, "article", "aside", "blockquote", "div", "main", "section"]);
-const parserPrototypes = new Set(["Node", "SourceLocation", "Position"]);
-const getPrototype: (value: object) => object | null = Reflect.getPrototypeOf;
-const descriptor: (
-  value: unknown,
-  key: PropertyKey,
-) =>
-  | {
-      value?: unknown;
-      enumerable?: boolean;
-      get?: (this: object) => unknown;
-    }
-  | undefined = Object.getOwnPropertyDescriptor;
-const clonePrototypes = new Set(
-  [Object, Array, Date, RegExp, Map, Set, ArrayBuffer].map(
-    (constructor) => descriptor(constructor, "prototype")?.value,
-  ),
-);
-const mapEntries = new Map<unknown, unknown>().entries;
-const setValues = new Set<unknown>().values;
-// The intrinsic getters bypass any own buffer property installed by a plugin.
-const viewBuffer = descriptor(getPrototype(Uint8Array.prototype), "buffer")?.get;
-const dataViewBuffer = descriptor(DataView.prototype, "buffer")?.get;
-const maxAstSize = 250_000;
-
-function budgetExceeded(): never {
-  throw new Error(
-    `${prefix} AST expansion limit exceeded. Reduce document size or repeated MDX usages.`,
-  );
-}
-
-function unsupportedData(): never {
-  throw new TypeError(
-    "Use cloneable syntax tree data without accessors, proxies, custom objects or shared memory.",
-  );
-}
-
-/** Native cloning owns the copy. Inspect descriptors before cloning can read any values. */
-function validateClone(
-  value: unknown,
-  seen: WeakSet<object>,
-  document: Document,
-  depth = 0,
-  estree = false,
-): void {
-  if (++document.size > maxAstSize || depth > 512) budgetExceeded();
-  if (typeof value === "function" || typeof value === "symbol") unsupportedData();
-  if (!value || typeof value !== "object") return;
-  if (types.isProxy(value) || types.isSharedArrayBuffer(value)) unsupportedData();
-  if (seen.has(value)) return;
-  seen.add(value);
-
-  if (ArrayBuffer.isView(value)) {
-    const buffer = (types.isDataView(value) ? dataViewBuffer : viewBuffer)?.call(value);
-    if (types.isSharedArrayBuffer(buffer)) unsupportedData();
-    return;
-  }
-  const prototype = getPrototype(value);
-  if (prototype && types.isProxy(prototype)) unsupportedData();
-  if (prototype !== null && !clonePrototypes.has(prototype)) {
-    const constructor = descriptor(prototype, "constructor")?.value;
-    const name =
-      typeof constructor === "function" && !types.isProxy(constructor)
-        ? descriptor(constructor, "name")?.value
-        : undefined;
-    if (!estree || typeof name !== "string" || !parserPrototypes.has(name)) unsupportedData();
-  }
-
-  for (const key of Reflect.ownKeys(value)) {
-    const property = descriptor(value, key);
-    if (!property?.enumerable) continue;
-    if (!("value" in property) || typeof key !== "string") unsupportedData();
-    validateClone(property.value, seen, document, depth + 1, estree || key === "estree");
-  }
-  if (types.isMap(value)) {
-    for (const [key, item] of mapEntries.call(value as Map<unknown, unknown>)) {
-      validateClone(key, seen, document, depth + 1, estree);
-      validateClone(item, seen, document, depth + 1, estree);
-    }
-  } else if (types.isSet(value)) {
-    for (const item of setValues.call(value as Set<unknown>)) {
-      validateClone(item, seen, document, depth + 1, estree);
-    }
-  }
-}
 
 function associate(tree: SyntaxNode, id: string | typeof getSourceId | undefined): void {
   if (id === undefined) return;
@@ -295,33 +210,25 @@ function stripEsm(tree: Root): void {
 
 function assemble(root: Document, documents: Map<string, Document>): Root {
   if (root.error) throw root.error;
-  let size = root.size;
+  const sourceDocuments = Object.fromEntries(documents);
   const sources = Object.fromEntries(
-    Array.from(documents, ([key, document]): [string, Root] => [key, document.tree]),
+    Object.entries(sourceDocuments).map(([key, document]): [string, Root] => [
+      key,
+      document.tree,
+    ]),
   );
   try {
     const tree = composeMdast(root.tree, {
       sources,
-      // Preserve NMRC's established expansion ceilings (the utility excludes the root occurrence).
-      maxDepth: 64,
-      maxOccurrences: 9_999,
-      maxNodes: maxAstSize,
       resolve(node, sourceId) {
-        const document = sourceId === undefined ? root : documents.get(sourceId);
-
-        if (!document) {
-          throw new Error(`[composed ast in mdx] Unknown source "${sourceId}".`);
-        }
-
+        // The utility supplies only root or registered source keys from this invocation.
+        const document = sourceId === undefined ? root : sourceDocuments[sourceId];
         const span = site(node.position?.start.offset, node.position?.end.offset);
         const use = span === undefined ? undefined : document.uses.get(span);
         const child =
           use && node.type === "mdxJsxFlowElement" ? documents.get(use.key) : undefined;
         if (use && child && !child.layout) {
           if (child.error) throw child.error;
-          // Retain the cumulative capture-data budget, including metadata.
-          size += child.size;
-          if (size > maxAstSize) budgetExceeded();
           return use.key;
         }
         if (
@@ -359,7 +266,6 @@ export function createComposition(plugins: PluggableList) {
     const document: Document = {
       source: String(file),
       tree: { type: "root", children: [] },
-      size: 0,
       uses: new Map(),
     };
     if (isRoot) root = document;
@@ -374,8 +280,7 @@ export function createComposition(plugins: PluggableList) {
       beforeRemark: () => (tree) => associate(tree, id),
       afterRemark: () => (tree) => {
         try {
-          validateClone(tree, new WeakSet(), document);
-          document.tree = structuredClone(tree);
+          document.tree = cloneMdast(tree);
           const captured = documentUses(tree, baseUrl ?? undefined);
           document.layout = captured.layout;
           candidates = captured.uses;
