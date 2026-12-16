@@ -159,7 +159,7 @@ function walkImports(entry: string, browser: boolean) {
       if (browser) {
         expect(isBuiltin(specifier), `${file} -> ${specifier}`).toBe(false);
         expect(specifier).not.toMatch(
-          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
+          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|mdast-util-compose|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
         );
       }
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));
@@ -211,4 +211,21 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
   expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
   expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
   expect(scf.some((file) => file.endsWith("/evaluate-with-module-resolution.js"))).toBe(false);
+});
+
+it("keeps the standalone composition utility behind the CAST loading boundary", () => {
+  for (const entry of [
+    "dist/rsc/index.js",
+    "dist/rsc/evaluate-with-module-resolution.js",
+    "dist/rsc/evaluate-with-source-composition.js",
+    "dist/csr/index.js",
+    "dist/csr/serialize.js",
+    "dist/csr/serialize-with-module-resolution.js",
+  ]) {
+    for (const file of walkImports(entry, false)) {
+      expect(importsFrom(readFileSync(file, "utf8")), file).not.toContain("mdast-util-compose");
+    }
+  }
+  const engine = readFileSync(resolve(dist, "lib/source-composition/composed-ast.js"), "utf8");
+  expect(importsFrom(engine)).toContain("mdast-util-compose");
 });

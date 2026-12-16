@@ -107,7 +107,7 @@ describe("format selection with module resolution and source composition", () =>
       "html",
       "heading",
     ]);
-    expect(tree.children.map(getNodeDocumentId)).toEqual(tree.children.map(() => baseUrl));
+    expect(tree.children.map(getNodeDocumentId)).toEqual(tree.children.map(() => undefined));
     expect(result.scope.headings).toEqual(["Root", "Conclusion"]);
     expect(renderToStaticMarkup(result.content)).toBe(
       await render({ source, options: { mdxOptions: { format: "md", baseUrl } } }),

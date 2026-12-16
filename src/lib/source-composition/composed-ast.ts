@@ -8,6 +8,7 @@ import type { FunctionDeclaration, Node as EstreeNode, Program } from "estree-js
 import type { Root as HastRoot, RootContent as HastContent } from "hast";
 import type { Root, RootContent } from "mdast";
 import type {} from "mdast-util-mdx";
+import { composeMdast, getSourceId } from "mdast-util-compose";
 import { unified, type PluggableList } from "unified";
 import { VFile } from "vfile";
 
@@ -21,7 +22,6 @@ type SyntaxNode = Root | RootContent | HastRoot | HastContent;
 type Use = { name: string; key: string };
 type UseSites<T> = Map<string, T | undefined>;
 type Document = {
-  id: string | undefined;
   source: string;
   tree: Root;
   size: number;
@@ -117,11 +117,12 @@ function validateClone(
   }
 }
 
-function associate(tree: SyntaxNode, id: string | undefined): void {
+function associate(tree: SyntaxNode, id: string | typeof getSourceId | undefined): void {
   if (id === undefined) return;
   const pending = [tree];
   for (let node = pending.pop(); node; node = pending.pop()) {
-    registerNodeDocumentId(node, id);
+    const sourceId = typeof id === "function" ? id(node) : id;
+    if (sourceId !== undefined) registerNodeDocumentId(node, sourceId);
     if ("children" in node) for (const child of node.children) pending.push(child);
   }
 }
@@ -273,41 +274,73 @@ function filterReordered(uses: Map<string, Use>, ordered: Map<string, unknown>):
   }
 }
 
+/** Remove ESM from detached analysis snapshots, preserving opaque JSX subtrees. */
+function stripEsm(tree: Root): void {
+  const pending: (Root | RootContent)[] = [tree];
+  const seen = new WeakSet<object>();
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (seen.has(node)) continue;
+    seen.add(node);
+    if (!("children" in node)) continue;
+    if (
+      (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
+      !hosts.has(node.name)
+    )
+      continue;
+    const parent: { children: RootContent[] } = node;
+    parent.children = parent.children.filter((child) => child.type !== "mdxjsEsm");
+    for (const child of parent.children) pending.push(child);
+  }
+}
+
 function assemble(root: Document, documents: Map<string, Document>): Root {
-  let size = 0;
-  let occurrences = 0;
-  function expand(document: Document, depth: number): Root {
-    if (++occurrences > 10_000 || depth > 64) budgetExceeded();
-    if (document.error) throw document.error;
-    size += document.size;
-    if (size > maxAstSize) budgetExceeded();
-    const tree = structuredClone(document.tree);
-    associate(tree, document.id);
-    function children(list: RootContent[]): RootContent[] {
-      return list.flatMap<RootContent>((node) => {
-        if (node.type === "mdxjsEsm") return [];
+  if (root.error) throw root.error;
+  let size = root.size;
+  const sources = Object.fromEntries(
+    Array.from(documents, ([key, document]): [string, Root] => [key, document.tree]),
+  );
+  try {
+    const tree = composeMdast(root.tree, {
+      sources,
+      // Preserve NMRC's established expansion ceilings (the utility excludes the root occurrence).
+      maxDepth: 64,
+      maxOccurrences: 9_999,
+      maxNodes: maxAstSize,
+      resolve(node, sourceId) {
+        const document = sourceId === undefined ? root : documents.get(sourceId);
+
+        if (!document) {
+          throw new Error(`[composed ast in mdx] Unknown source "${sourceId}".`);
+        }
+
         const span = site(node.position?.start.offset, node.position?.end.offset);
         const use = span === undefined ? undefined : document.uses.get(span);
         const child =
           use && node.type === "mdxJsxFlowElement" ? documents.get(use.key) : undefined;
-        if (child && !child.layout) return expand(child, depth + 1).children;
-        if ("children" in node) {
-          // All ordinary containers retain their tree shape. Opaque JSX retains authored children.
-          if (
-            (node.type !== "mdxJsxFlowElement" && node.type !== "mdxJsxTextElement") ||
-            hosts.has(node.name)
-          ) {
-            const parent: { children: RootContent[] } = node;
-            parent.children = children(parent.children);
-          }
+        if (use && child && !child.layout) {
+          if (child.error) throw child.error;
+          // Retain the cumulative capture-data budget, including metadata.
+          size += child.size;
+          if (size > maxAstSize) budgetExceeded();
+          return use.key;
         }
-        return [node];
-      });
-    }
-    tree.children = children(tree.children);
+        if (
+          (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") &&
+          !hosts.has(node.name)
+        )
+          return false;
+        return undefined;
+      },
+    });
+    // Keep the public accessor synchronous without importing the utility on inactive paths.
+    associate(tree, getSourceId);
     return tree;
+  } catch (cause) {
+    if (cause instanceof Error && cause.message.startsWith("[mdast-util-compose]")) {
+      throw new Error(`${prefix} ${cause.message}`, { cause });
+    }
+    throw cause;
   }
-  return expand(root, 0);
 }
 
 export type Composition = ReturnType<typeof createComposition>;
@@ -322,10 +355,8 @@ export function createComposition(plugins: PluggableList) {
     isRoot: boolean,
     sourceKey?: string,
   ): NonNullable<CompileOptions["observers"]> {
-    const canonical = baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;
-    const id = sourceKey ?? canonical ?? file.path;
+    const id = isRoot ? undefined : sourceKey;
     const document: Document = {
-      id,
       source: String(file),
       tree: { type: "root", children: [] },
       size: 0,
@@ -348,9 +379,13 @@ export function createComposition(plugins: PluggableList) {
           const captured = documentUses(tree, baseUrl ?? undefined);
           document.layout = captured.layout;
           candidates = captured.uses;
+          stripEsm(document.tree);
         } catch (cause) {
+          const canonical =
+            baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;
+          const label = id ?? canonical ?? file.path ?? "the root document";
           document.error = new Error(
-            `${prefix} Cannot capture ${JSON.stringify(id ?? "the root document")}: ${String(cause)}`,
+            `${prefix} Cannot capture ${JSON.stringify(label)}: ${String(cause)}`,
             { cause },
           );
         }

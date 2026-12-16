@@ -21,7 +21,7 @@ import {
   type Sources,
 } from "../src/rsc/index.js";
 
-const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, prepare: 0, cast: 0 }));
+const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0 }));
 vi.mock("../src/rsc/evaluate-with-module-resolution.js", async (original) => {
   loaded.mrf++;
   return original();
@@ -36,6 +36,10 @@ vi.mock("../src/rsc/prepare-raw-mdx-modules.js", async (original) => {
 });
 vi.mock("../src/lib/source-composition/composed-ast.js", async (original) => {
   loaded.cast++;
+  return original();
+});
+vi.mock("mdast-util-compose", async (original) => {
+  loaded.compose++;
   return original();
 });
 vi.mock("../src/lib/function-cache.js", async (original) => {
@@ -62,7 +66,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   const source = "# Root";
   const plain = await evaluate({ source });
   expect(plain.error).toBeUndefined();
-  expect(loaded).toEqual({ mrf: 0, scf: 0, prepare: 0, cast: 0 });
+  expect(loaded).toEqual({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0 });
 
   for (const modules of [undefined, {}]) {
     const result = await evaluate({
@@ -72,7 +76,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
     expect(result.error).toBeUndefined();
     expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
   }
-  expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0 });
+  expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0, compose: 0 });
 
   for (const sources of [undefined, {}]) {
     for (const enableModuleResolution of [false, true]) {
@@ -89,9 +93,9 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
     }
   }
-  expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0 });
+  expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0, compose: 0 });
   const inspect: Plugin<[], Root> = () => (tree, file) => {
-    expect(getNodeDocumentId(tree)).toBe(baseUrl);
+    expect(getNodeDocumentId(tree)).toBeUndefined();
     file.data.summary = "analysis";
   };
   const analyzed = await evaluate({
@@ -106,6 +110,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   expect(analyzed.error).toBeUndefined();
   expect(analyzed.scope.summary).toBe("analysis");
   expect(loaded.cast).toBe(1);
+  expect(loaded.compose).toBe(1);
 });
 
 it.each([

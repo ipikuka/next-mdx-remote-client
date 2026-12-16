@@ -321,7 +321,7 @@ const result = await evaluate({
 if (result.error) throw result.error;
 ```
 
-With effective CAST, the ordinary mdast, ordinary hast and composed mdast nodes receive document identities. The root uses its usable base URL, otherwise the original VFile path, otherwise no identity. Raw children use their exact resolved registry key. The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
+With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
 
 After ordinary compilation and child module execution, NMRC runs one fresh composed Unified processor. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A plugin failure prevents metadata commit; assignment-time setter failures remain nontransactional.
 
@@ -329,7 +329,7 @@ After ordinary compilation and child module execution, NMRC runs one fresh compo
 
 - Eligible direct default flow JSX uses of registered raw sources expand in JSX order, including repeated and nested occurrences and props without authored body children. Props and expressions are not evaluated.
 - Named/namespace usages, precompiled components, layouts, unsupported runtime constructs, ambiguous compiler rewrites and authored body children stay opaque according to the existing static grammar. Classic JSX runtime expansion requires separate validation; the automatic-runtime use-site evidence is the implemented baseline.
-- Each expanded occurrence is independently mutable. Native cloning rejects unsafe/unsupported data and enforces expansion bounds. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
+- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` for tree assembly, occurrence cloning and expansion limits. NMRC retains its detached compiler snapshots and capture safety checks. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
 - Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
 
 ## Feature boundaries

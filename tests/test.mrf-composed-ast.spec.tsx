@@ -335,13 +335,15 @@ export const ready = mark("root");
     }
     visitContent(trees[0]);
     expect(headings.map(getNodeDocumentId)).toEqual([
-      baseUrl,
+      undefined,
       leafId,
       childId,
       leafId,
       leafId,
-      baseUrl,
+      undefined,
     ]);
+    const { getSourceId } = await import("mdast-util-compose");
+    expect(headings.map(getSourceId)).toEqual(headings.map(getNodeDocumentId));
     expect(headings[1]).not.toBe(headings[3]);
     expect(headings[1].position).toEqual(headings[3].position);
     expect(renderToStaticMarkup(result.content)).toContain("<section><h2>Child</h2>");
@@ -717,14 +719,14 @@ describe("analysis isolation and document identities", () => {
       const heading = tree.children.find(({ type }) => type === "heading")!;
       observed.push(getNodeDocumentId(tree), getNodeDocumentId(heading));
       heading.data = {
-        hProperties: { id: getNodeDocumentId(heading) === baseUrl ? "root" : "child" },
+        hProperties: { id: getNodeDocumentId(heading) === undefined ? "root" : "child" },
       };
     };
     const hast: Plugin<[], HastRoot> = () => (tree) => {
       observed.push(getNodeDocumentId(tree), getNodeDocumentId(tree.children[0]));
     };
     const change: Plugin<[], Root> = () => (tree) => {
-      expect(tree.children.map(getNodeDocumentId)).toEqual([baseUrl, childId, childId]);
+      expect(tree.children.map(getNodeDocumentId)).toEqual([undefined, childId, childId]);
       const first = tree.children[1];
       const second = tree.children[2];
       expect(first.data).not.toBe(second.data);
@@ -766,10 +768,10 @@ describe("analysis isolation and document identities", () => {
       },
     });
     expect(observed).toEqual([
-      baseUrl,
-      baseUrl,
-      baseUrl,
-      baseUrl,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
       childId,
       childId,
       childId,
@@ -781,7 +783,7 @@ describe("analysis isolation and document identities", () => {
     );
   });
 
-  it("retains VFile path spelling without a usable URL and supports an unknown identity", async () => {
+  it("leaves root document identities undefined regardless of VFile path", async () => {
     const trees: Root[] = [];
     for (const [path, sources] of [
       ["content/../article.mdx", {}],
@@ -800,11 +802,38 @@ describe("analysis isolation and document identities", () => {
         },
       });
     }
-    expect(trees.map(getNodeDocumentId)).toEqual(["content/../article.mdx", undefined]);
+    expect(trees.map(getNodeDocumentId)).toEqual([undefined, undefined]);
     expect(trees.map((tree) => getNodeDocumentId(tree.children[0]))).toEqual([
-      "content/../article.mdx",
+      undefined,
       undefined,
     ]);
+  });
+
+  it("keeps shared structural source nodes independent in the composed tree", async () => {
+    const trees: Root[] = [];
+    const repeat: Plugin<[], Root> = () => (tree) => {
+      if (getNodeDocumentId(tree) === childId) tree.children.push(tree.children[0]);
+    };
+    await evaluated({
+      source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />',
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        sources: { [childId]: "## Child" },
+        mdxOptions: {
+          baseUrl,
+          remarkPlugins: [repeat, operateOnlyInComposedAst(collect(trees))],
+        },
+      },
+    });
+    const [rootHeading, first, second] = trees[0].children;
+    expect([rootHeading, first, second].map(getNodeDocumentId)).toEqual([
+      undefined,
+      childId,
+      childId,
+    ]);
+    expect(first).toEqual(second);
+    expect(first).not.toBe(second);
   });
 
   it("accepts native clone data including cycles, maps, sets and non-shared views", async () => {
@@ -898,6 +927,20 @@ describe("analysis isolation and document identities", () => {
     });
     expect(invalid.error?.message).toContain('Cannot capture "the root document"');
     expect(invalid.error?.message).toContain("AST expansion limit exceeded");
+    for (const [url, path, label] of [
+      [baseUrl, "root.mdx", baseUrl],
+      ["not a URL", "content/root.mdx", "content/root.mdx"],
+    ]) {
+      const named = await evaluate({
+        source: new VFile({ value: "# Root", path }),
+        options: {
+          enableSourceComposition: true,
+          enableComposedAst: true,
+          mdxOptions: { baseUrl: url, remarkPlugins: [deep, empty] },
+        },
+      });
+      expect(named.error?.message).toContain(`Cannot capture ${JSON.stringify(label)}`);
+    }
 
     const wide: Plugin<[], Root> = () => (tree) => {
       if (getNodeDocumentId(tree) === childId)
@@ -953,7 +996,9 @@ describe("analysis isolation and document identities", () => {
         mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
       },
     });
-    expect(expanded.error?.message).toContain("AST expansion limit exceeded");
+    expect(expanded.error?.message).toContain(
+      "[composed ast in mdx] [mdast-util-compose] Maximum source depth (64) exceeded.",
+    );
     expect(trees).toEqual([]);
   });
 });
@@ -978,7 +1023,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       },
     };
     const ordinary: Plugin<[], Root> = () => (tree, actual) => {
-      if (getNodeDocumentId(tree) === baseUrl) {
+      if (getNodeDocumentId(tree) === undefined) {
         expect(actual).toBe(file);
         actual.data.ordinary = "ordinary alias value";
         actual.data.toc = "ordinary toc";
@@ -1158,7 +1203,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       expect(new Set(rootCode).size).toBe(1);
       for (const index of [1, 2, 0]) {
         const label = labels[index];
-        expect(results[index].mod.report).toEqual([baseUrl, `${label}.mdx`, "Child label"]);
+        expect(results[index].mod.report).toEqual([undefined, `${label}.mdx`, "Child label"]);
         expect(renderToStaticMarkup(results[index].content)).toBe(`<h1>Child ${label}</h1>`);
       }
     } finally {
