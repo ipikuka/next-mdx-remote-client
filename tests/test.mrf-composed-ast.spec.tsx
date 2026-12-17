@@ -59,11 +59,13 @@ function collect(sink: Root[]): Plugin<[], Root> {
 }
 
 describe("composed remark plugin configuration", () => {
-  it("preserves original tuple types, processor settings, references and ordinary dependencies", async () => {
+  it("preserves tuple types, option references and ordinary processor settings only", async () => {
     const events: string[] = [];
     const option = { label: "X", ref: [] as Root[] };
     const prefix: Plugin<[typeof option], Root> = function (config) {
-      events.push(`attach ${this.data("settings")?.fragment}`);
+      events.push(
+        this ? `attach ${this.data("settings")?.fragment}` : "attach without processor",
+      );
       return (tree) => {
         events.push("transform");
         expect(config).toBe(option);
@@ -101,7 +103,7 @@ describe("composed remark plugin configuration", () => {
       "attach true",
       "transform",
       "ordinary XTitle",
-      "attach true",
+      "attach without processor",
       "transform",
     ]);
     expect(option.ref[0]).not.toBe(option.ref[1]);
@@ -122,23 +124,29 @@ describe("composed remark plugin configuration", () => {
     expect(renderToStaticMarkup(unwrapped.content)).toBe(renderToStaticMarkup(result.content));
   });
 
-  it("honors disabled and reactivated registrations with native Unified duplicate behavior", async () => {
+  it("treats composed registrations independently without changing ordinary Unified registration", async () => {
     const calls: unknown[] = [];
-    const snapshots: unknown[] = [];
     const plugin: Plugin<[option?: boolean | { first?: number; last?: number }], Root> = (
       option,
     ) => {
-      calls.push(option);
-      snapshots.push(structuredClone(option));
+      calls.push(structuredClone(option));
     };
     const wrapped = operateInComposedAst(plugin);
     const another = operateOnlyInComposedAst(plugin);
     await evaluated({
       source: "ok",
-      options: { mdxOptions: { remarkPlugins: [[wrapped, false], another] } },
+      options: {
+        mdxOptions: {
+          remarkPlugins: [
+            [wrapped, false],
+            [another, false],
+          ],
+        },
+      },
     });
     expect(calls).toEqual([]);
     const first = { first: 1 };
+    const last = { last: 2 };
     await evaluated({
       source: "ok",
       options: {
@@ -148,17 +156,101 @@ describe("composed remark plugin configuration", () => {
           remarkPlugins: [
             [wrapped, false],
             [wrapped, first],
-            [another, { last: 2 }],
+            {
+              settings: { fragment: true },
+              plugins: [
+                [another, last],
+                [another, false],
+              ],
+            },
+            { plugins: [[another, true], another] },
+          ],
+        },
+      },
+    });
+    expect(calls).toEqual([first, first, last, undefined, undefined]);
+    expect(first).toEqual({ first: 1 });
+    expect(last).toEqual({ last: 2 });
+  });
+
+  it("retains ordinary Unified option merging without merging composed registrations", async () => {
+    const calls: unknown[] = [];
+    const plugin: Plugin<[{ first?: number; last?: number }], Root> = function (options) {
+      calls.push([this ? "ordinary" : "composed", { ...options }]);
+    };
+    const first = { first: 1 };
+    const last = { last: 2 };
+    await evaluated({
+      source: "# Root",
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        mdxOptions: {
+          remarkPlugins: [
+            [plugin, first],
+            [operateInComposedAst(plugin), last],
           ],
         },
       },
     });
     expect(calls).toEqual([
-      { first: 1, last: 2 },
-      { first: 1, last: 2 },
+      ["ordinary", { first: 1, last: 2 }],
+      ["composed", { last: 2 }],
     ]);
-    expect(first).toEqual({ first: 1, last: 2 });
-    expect(snapshots).toEqual([{ first: 1 }, { first: 1, last: 2 }]);
+  });
+
+  it("runs repeated composed transformers in order and passes replacements to the next one", async () => {
+    const seen: string[] = [];
+    const replacement = new VFile();
+    const replace: Plugin<[], Root> = () => (_tree, _file, next) => {
+      next(undefined, { type: "root", children: [] }, replacement);
+    };
+    const step: Plugin<[string], Root> = (label) => async (tree, file) => {
+      expect(file).toBe(replacement);
+      seen.push(label);
+      tree.children.push({ type: "paragraph", children: [{ type: "text", value: label }] });
+      file.data.summary = content(tree);
+    };
+    const wrapped = operateOnlyInComposedAst(step);
+    const result = await evaluated({
+      source: "# Ordinary",
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        vfileDataIntoScope: "summary",
+        mdxOptions: {
+          remarkPlugins: [
+            { settings: { fragment: true } },
+            operateOnlyInComposedAst(replace),
+            [wrapped, "A"],
+            { plugins: [[wrapped, "B"], { plugins: [[wrapped, "C"]] }] },
+          ],
+        },
+      },
+    });
+    expect(seen).toEqual(["A", "B", "C"]);
+    expect(result.scope.summary).toBe("ABC");
+    expect(renderToStaticMarkup(result.content)).toBe("<h1>Ordinary</h1>");
+  });
+
+  it("does not provide a processor context or settings to composed attachers", async () => {
+    const contextDependent: Plugin<[], Root> = function () {
+      this.data("settings");
+    };
+    const result = await evaluate({
+      source: "# Root",
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        mdxOptions: {
+          remarkPlugins: [
+            { settings: { fragment: true } },
+            operateOnlyInComposedAst(contextDependent),
+          ],
+        },
+      },
+    });
+    expect(result.error).toBeInstanceOf(TypeError);
   });
 
   it("rejects active wrappers before compiling and keeps the error in both RSC APIs", async () => {
@@ -349,7 +441,7 @@ export const ready = mark("root");
     expect(renderToStaticMarkup(result.content)).toContain("<section><h2>Child</h2>");
   });
 
-  it("keeps named, namespace, precompiled, layouts and runtime expressions opaque", async () => {
+  it("expands layout documents while keeping named, namespace, precompiled and runtime expressions opaque", async () => {
     const trees: Root[] = [];
     const result = await evaluated({
       source: `import Layout from "./layout.mdx";
@@ -389,13 +481,13 @@ import Opaque from "opaque";
       },
     });
     expect(trees[0].children.map(({ type }) => type)).toEqual([
-      "mdxJsxFlowElement",
+      "heading",
       "mdxJsxFlowElement",
       "mdxJsxFlowElement",
       "mdxJsxFlowElement",
       "mdxFlowExpression",
     ]);
-    expect(content(trees[0])).toBe("Authored[1].map((n) => <Child.default key={n} />)");
+    expect(content(trees[0])).toBe("LayoutAuthored[1].map((n) => <Child.default key={n} />)");
     expect(renderToStaticMarkup(result.content)).toContain("<aside><h1>Layout</h1></aside>");
   });
 
@@ -754,7 +846,7 @@ import Opaque from "opaque";
     expect(renderToStaticMarkup(result.content)).toContain("<h1>Root</h1>");
   });
 
-  it("preserves the existing opaque layout rule for the root document", async () => {
+  it("expands imports from a root document with a layout", async () => {
     const trees: Root[] = [];
     await evaluated({
       source:
@@ -766,7 +858,59 @@ import Opaque from "opaque";
         mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
       },
     });
-    expect(trees[0].children.map(({ type }) => type)).toEqual(["mdxJsxFlowElement"]);
+    expect(trees[0].children.map(({ type }) => type)).toEqual(["heading"]);
+    expect(content(trees[0])).toBe("Child");
+  });
+
+  it("traverses every JSX container without expanding authored bodies or inline uses", async () => {
+    const trees: Root[] = [];
+    await evaluated({
+      source: `import Child from "./child.mdx";
+import Leaf from "./leaf.mdx";
+
+<header>
+<Leaf />
+</header>
+
+<Opaque>
+<Leaf />
+</Opaque>
+
+<Child>
+<Leaf />
+</Child>
+
+Text <Leaf /> end.
+`,
+      components: { Opaque: ({ children }) => <article>{children}</article> },
+      options: {
+        enableSourceComposition: true,
+        enableComposedAst: true,
+        sources: { [childId]: "# Child", [leafId]: "# Leaf" },
+        mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(collect(trees))] },
+      },
+    });
+    const [header, opaque, child, paragraph] = trees[0].children;
+    for (const [node, name] of [
+      [header, "header"],
+      [opaque, "Opaque"],
+      [child, "Child"],
+    ] as const) {
+      expect(node).toMatchObject({
+        type: "mdxJsxFlowElement",
+        name,
+        children: [{ type: "heading" }],
+      });
+    }
+    expect(paragraph).toMatchObject({
+      type: "paragraph",
+      children: [
+        { type: "text" },
+        { type: "mdxJsxTextElement", name: "Leaf" },
+        { type: "text" },
+      ],
+    });
+    expect(content(trees[0])).toBe("LeafLeafLeafText  end.");
   });
 
   it("leaves base URL errors and native resolution in their existing pipeline", async () => {

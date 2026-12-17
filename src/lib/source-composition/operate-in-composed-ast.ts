@@ -7,6 +7,8 @@ import type { Pluggable, PluggableList, Processor } from "unified";
 
 type Attacher = Extract<Pluggable, (...parameters: never[]) => unknown>;
 
+export type ComposedRegistration = [Attacher, ...unknown[]];
+
 let registrations: WeakMap<object, { plugin: Attacher; onlyComposed: boolean }> | undefined;
 
 function isTuple(entry: Pluggable): entry is [Attacher, ...unknown[]] {
@@ -50,7 +52,6 @@ export function routeComposedPlugins(
   if (!registrations || !plugins) return;
   const markers = registrations;
   if (!plugins.some(containsMarker)) return;
-  const active = new Map<Attacher, boolean>();
 
   function containsMarker(entry: Pluggable): boolean {
     if (typeof entry === "function") return markers.has(entry);
@@ -59,33 +60,31 @@ export function routeComposedPlugins(
       : "plugins" in entry && !!entry.plugins?.some(containsMarker);
   }
 
-  function ordinary(entries: PluggableList, composed: PluggableList): PluggableList {
+  function ordinary(entries: PluggableList, composed: ComposedRegistration[]): PluggableList {
     return entries.flatMap<Pluggable>((entry) => {
       const tuple = isTuple(entry);
       const marker = markers.get(tuple ? entry[0] : entry);
       if (marker) {
         const { plugin, onlyComposed } = marker;
         const routed: Pluggable = tuple ? [plugin, ...entry.slice(1)] : plugin;
-        composed.push(routed);
-        // A bare repeat retains the previous registration's parameters in Unified.
-        if (!active.has(plugin) || (tuple && entry.length > 1)) {
-          active.set(plugin, !tuple || entry[1] !== false);
+        if (!tuple || entry[1] !== false) {
+          const options = tuple ? entry.slice(1) : [];
+          if (options[0] === true) options[0] = undefined;
+          composed.push([plugin, ...options]);
         }
         return onlyComposed ? [] : [routed];
       }
       if (typeof entry === "object" && "plugins" in entry && entry.plugins) {
-        const nested: PluggableList = [];
-        const plugins = ordinary(entry.plugins, nested);
-        if (nested.length) composed.push({ ...entry, plugins: nested });
+        const plugins = ordinary(entry.plugins, composed);
         return [{ ...entry, plugins }];
       }
       return [entry];
     });
   }
 
-  const composed: PluggableList = [];
+  const composed: ComposedRegistration[] = [];
   const remarkPlugins = ordinary(plugins, composed);
-  if (![...active.values()].some(Boolean)) return { remarkPlugins };
+  if (!composed.length) return { remarkPlugins };
   if (enabled !== true) {
     throw new Error(
       "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",

@@ -64,3 +64,12 @@ For later compatibility questions, prefer the installed compiler, plugin and bun
 - [Revised architecture contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) — supersedes mixed registry and general CAST activation decisions.
 - [Implementation report](MR19-IMPLEMENTATION-REPORT.md) — candidate source changes, offline validation and pending local gates.
 - [Source composition feature guide](../../source-composition.md) — RSC sources, combined MRF/SCF and CAST examples.
+
+## MR20–MR23 — CAST simplification
+
+- [MR20 integration](MR20-INTEGRATION-REPORT.md) — initial standalone composition and root identity.
+- [MR21 cloning delegation](MR21-IMPLEMENTATION-REPORT.md) — utility-owned cloning and resource safeguards.
+- [MR22 architecture simplification](MR22-IMPLEMENTATION-REPORT.md) — stage-local mdast authority.
+- [MR23 consolidation](MR23-IMPLEMENTATION-REPORT.md) — layout/container policy, transformer execution, current local validation gates.
+
+The [current specification](CURRENT-SPEC.md) supersedes contradictory historical decisions. Performance and bundle measurements are deferred until after MR24.

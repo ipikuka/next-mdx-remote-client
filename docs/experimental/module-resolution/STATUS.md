@@ -1,5 +1,7 @@
 # Milestone status and validation history
 
+**Current milestone: MR23 implementation candidate; local regression gates pending.** See the [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
+
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
 The pre-MR5H documentation audit used existing evidence and ran no builds, tests, benchmarks or packaging. The active documents live in `docs/experimental/module-resolution/`. [AGENTS.md](../../../AGENTS.md) governs document paths, validation and packaging while the protected project skill still contains legacy references.
@@ -455,3 +457,12 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 ## MR19 — Architectural separation (implementation candidate)
 
 The maintainer approved the [revised MRF / SCF / CAST contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) after the MR18E source audit. The candidate separates `modules` and `sources`, uses explicit flags, gives SCF an independent evaluator and isolates the CAST engine within that evaluator. Existing experimental API tests are migrated without maintaining compatibility aliases. Full validation is pending because the source-only archive has no npm dependencies and registry DNS access failed in the audit environment. See [MR19 implementation report](MR19-IMPLEMENTATION-REPORT.md) for actual checks, remaining risks and maintainer actions. Do not treat the MR18D green results as evidence for MR19.
+
+## MR20–MR23 — CAST consolidation
+
+- MR20 integrated `mdast-util-compose@1.0.0` and made root node identity undefined.
+- MR21 delegated snapshot cloning and safeguards to `mdast-util-compose@1.1.0`. The maintainer reported all checks passed after correcting the typed mock in `test.scf-format.spec.tsx`.
+- MR22 removed CAST cross-stage verification and established final mdast authority. The maintainer accepted the change after local formatting corrections. MRF executable provenance and ordinary identity registration remain intact.
+- MR23 implements the accepted container/layout decisions and sequential processor-free composed transformer execution. It updates the current contract and documentation. Full local regression checks remain pending; no claim of completed build or coverage is made. Performance/memory audit is deferred until after MR24.
+
+See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, limitations and verification instructions.
