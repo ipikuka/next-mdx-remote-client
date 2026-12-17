@@ -190,6 +190,94 @@ it("checks conflicts without reading registry values and keeps own-key semantics
   expect(read).not.toHaveBeenCalled();
 });
 
+const nonConflictingModules: (Modules | undefined)[] = [undefined, {}, { unrelated: {} }];
+it.each(nonConflictingModules)(
+  "does not enumerate raw sources when the modules registry has no conflicts (%j)",
+  async (modules) => {
+    const read = vi.fn(() => {
+      throw new Error("Unused source read");
+    });
+    const sources: Sources = { [childUrl]: "# Child" };
+    Object.defineProperty(sources, "unused", { get: read });
+    const ownKeys = vi.spyOn(Object, "getOwnPropertyNames");
+    try {
+      const result = await evaluate({
+        source: 'import Child from "./child.mdx";\n\n<Child />',
+        options: {
+          enableModuleResolution: true,
+          enableSourceComposition: true,
+          modules,
+          sources,
+          mdxOptions: { baseUrl },
+        },
+      });
+      expect(result.error).toBeUndefined();
+      expect(renderToStaticMarkup(result.content)).toBe("<h1>Child</h1>");
+      expect(ownKeys.mock.calls.some(([registry]) => registry === sources)).toBe(false);
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      ownKeys.mockRestore();
+    }
+  },
+);
+
+it("retains source-side key enumeration for proxy registries", async () => {
+  const ownKeys = vi.fn(Reflect.ownKeys);
+  const sources = new Proxy<Sources>({ unused: "# Unused" }, { ownKeys });
+  const modules: Modules = { unrelated: {} };
+  const result = await evaluate({
+    source: "# Root",
+    options: { enableModuleResolution: true, enableSourceComposition: true, modules, sources },
+  });
+  expect(result.error).toBeUndefined();
+  expect(ownKeys).toHaveBeenCalledTimes(1);
+});
+
+it("does not enumerate modules when the sources registry is omitted", async () => {
+  const modules: Modules = { unrelated: {} };
+  const ownKeys = vi.spyOn(Object, "getOwnPropertyNames");
+  try {
+    const result = await evaluate({
+      source: "# Root",
+      options: { enableModuleResolution: true, enableSourceComposition: true, modules },
+    });
+    expect(result.error).toBeUndefined();
+    expect(ownKeys.mock.calls.some(([registry]) => registry === modules)).toBe(false);
+  } finally {
+    ownKeys.mockRestore();
+  }
+});
+
+it("reports the first conflicting source key without reading either registry", async () => {
+  const read = vi.fn(() => {
+    throw new Error("Registry value read");
+  });
+  const modules = Object.defineProperties({}, { second: { get: read }, first: { get: read } });
+  const sources = Object.defineProperties(
+    { unrelated: "# Unused" },
+    { first: { get: read }, second: { get: read } },
+  );
+  const options = {
+    enableModuleResolution: true,
+    enableSourceComposition: true,
+    modules,
+    sources,
+  };
+  const result = await evaluate({ source: "# Root", options });
+  expect(result.error?.message).toBe(
+    '[source composition in mdx] The specifier "first" cannot be defined in both "modules" and "sources".',
+  );
+  expect(read).not.toHaveBeenCalled();
+
+  const inherited = Object.create(modules) as Modules;
+  const valid = await evaluate({
+    source: "# Root",
+    options: { ...options, modules: inherited },
+  });
+  expect(valid.error).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
+});
+
 it("resolves SCF-only native imports without enabling the modules registry", async () => {
   const sources = { [childUrl]: "# Child\n\n{label}" };
   const options = {

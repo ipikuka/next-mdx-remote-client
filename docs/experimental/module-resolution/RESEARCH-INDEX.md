@@ -83,3 +83,7 @@ The [current specification](CURRENT-SPEC.md) supersedes contradictory historical
 - [Findings A/B and dependency audit](MR25A-FINDINGS-AND-DEPENDENCY-AUDIT.md).
 - [MR25A.3 dependency consolidation](MR25A3-DEPENDENCY-CONSOLIDATION.md) — type-only changes, lint fixes and packed declaration verification.
 - [MR25A.4 Unified type re-exports](MR25A4-UNIFIED-TYPE-REEXPORTS.md) — removal of the Unified peer dependency and packed declaration verification.
+
+## MR25B.1 — Performance and memory audit
+
+- [Audit report](MR25B1-PERFORMANCE-AUDIT.md) — cold and warm evaluation, SSR, clone attribution, runtime-cache controls, peak RSS and retained provenance table capacity. Reproduction scripts and raw data are under `archive/mr25-probes/mr25b1/`.

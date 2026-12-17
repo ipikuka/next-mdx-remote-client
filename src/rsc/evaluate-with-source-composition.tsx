@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { types } from "node:util";
 import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
 import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
 import { prepare } from "../lib/prepare.js";
@@ -32,7 +33,8 @@ export async function evaluateWithSourceComposition<
     (enableModuleResolution !== true || nativeModuleImportFallback !== false);
   const modules =
     enableModuleResolution === true && options.modules !== undefined ? options.modules : {};
-  const sources = options.sources === undefined ? {} : options.sources;
+  const sourceRegistry = options.sources;
+  const sources = sourceRegistry === undefined ? {} : sourceRegistry;
   let composition: Composition | undefined;
   try {
     if (!isNamespaceObject(sources)) {
@@ -43,8 +45,15 @@ export async function evaluateWithSourceComposition<
         "[module resolution in mdx] Expected a registry of preloaded namespaces",
       );
     }
-    if (enableModuleResolution === true) {
-      // Only enumerate keys, never read registry values.
+    if (
+      enableModuleResolution === true &&
+      sourceRegistry !== undefined &&
+      (types.isProxy(modules) ||
+        types.isProxy(sources) ||
+        Object.getOwnPropertyNames(modules).some((key) => Object.hasOwn(sources, key)))
+    ) {
+      // Retain source-side enumeration for proxies and preserve the original
+      // diagnostic order on conflicts. Neither registry's values are read.
       for (const key of Object.getOwnPropertyNames(sources)) {
         if (Object.hasOwn(modules, key)) {
           throw new Error(
