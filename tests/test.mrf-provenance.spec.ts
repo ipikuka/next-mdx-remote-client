@@ -36,7 +36,11 @@ function program(...body: Program["body"]): Program {
 }
 
 function hast(estree: Program): Root {
-  return { type: "root", children: [], data: { estree } };
+  const data: NonNullable<Root["data"]> & { estree: Program } = {
+    estree,
+  };
+
+  return { type: "root", children: [], data };
 }
 
 describe("module lowering provenance", () => {

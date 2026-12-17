@@ -51,11 +51,16 @@ export async function evaluate<
     // Disabled registrations must still be unwrapped before ordinary compilation.
     // Active CAST routing is owned by the SCF evaluator.
     if (enableSourceComposition !== true) {
-      const routed = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
-      if (routed) {
+      const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
+      const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
+      if (remark || rehype) {
         options = {
           ...options,
-          mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
+          mdxOptions: {
+            ...options.mdxOptions,
+            ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+            ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+          },
         };
       }
     }

@@ -6,6 +6,7 @@
 // @vitest-environment node
 import { createRequire } from "node:module";
 import type { Root } from "mdast";
+import type { Root as HastRoot } from "hast";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Plugin } from "unified";
 import { expect, expectTypeOf, it, vi } from "vitest";
@@ -21,7 +22,7 @@ import {
   type Sources,
 } from "../src/rsc/index.js";
 
-const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0 }));
+const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 }));
 vi.mock("../src/rsc/evaluate-with-module-resolution.js", async (original) => {
   loaded.mrf++;
   return original();
@@ -40,6 +41,10 @@ vi.mock("../src/lib/source-composition/composed-ast.js", async (original) => {
 });
 vi.mock("mdast-util-compose", async (original) => {
   loaded.compose++;
+  return original();
+});
+vi.mock("hast-util-compose", async (original) => {
+  loaded.hast++;
   return original();
 });
 vi.mock("../src/lib/function-cache.js", async (original) => {
@@ -66,7 +71,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   const source = "# Root";
   const plain = await evaluate({ source });
   expect(plain.error).toBeUndefined();
-  expect(loaded).toEqual({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0 });
+  expect(loaded).toEqual({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 });
 
   for (const modules of [undefined, {}]) {
     const result = await evaluate({
@@ -76,7 +81,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
     expect(result.error).toBeUndefined();
     expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
   }
-  expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0, compose: 0 });
+  expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 });
 
   for (const sources of [undefined, {}]) {
     for (const enableModuleResolution of [false, true]) {
@@ -93,7 +98,25 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
     }
   }
-  expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0, compose: 0 });
+  expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0, compose: 0, hast: 0 });
+  const inspectHast: Plugin<[], HastRoot> = () => (tree, file) => {
+    expect(getNodeDocumentId(tree)).toBeUndefined();
+    file.data.summary = "hast analysis";
+  };
+  const hastAnalyzed = await evaluate({
+    source,
+    options: {
+      enableSourceComposition: true,
+      enableComposedAst: true,
+      vfileDataIntoScope: "summary",
+      mdxOptions: { baseUrl, rehypePlugins: [operateOnlyInComposedAst(inspectHast)] },
+    },
+  });
+  expect(hastAnalyzed.error).toBeUndefined();
+  expect(hastAnalyzed.scope.summary).toBe("hast analysis");
+  expect(loaded.cast).toBe(1);
+  expect(loaded.hast).toBe(1);
+  expect(loaded.compose).toBe(0);
   const inspect: Plugin<[], Root> = () => (tree, file) => {
     expect(getNodeDocumentId(tree)).toBeUndefined();
     file.data.summary = "analysis";
@@ -111,6 +134,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   expect(analyzed.scope.summary).toBe("analysis");
   expect(loaded.cast).toBe(1);
   expect(loaded.compose).toBe(1);
+  expect(loaded.hast).toBe(1);
 });
 
 it.each([

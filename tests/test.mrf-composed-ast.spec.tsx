@@ -269,15 +269,17 @@ describe("composed remark plugin configuration", () => {
     }
     await expect(MDXRemote({ source: "# title", options })).rejects.toThrow(message);
     expect(ordinary).not.toHaveBeenCalled();
-    expect(() => operateInComposedAst(wrapped)).toThrow("Expected an unwrapped remark plugin");
+    expect(() => operateInComposedAst(wrapped)).toThrow(
+      "Expected an unwrapped remark or rehype plugin",
+    );
     expect(() => operateInComposedAst(null as never)).toThrow(
-      "Expected an unwrapped remark plugin",
+      "Expected an unwrapped remark or rehype plugin",
     );
     expect(() => operateOnlyInComposedAst(wrapped)).toThrow(
-      "Expected an unwrapped remark plugin",
+      "Expected an unwrapped remark or rehype plugin",
     );
     expect(() => operateOnlyInComposedAst(null as never)).toThrow(
-      "Expected an unwrapped remark plugin",
+      "Expected an unwrapped remark or rehype plugin",
     );
     expectTypeOf<Parameters<typeof operateInComposedAst>["length"]>().toEqualTypeOf<1>();
     expectTypeOf<Parameters<typeof operateOnlyInComposedAst>["length"]>().toEqualTypeOf<1>();
@@ -290,7 +292,7 @@ describe("composed remark plugin configuration", () => {
       options: {
         enableSourceComposition: true,
         enableComposedAst: true,
-        mdxOptions: { rehypePlugins: [wrapped] },
+        mdxOptions: { recmaPlugins: [wrapped] },
       },
     });
     expect(unsupported.error?.message).toContain(

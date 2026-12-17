@@ -6,8 +6,7 @@
 import type { Root as HastRoot, RootContent as HastContent } from "hast";
 import type { Root, RootContent } from "mdast";
 import type {} from "mdast-util-mdx";
-import { cloneMdast, composeMdast, getSourceId } from "mdast-util-compose";
-import type { Plugin, Transformer } from "unified";
+import type { Transformer } from "unified";
 import { transform } from "unified-ast-transform";
 import { VFile } from "vfile";
 
@@ -19,16 +18,18 @@ import { registerNodeDocumentId } from "./node-document-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
 type SyntaxNode = Root | RootContent | HastRoot | HastContent;
-type Document = {
-  source: string;
-  tree: Root;
+type Document<T extends Root | HastRoot> = {
+  tree: T;
   error?: Error;
   defaults: Map<string, string>;
 };
 
 const prefix = "[composed ast in mdx]";
 
-function associate(tree: SyntaxNode, id: string | typeof getSourceId | undefined): void {
+function associate(
+  tree: SyntaxNode,
+  id: string | ((node: SyntaxNode) => string | undefined) | undefined,
+): void {
   if (id === undefined) return;
   const pending = [tree];
   for (let node = pending.pop(); node; node = pending.pop()) {
@@ -38,7 +39,7 @@ function associate(tree: SyntaxNode, id: string | typeof getSourceId | undefined
   }
 }
 
-function documentImports(tree: Root, baseUrl: string | URL | undefined) {
+function documentImports(tree: Root | HastRoot, baseUrl: string | URL | undefined) {
   const defaults = new Map<string, string>();
   for (const node of tree.children) {
     if (node.type !== "mdxjsEsm") continue;
@@ -68,63 +69,154 @@ function documentImports(tree: Root, baseUrl: string | URL | undefined) {
 }
 
 /** Remove ESM from detached analysis snapshots. */
-function stripEsm(tree: Root): void {
-  const pending: (Root | RootContent)[] = [tree];
+function stripEsm(tree: Root | HastRoot): void {
+  const pending: SyntaxNode[] = [tree];
   const seen = new WeakSet<object>();
   for (let node = pending.pop(); node; node = pending.pop()) {
     if (seen.has(node)) continue;
     seen.add(node);
     if (!("children" in node)) continue;
-    const parent: { children: RootContent[] } = node;
+    const parent: { children: (RootContent | HastContent)[] } = node;
     parent.children = parent.children.filter((child) => child.type !== "mdxjsEsm");
     for (const child of parent.children) pending.push(child);
   }
 }
 
-function assemble(root: Document, documents: Map<string, Document>): Root {
-  if (root.error) throw root.error;
-  const sourceDocuments = Object.fromEntries(documents);
-  const sources = Object.fromEntries(
-    Object.entries(sourceDocuments).map(([key, document]): [string, Root] => [
-      key,
-      document.tree,
-    ]),
-  );
-  try {
-    const tree = composeMdast(root.tree, {
-      sources,
-      resolve(node, sourceId) {
-        // The utility supplies only root or registered source keys from this invocation.
-        const document = sourceId === undefined ? root : sourceDocuments[sourceId];
-        if (node.type === "mdxJsxFlowElement" && node.name && node.children.length === 0) {
-          const key = document.defaults.get(node.name);
-          if (key !== undefined) {
-            const child = documents.get(key);
-            if (child) {
-              if (child.error) throw child.error;
-              return key;
+/** Each active AST stage owns its snapshots and runs the same composition lifecycle. */
+function createStage<T extends Root | HastRoot>(
+  utility: {
+    name: "mdast-util-compose" | "hast-util-compose";
+    clone: (tree: T) => T;
+    compose: (
+      tree: T,
+      options: {
+        sources: Readonly<Record<string, T>>;
+        resolve: (
+          node: Readonly<SyntaxNode>,
+          sourceId: string | undefined,
+        ) => string | undefined;
+      },
+    ) => T;
+    getSourceId: (node: SyntaxNode) => string | undefined;
+  },
+  plugins: readonly ComposedRegistration[],
+) {
+  const documents = new Map<string, Document<T>>();
+  let root: Document<T>;
+
+  function capture(
+    file: VFile,
+    baseUrl: string | URL | null | undefined,
+    isRoot: boolean,
+    id: string | undefined,
+  ): (tree: T) => void {
+    return (tree) => {
+      // Record failures, but only report them if this stage actually uses the source.
+      const document: Document<T> = { tree, defaults: new Map() };
+      if (isRoot) root = document;
+      else if (id !== undefined) documents.set(id, document);
+      try {
+        document.tree = utility.clone(tree);
+        document.defaults = documentImports(document.tree, baseUrl ?? undefined);
+        stripEsm(document.tree);
+      } catch (cause) {
+        const canonical = baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;
+        const label = id ?? canonical ?? file.path ?? "the root document";
+        document.error = new Error(
+          `${prefix} Cannot capture ${JSON.stringify(label)}: ${String(cause)}`,
+          { cause },
+        );
+      }
+    };
+  }
+
+  function assemble(): T {
+    if (root.error) throw root.error;
+    const sourceDocuments = Object.fromEntries(documents);
+    const sources = Object.fromEntries(
+      Object.entries(sourceDocuments).map(([key, document]): [string, T] => [
+        key,
+        document.tree,
+      ]),
+    );
+    try {
+      const tree = utility.compose(root.tree, {
+        sources,
+        resolve(node, sourceId) {
+          const document = sourceId === undefined ? root : sourceDocuments[sourceId];
+          if (node.type === "mdxJsxFlowElement" && node.name && node.children.length === 0) {
+            const key = document.defaults.get(node.name);
+            if (key !== undefined) {
+              const child = documents.get(key);
+              if (child) {
+                if (child.error) throw child.error;
+                return key;
+              }
             }
           }
-        }
-        return undefined;
-      },
-    });
-    // Keep the public accessor synchronous without importing the utility on inactive paths.
-    associate(tree, getSourceId);
-    return tree;
-  } catch (cause) {
-    if (cause instanceof Error && cause.message.startsWith("[mdast-util-compose]")) {
-      throw new Error(`${prefix} ${cause.message}`, { cause });
+          return undefined;
+        },
+      });
+      associate(tree, utility.getSourceId);
+      return tree;
+    } catch (cause) {
+      if (cause instanceof Error && cause.message.startsWith(`[${utility.name}]`)) {
+        throw new Error(`${prefix} ${cause.message}`, { cause });
+      }
+      throw cause;
     }
-    throw cause;
   }
+
+  async function run(analysis: VFile): Promise<VFile> {
+    const tree = assemble();
+    const transformers: Transformer<T, T>[] = [];
+    for (const [plugin, ...options] of plugins) {
+      // CAST supports context-independent, same-type transformers only.
+      const initialize = plugin as (...options: unknown[]) => Transformer<T, T> | void;
+      const transformer = initialize(...options);
+      if (typeof transformer === "function") transformers.push(transformer);
+    }
+    const { file } = await transform(tree, analysis, transformers);
+    return file;
+  }
+
+  return { capture, run };
 }
 
-export type Composition = ReturnType<typeof createComposition>;
+export type Composition = Awaited<ReturnType<typeof createComposition>>;
 
-export function createComposition(plugins: readonly ComposedRegistration[]) {
-  const documents = new Map<string, Document>();
-  let root: Document;
+export async function createComposition(
+  remarkPlugins: readonly ComposedRegistration[] | undefined,
+  rehypePlugins: readonly ComposedRegistration[] | undefined,
+) {
+  // A stage that has no composed plugins must not load its composition utility.
+  const remark = remarkPlugins
+    ? await import("mdast-util-compose").then(({ cloneMdast, composeMdast, getSourceId }) =>
+        createStage<Root>(
+          {
+            name: "mdast-util-compose",
+            clone: cloneMdast,
+            compose: composeMdast,
+            getSourceId,
+          },
+          remarkPlugins,
+        ),
+      )
+    : undefined;
+  const rehype = rehypePlugins
+    ? await import("hast-util-compose").then(({ cloneHast, composeHast, getSourceId }) =>
+        createStage<HastRoot>(
+          {
+            name: "hast-util-compose",
+            clone: cloneHast,
+            compose: composeHast,
+            getSourceId,
+          },
+          rehypePlugins,
+        ),
+      )
+    : undefined;
+  let rootSource = "";
 
   function observe(
     file: VFile,
@@ -133,31 +225,12 @@ export function createComposition(plugins: readonly ComposedRegistration[]) {
     sourceKey?: string,
   ): NonNullable<CompileOptions["observers"]> {
     const id = isRoot ? undefined : sourceKey;
-    const document: Document = {
-      source: String(file),
-      tree: { type: "root", children: [] },
-      defaults: new Map(),
-    };
-    if (isRoot) root = document;
-    else if (sourceKey !== undefined) documents.set(sourceKey, document);
+    if (isRoot) rootSource = String(file);
     return {
       beforeRemark: () => (tree) => associate(tree, id),
-      afterRemark: () => (tree) => {
-        try {
-          document.tree = cloneMdast(tree);
-          document.defaults = documentImports(document.tree, baseUrl ?? undefined);
-          stripEsm(document.tree);
-        } catch (cause) {
-          const canonical =
-            baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;
-          const label = id ?? canonical ?? file.path ?? "the root document";
-          document.error = new Error(
-            `${prefix} Cannot capture ${JSON.stringify(label)}: ${String(cause)}`,
-            { cause },
-          );
-        }
-      },
+      afterRemark: remark && (() => remark.capture(file, baseUrl, isRoot, id)),
       beforeRehype: () => (tree) => associate(tree, id),
+      afterRehype: rehype && (() => rehype.capture(file, baseUrl, isRoot, id)),
     };
   }
 
@@ -166,16 +239,9 @@ export function createComposition(plugins: readonly ComposedRegistration[]) {
     scope: Record<string, unknown>,
     selection: VfileDataIntoScope | undefined,
   ): Promise<void> {
-    const tree = assemble(root, documents);
-    const analysis = new VFile({ value: root.source, cwd: file.cwd, path: file.path });
-    const transformers: Transformer<Root, Root>[] = [];
-    for (const [plugin, ...options] of plugins) {
-      // CAST supports context-independent, same-type remark transformers only.
-      const initialize = plugin as OmitThisParameter<Plugin<unknown[], Root, Root>>;
-      const transformer = initialize(...options);
-      if (typeof transformer === "function") transformers.push(transformer);
-    }
-    const { file: output } = await transform(tree, analysis, transformers);
+    let output = new VFile({ value: rootSource, cwd: file.cwd, path: file.path });
+    if (remark) output = await remark.run(output);
+    if (rehype) output = await rehype.run(output);
     const keys = Object.keys(output.data);
     for (const key of keys) file.data[key] = output.data[key];
     for (const message of output.messages) file.messages.push(message);

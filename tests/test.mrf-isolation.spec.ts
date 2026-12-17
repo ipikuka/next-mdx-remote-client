@@ -159,7 +159,7 @@ function walkImports(entry: string, browser: boolean) {
       if (browser) {
         expect(isBuiltin(specifier), `${file} -> ${specifier}`).toBe(false);
         expect(specifier).not.toMatch(
-          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|mdast-util-compose|unified-ast-transform|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
+          /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|mdast-util-compose|hast-util-compose|unified-ast-transform|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
         );
       }
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));
@@ -225,11 +225,22 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
     for (const file of walkImports(entry, false)) {
       const imports = importsFrom(readFileSync(file, "utf8"));
       expect(imports, file).not.toContain("mdast-util-compose");
+      expect(imports, file).not.toContain("hast-util-compose");
       expect(imports, file).not.toContain("unified-ast-transform");
     }
   }
   const engine = readFileSync(resolve(dist, "lib/source-composition/composed-ast.js"), "utf8");
   expect(importsFrom(engine)).toContain("mdast-util-compose");
+  expect(importsFrom(engine)).toContain("hast-util-compose");
+  const staticImports = ts
+    .createSourceFile("engine.js", engine, ts.ScriptTarget.ESNext)
+    .statements.flatMap((node) =>
+      ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+        ? [node.moduleSpecifier.text]
+        : [],
+    );
+  expect(staticImports).not.toContain("mdast-util-compose");
+  expect(staticImports).not.toContain("hast-util-compose");
   expect(importsFrom(engine)).toContain("unified-ast-transform");
   expect(importsFrom(engine)).not.toContain("unified");
 });

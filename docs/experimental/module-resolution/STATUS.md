@@ -466,3 +466,8 @@ The maintainer approved the [revised MRF / SCF / CAST contract](MRF-SCF-CAST-ARC
 - MR23 implements the accepted container/layout decisions and sequential processor-free composed transformer execution. It updates the current contract and documentation. Full local regression checks remain pending; no claim of completed build or coverage is made. Performance/memory audit is deferred until after MR24.
 
 See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, limitations and verification instructions.
+
+## MR24 — Composed HAST
+
+- Maintainer confirmed MR23 local checks. MR24 implements composed HAST alongside composed mdast without new public options or wrappers. Each stage captures its own final ordinary AST; only its effective registrations load its composition utility. Both stages share a root-facing analysis VFile in remark-then-rehype order. No cross-stage reconciliation or composed ESTree.
+- [MR24 implementation report](MR24-IMPLEMENTATION-REPORT.md) records changes and actual verification; full local regression validation and MR25 performance/consumer checks remain pending.

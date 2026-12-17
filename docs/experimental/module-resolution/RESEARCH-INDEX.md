@@ -73,3 +73,7 @@ For later compatibility questions, prefer the installed compiler, plugin and bun
 - [MR23 consolidation](MR23-IMPLEMENTATION-REPORT.md) — layout/container policy, transformer execution, current local validation gates.
 
 The [current specification](CURRENT-SPEC.md) supersedes contradictory historical decisions. Performance and bundle measurements are deferred until after MR24.
+
+## MR24 — Composed HAST
+
+- [MR24 implementation report](MR24-IMPLEMENTATION-REPORT.md) — stage-local HAST composition, activation, identity and shared VFile execution.

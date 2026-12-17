@@ -264,7 +264,7 @@ Pass the resulting `sources` with `enableSourceComposition: true`. If also suppl
 
 The composed tree is a **mutable static content-analysis AST**, not the render AST. SCF does not need CAST to render raw source components. Enable CAST only when you need analysis over the composed document: a table of contents, reading time, search indexing or other metadata.
 
-### Register remark plugins
+### Register remark and rehype plugins
 
 ```ts
 import {
@@ -284,7 +284,7 @@ Use the normal Unified tuple syntax to pass plugin options. Ordinary compilation
 
 - Wrapped registrations are initialized without a processor, in their original order, with their own tuple arguments. A registration returning no transformer is ignored. Nested presets contribute their wrapped plugins, not their settings.
 - Each occurrence is independent: a tuple with `false` as its first option skips that occurrence only, and `true` is normalized to `undefined`. Repeated registrations execute repeatedly; no composed deduplication, option merging or inherited options from previous registrations. Option objects are passed by reference, not cloned; ordinary compilation may mutate shared option objects before CAST initializes them.
-- CAST accepts processor-independent plugins returning same-type remark transformers. Plugins requiring `this` (including `this.data("settings")`), parser/compiler setup, or processor-specific state are not supported in the composed phase. Use them as ordinary plugins instead.
+- CAST accepts processor-independent plugins returning same-type remark or rehype transformers. Plugins requiring `this` (including `this.data("settings")`), parser/compiler setup, or processor-specific state are not supported in the composed phase. Use them as ordinary plugins instead.
 - `unified-ast-transform` executes the resulting transformers sequentially, with synchronous, Promise-based and callback-based completion. Each transformer receives the current tree and VFile, including replacements from earlier transformers. No Unified processor is created for CAST.
 
 A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires both `enableSourceComposition: true` and `enableComposedAst: true`. If no enabled wrapped registrations exist, the CAST engine is not loaded.
@@ -328,17 +328,57 @@ const result = await evaluate({
 if (result.error) throw result.error;
 ```
 
-With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
+With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast or hast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
 
-After ordinary compilation and child module execution, NMRC runs the composed transformers on the assembled mdast and a fresh analysis VFile. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A plugin failure prevents metadata commit; assignment-time setter failures remain nontransactional.
+After ordinary compilation and child module execution, NMRC runs the enabled composed transformers on their stage-specific assembled trees and a fresh analysis VFile. Composed remark runs before composed rehype when both are enabled. The final VFile (including any replacement) from composed remark is the input VFile to composed rehype. Composed mdast mutations do not feed composed HAST. Only the final VFile is committed; a replacement may discard earlier metadata or messages. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A failure in either composed stage prevents metadata commit; assignment-time setter failures remain nontransactional.
+
+### Analyze the composed HAST
+
+The existing wrappers also work in `rehypePlugins`. For example, collect the IDs assigned by ordinary rehype plugins without regenerating them:
+
+```tsx
+import type { Root } from "hast";
+import type { Plugin } from "unified";
+import { visit } from "unist-util-visit";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+
+const collectHeadingIds: Plugin<[], Root> = () => (tree, file) => {
+  const ids: string[] = [];
+  visit(tree, "element", (node) => {
+    if (/^h[1-6]$/.test(node.tagName) && typeof node.properties.id === "string") {
+      ids.push(node.properties.id);
+    }
+  });
+  file.data.headingIds = ids;
+};
+
+const result = await evaluate({
+  source,
+  options: {
+    enableSourceComposition: true,
+    enableComposedAst: true,
+    sources,
+    mdxOptions: {
+      baseUrl: "https://example.com/content/articles/article-1.mdx",
+      rehypePlugins: [
+        [rehypeFlexibleSlug, { prefix: getPrefix }],
+        operateOnlyInComposedAst(collectHeadingIds),
+      ],
+    },
+    vfileDataIntoScope: "headingIds",
+  },
+});
+```
+
+This example uses the `evaluate`, `getPrefix` and wrapper imports from the preceding example and the optional `unist-util-visit` package. The composed HAST is assembled directly from each prepared document's final ordinary HAST, never by converting composed mdast. Only the stages with effective wrapped registrations capture snapshots and load their composition utility. Ordinary identity registration remains available in both stages whenever CAST is effectively active. Repeated heading IDs are preserved, not deduplicated or rewritten.
 
 ### Static analysis limits
 
 - Eligible direct default flow JSX uses of registered raw sources expand in JSX order, including repeated and nested occurrences and props without authored body children. Props and expressions are not evaluated.
-- The final ordinary remark tree (after the configured remark plugins and any enabled internal ESM removal) is authoritative. Source mapping uses its default imports and JSX names, not position offsets or later compiler-generated JavaScript. Inserted, reordered and repeated eligible occurrences follow that tree's order.
+- For composed mdast, the final ordinary remark tree (after the configured remark plugins and any enabled internal ESM removal) is authoritative. For composed HAST, the final ordinary rehype tree (after configured rehype plugins) is authoritative, including heading IDs and other ordinary rehype changes. Source mapping uses its default imports and JSX names, not position offsets or later compiler-generated JavaScript. Inserted, reordered and repeated eligible occurrences follow that tree's order.
 - Named/namespace usages, precompiled/native components, runtime expressions, inline JSX and JSX with authored body children are not themselves expanded. All AST children are traversed, including children of HTML elements, fragments, custom components and raw components with authored bodies. A root or raw source layout does not prevent composition. No layout or children runtime behavior is simulated. Only raw documents actually prepared during ordinary compilation and dependency execution are available for expansion; CAST does not compile or execute an additional source when a later plugin removes its import. A use whose source has no prepared snapshot stays opaque.
-- Rehype and recma transformations do not invalidate or reconcile the captured mdast. The composed analysis is not a prediction of the final rendered output. Plugin order, cross-stage compatibility and the consistency of derived metadata are the application's responsibility. CAST currently supports remark plugins only; composed HAST is a separate future feature.
-- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` (1.1.0) for detached mdast snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards. The utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
+- Rehype and recma transformations do not invalidate or reconcile the captured mdast. The composed analysis is not a prediction of the final rendered output. Plugin order, cross-stage compatibility and the consistency of derived metadata are the application's responsibility. Recma transformations likewise do not invalidate the captured HAST. Composed ESTree is not supported.
+- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` (1.1.0) and `hast-util-compose` (1.0.0) for detached snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards in their respective stages. Each utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
 - Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
 
 ## Feature boundaries

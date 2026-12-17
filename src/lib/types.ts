@@ -40,8 +40,9 @@ export type PrepareResult<TFrontmatter = Record<string, unknown>> = {
 export type CompileOptions = {
   observers?: {
     beforeRemark: Plugin<[], MdastRoot>;
-    afterRemark: Plugin<[], MdastRoot>;
+    afterRemark?: Plugin<[], MdastRoot>;
     beforeRehype: Plugin<[], HastRoot>;
+    afterRehype?: Plugin<[], HastRoot>;
   };
   /**
    * These options are passed to the MDX compiler.

@@ -20,16 +20,18 @@ function wrap<Parameters extends unknown[], Result extends ReturnType<Attacher>>
   onlyComposed: boolean,
 ): (this: Processor, ...parameters: Parameters) => Result {
   if (typeof plugin !== "function" || registrations?.has(plugin)) {
-    throw new TypeError("[composed ast in mdx] Expected an unwrapped remark plugin.");
+    throw new TypeError("[composed ast in mdx] Expected an unwrapped remark or rehype plugin.");
   }
   function marker(): never {
-    throw new Error("[composed ast in mdx] Configure CAST wrappers in RSC remarkPlugins.");
+    throw new Error(
+      "[composed ast in mdx] Configure CAST wrappers in RSC remarkPlugins or rehypePlugins.",
+    );
   }
   (registrations ??= new WeakMap()).set(marker, { plugin, onlyComposed });
   return marker;
 }
 
-/** Runs a remark plugin in ordinary documents and in the composed analysis tree. */
+/** Runs a remark or rehype plugin in ordinary documents and in the composed analysis tree. */
 export function operateInComposedAst<
   Parameters extends unknown[],
   Result extends ReturnType<Attacher>,
@@ -37,7 +39,7 @@ export function operateInComposedAst<
   return wrap(plugin, false);
 }
 
-/** Runs a remark plugin only in the composed analysis tree. */
+/** Runs a remark or rehype plugin only in the composed analysis tree. */
 export function operateOnlyInComposedAst<
   Parameters extends unknown[],
   Result extends ReturnType<Attacher>,
@@ -83,12 +85,12 @@ export function routeComposedPlugins(
   }
 
   const composed: ComposedRegistration[] = [];
-  const remarkPlugins = ordinary(plugins, composed);
-  if (!composed.length) return { remarkPlugins };
+  const ordinaryPlugins = ordinary(plugins, composed);
+  if (!composed.length) return { ordinaryPlugins };
   if (enabled !== true) {
     throw new Error(
       "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
     );
   }
-  return { remarkPlugins, composed };
+  return { ordinaryPlugins, composed };
 }

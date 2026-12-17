@@ -48,7 +48,7 @@ function composeCompileOptions(
 
   if (observers) {
     remarkPlugins.unshift(observers.beforeRemark);
-    remarkPlugins.push(observers.afterRemark);
+    if (observers.afterRemark) remarkPlugins.push(observers.afterRemark);
   }
 
   const compilerOptions: CompileMDXOptions = {
@@ -64,6 +64,7 @@ function composeCompileOptions(
     rehypePlugins: [
       ...(observers ? [observers.beforeRehype] : []),
       ...(compilerOptions.rehypePlugins ?? []),
+      ...(observers?.afterRehype ? [observers.afterRehype] : []),
       [rehypeModuleProvenance, state],
     ],
     recmaPlugins: [

@@ -98,18 +98,18 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 
 ## MR20–MR26 — CAST consolidation and release
 
-| Stage   | Deliverable                                               | Status / gate                                                          |
-| ------- | --------------------------------------------------------- | ---------------------------------------------------------------------- |
-| MR20    | Standalone mdast composition and root identity            | Integrated; superseded by MR21–22                                      |
-| MR21    | Delegate snapshot cloning and safeguards                  | Maintainer reported all local checks passed                            |
-| MR22    | Final mdast authority, remove cross-stage reconciliation  | Maintainer accepted; formatting fixes local                            |
-| MR23A   | Source architecture audit                                 | Complete                                                               |
-| MR23B–C | Remove container whitelist and layout exclusion           | Implemented in MR23 candidate                                          |
-| MR23D   | Processor-free transformer execution                      | Implemented; install `unified-ast-transform@1.0.0` and run local gates |
-| MR23E   | Current documentation and contract consolidation          | Candidate updated                                                      |
-| MR23F   | Full regression and dependency isolation                  | Local build, typecheck, 100% coverage, lint, React 18/19 required      |
-| MR24    | Composed HAST with `hast-util-compose`                    | Separate design and implementation after MR23 acceptance               |
-| MR25    | Performance/memory audit and Next.js consumer integration | Deferred until after MR24; packed Turbopack and Webpack tests          |
-| MR26    | Release preparation                                       | Maintainer approval, versioning and publishing                         |
+| Stage   | Deliverable                                               | Status / gate                                                      |
+| ------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| MR20    | Standalone mdast composition and root identity            | Integrated; superseded by MR21–22                                  |
+| MR21    | Delegate snapshot cloning and safeguards                  | Maintainer reported all local checks passed                        |
+| MR22    | Final mdast authority, remove cross-stage reconciliation  | Maintainer accepted; formatting fixes local                        |
+| MR23A   | Source architecture audit                                 | Complete                                                           |
+| MR23B–C | Remove container whitelist and layout exclusion           | Implemented in MR23 candidate                                      |
+| MR23D   | Processor-free transformer execution                      | Maintainer confirmed local checks                                  |
+| MR23E   | Current documentation and contract consolidation          | Complete                                                           |
+| MR23F   | Full regression and dependency isolation                  | Maintainer confirmed all checks passed                             |
+| MR24    | Composed HAST with `hast-util-compose`                    | Implemented in MR24 candidate; local regression validation pending |
+| MR25    | Performance/memory audit and Next.js consumer integration | Deferred until after MR24; packed Turbopack and Webpack tests      |
+| MR26    | Release preparation                                       | Maintainer approval, versioning and publishing                     |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).

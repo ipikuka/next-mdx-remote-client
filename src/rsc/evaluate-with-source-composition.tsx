@@ -53,18 +53,26 @@ export async function evaluateWithSourceComposition<
         }
       }
     }
-    const routed = routeComposedPlugins(
+    const remark = routeComposedPlugins(
       options.mdxOptions?.remarkPlugins,
       options.enableComposedAst,
     );
-    if (routed) {
+    const rehype = routeComposedPlugins(
+      options.mdxOptions?.rehypePlugins,
+      options.enableComposedAst,
+    );
+    if (remark || rehype) {
       options = {
         ...options,
-        mdxOptions: { ...options.mdxOptions, remarkPlugins: routed.remarkPlugins },
+        mdxOptions: {
+          ...options.mdxOptions,
+          ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+          ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+        },
       };
-      if (routed.composed) {
+      if (remark?.composed || rehype?.composed) {
         const { createComposition } = await import("../lib/source-composition/composed-ast.js");
-        composition = createComposition(routed.composed);
+        composition = await createComposition(remark?.composed, rehype?.composed);
       }
     }
   } catch (error) {
