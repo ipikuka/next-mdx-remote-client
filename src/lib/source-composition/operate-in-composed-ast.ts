@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import type { Pluggable, PluggableList, Transformer } from "unified";
+import type { Pluggable, PluggableList, Transformer } from "unified-ast-transform";
 
 type Attacher = Extract<Pluggable, (...parameters: never[]) => unknown>;
 
@@ -59,7 +59,10 @@ export function operateOnlyInComposedAst<P extends Attacher>(plugin: SameTreeAtt
 export function routeComposedPlugins(
   plugins: PluggableList | null | undefined,
   enabled: boolean | undefined,
-) {
+):
+  | { ordinaryPlugins: PluggableList; composed?: undefined }
+  | { ordinaryPlugins: PluggableList; composed: ComposedRegistration[] }
+  | undefined {
   if (!registrations || !plugins) return;
   const markers = registrations;
   if (!plugins.some(containsMarker)) return;

@@ -77,3 +77,9 @@ The [current specification](CURRENT-SPEC.md) supersedes contradictory historical
 ## MR24 — Composed HAST
 
 - [MR24 implementation report](MR24-IMPLEMENTATION-REPORT.md) — stage-local HAST composition, activation, identity and shared VFile execution.
+
+## MR25A — Findings and dependency consolidation
+
+- [Findings A/B and dependency audit](MR25A-FINDINGS-AND-DEPENDENCY-AUDIT.md).
+- [MR25A.3 dependency consolidation](MR25A3-DEPENDENCY-CONSOLIDATION.md) — type-only changes, lint fixes and packed declaration verification.
+- [MR25A.4 Unified type re-exports](MR25A4-UNIFIED-TYPE-REEXPORTS.md) — removal of the Unified peer dependency and packed declaration verification.

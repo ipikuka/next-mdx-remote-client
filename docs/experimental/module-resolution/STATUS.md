@@ -463,11 +463,18 @@ The maintainer approved the [revised MRF / SCF / CAST contract](MRF-SCF-CAST-ARC
 - MR20 integrated `mdast-util-compose@1.0.0` and made root node identity undefined.
 - MR21 delegated snapshot cloning and safeguards to `mdast-util-compose@1.1.0`. The maintainer reported all checks passed after correcting the typed mock in `test.scf-format.spec.tsx`.
 - MR22 removed CAST cross-stage verification and established final mdast authority. The maintainer accepted the change after local formatting corrections. MRF executable provenance and ordinary identity registration remain intact.
-- MR23 implements the accepted container/layout decisions and sequential processor-free composed transformer execution. It updates the current contract and documentation. Full local regression checks remain pending; no claim of completed build or coverage is made. Performance/memory audit is deferred until after MR24.
+- MR23 implements the accepted container/layout decisions and sequential processor-free composed transformer execution. It updates the current contract and documentation. The maintainer subsequently confirmed the MR23 local regression checks. Performance/memory audit is deferred until after MR24.
 
 See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, limitations and verification instructions.
 
 ## MR24 — Composed HAST
 
 - Maintainer confirmed MR23 local checks. MR24 implements composed HAST alongside composed mdast without new public options or wrappers. Each stage captures its own final ordinary AST; only its effective registrations load its composition utility. Both stages share a root-facing analysis VFile in remark-then-rehype order. No cross-stage reconciliation or composed ESTree.
-- [MR24 implementation report](MR24-IMPLEMENTATION-REPORT.md) records changes and actual verification; full local regression validation and MR25 performance/consumer checks remain pending.
+- [MR24 implementation report](MR24-IMPLEMENTATION-REPORT.md) records changes and actual verification. The maintainer confirmed the local MR24 checks after correcting the provenance fixture type. MR25 performance/consumer checks remain pending.
+
+## MR25A — Findings and dependency consolidation
+
+- MR25A.1 addresses findings A/B: lowercase JSX source mapping and same-tree transformer contracts. See [the findings report](MR25A-FINDINGS-AND-DEPENDENCY-AUDIT.md).
+- MR25A.3 removes Unified from regular dependencies, declares it as a peer and a development dependency, reuses the AST type exports from the composition utilities, and resolves the four type-only unused-value lint errors. No separate composition package or runtime/public API change.
+- [MR25A.3 report](MR25A3-DEPENDENCY-CONSOLIDATION.md) records the validation, including packed type resolution and the upstream no-hoist limitation. The maintainer confirmed the local MR25A.3 checks.
+- MR25A.4 uses the type re-exports from the published `unified-ast-transform@1.1.0`, removes Unified from peer dependencies and retains it only for development. Preserve the plugin type contracts and runtime output. See [MR25A.4 report](MR25A4-UNIFIED-TYPE-REEXPORTS.md) for validation and the local lockfile update.

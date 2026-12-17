@@ -8,9 +8,9 @@ import type {
   RunOptions as OriginalRunOptions,
 } from "@mdx-js/mdx";
 import type { Compatible, VFile } from "vfile";
-import type { Root as HastRoot } from "hast";
-import type { Root as MdastRoot } from "mdast";
-import type { Plugin } from "unified";
+import type { Root as HastRoot } from "hast-util-compose";
+import type { Root as MdastRoot } from "mdast-util-compose";
+import type { Plugin } from "unified-ast-transform";
 
 import type { MDXContent } from "./mdx-types.js";
 import type { Modules } from "./module-resolution/module-registry.js";

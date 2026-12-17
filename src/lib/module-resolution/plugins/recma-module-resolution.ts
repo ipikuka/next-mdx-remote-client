@@ -20,7 +20,7 @@ import type {
   Program,
   VariableDeclarator,
 } from "estree-jsx";
-import type { Transformer } from "unified";
+import type { Transformer } from "unified-ast-transform";
 
 import type { ModuleCompilation } from "../compile-with-module-resolution.js";
 import { resolveStaticSpecifier } from "../module-specifier.js";

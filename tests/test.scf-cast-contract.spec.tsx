@@ -106,46 +106,36 @@ describe("CAST stage contracts", () => {
     const mutation = () => (tree: MdastRoot) => {
       tree.children = [];
     };
-    const convert: Plugin<[], MdastRoot, HastRoot> = () => () => ({
-      type: "root",
-      children: [],
-    });
-    const reverse: Plugin<[], HastRoot, MdastRoot> = () => () => ({
-      type: "root",
-      children: [],
-    });
-    const asyncConvert =
-      () =>
-      async (tree: MdastRoot): Promise<HastRoot> => ({
-        type: tree.type,
-        children: [],
-      });
-    const callbackConvert =
-      () => (tree: MdastRoot, file: VFile, next: TransformCallback<HastRoot>) => {
-        next(undefined, { type: tree.type, children: [] }, file);
-      };
+    type Convert = Plugin<[], MdastRoot, HastRoot>;
+    type Reverse = Plugin<[], HastRoot, MdastRoot>;
+    type AsyncConvert = () => (tree: MdastRoot) => Promise<HastRoot>;
+    type CallbackConvert = () => (
+      tree: MdastRoot,
+      file: VFile,
+      next: TransformCallback<HastRoot>,
+    ) => void;
 
     expectTypeOf(operateInComposedAst(remark)).toEqualTypeOf<typeof remark>();
     expectTypeOf(operateOnlyInComposedAst(rehype)).toEqualTypeOf<typeof rehype>();
     expectTypeOf(operateOnlyInComposedAst(mutation)).returns.toEqualTypeOf<
       ReturnType<typeof mutation>
     >();
-    expectTypeOf(operateInComposedAst<typeof convert>)
+    expectTypeOf(operateInComposedAst<Convert>)
       .parameter(0)
       .toBeNever();
-    expectTypeOf(operateOnlyInComposedAst<typeof convert>)
+    expectTypeOf(operateOnlyInComposedAst<Convert>)
       .parameter(0)
       .toBeNever();
-    expectTypeOf(operateInComposedAst<typeof reverse>)
+    expectTypeOf(operateInComposedAst<Reverse>)
       .parameter(0)
       .toBeNever();
-    expectTypeOf(operateOnlyInComposedAst<typeof reverse>)
+    expectTypeOf(operateOnlyInComposedAst<Reverse>)
       .parameter(0)
       .toBeNever();
-    expectTypeOf(operateInComposedAst<typeof asyncConvert>)
+    expectTypeOf(operateInComposedAst<AsyncConvert>)
       .parameter(0)
       .toBeNever();
-    expectTypeOf(operateOnlyInComposedAst<typeof callbackConvert>)
+    expectTypeOf(operateOnlyInComposedAst<CallbackConvert>)
       .parameter(0)
       .toBeNever();
   });

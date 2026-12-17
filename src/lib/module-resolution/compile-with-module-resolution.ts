@@ -5,7 +5,7 @@
 
 import { compile as compileMDX, type CompileOptions as CompileMDXOptions } from "@mdx-js/mdx";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
-import type { PluggableList } from "unified";
+import type { PluggableList } from "unified-ast-transform";
 import type { VFile } from "vfile";
 
 import {

@@ -5,7 +5,7 @@
 
 import type { CompileOptions } from "@mdx-js/mdx";
 import type { AwaitExpression, ImportExpression, Literal, Node, Program } from "estree-jsx";
-import type { Transformer } from "unified";
+import type { Transformer } from "unified-ast-transform";
 
 import type { ModuleCompilation } from "../compile-with-module-resolution.js";
 import {

@@ -4,8 +4,8 @@
  */
 
 import type { Literal, Node, SourceLocation } from "estree-jsx";
-import type { Root } from "hast";
-import type { Transformer } from "unified";
+import type { Root } from "hast-util-compose";
+import type { Transformer } from "unified-ast-transform";
 
 import type { ModuleCompilation } from "../compile-with-module-resolution.js";
 import { exportName, unsupported, visit } from "./mdx-module-ast.js";

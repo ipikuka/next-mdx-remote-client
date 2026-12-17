@@ -98,18 +98,21 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 
 ## MR20–MR26 — CAST consolidation and release
 
-| Stage   | Deliverable                                               | Status / gate                                                      |
-| ------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
-| MR20    | Standalone mdast composition and root identity            | Integrated; superseded by MR21–22                                  |
-| MR21    | Delegate snapshot cloning and safeguards                  | Maintainer reported all local checks passed                        |
-| MR22    | Final mdast authority, remove cross-stage reconciliation  | Maintainer accepted; formatting fixes local                        |
-| MR23A   | Source architecture audit                                 | Complete                                                           |
-| MR23B–C | Remove container whitelist and layout exclusion           | Implemented in MR23 candidate                                      |
-| MR23D   | Processor-free transformer execution                      | Maintainer confirmed local checks                                  |
-| MR23E   | Current documentation and contract consolidation          | Complete                                                           |
-| MR23F   | Full regression and dependency isolation                  | Maintainer confirmed all checks passed                             |
-| MR24    | Composed HAST with `hast-util-compose`                    | Implemented in MR24 candidate; local regression validation pending |
-| MR25    | Performance/memory audit and Next.js consumer integration | Deferred until after MR24; packed Turbopack and Webpack tests      |
-| MR26    | Release preparation                                       | Maintainer approval, versioning and publishing                     |
+| Stage   | Deliverable                                                           | Status / gate                                  |
+| ------- | --------------------------------------------------------------------- | ---------------------------------------------- |
+| MR20    | Standalone mdast composition and root identity                        | Integrated; superseded by MR21–22              |
+| MR21    | Delegate snapshot cloning and safeguards                              | Maintainer reported all local checks passed    |
+| MR22    | Final mdast authority, remove cross-stage reconciliation              | Maintainer accepted; formatting fixes local    |
+| MR23A   | Source architecture audit                                             | Complete                                       |
+| MR23B–C | Remove container whitelist and layout exclusion                       | Implemented in MR23 candidate                  |
+| MR23D   | Processor-free transformer execution                                  | Maintainer confirmed local checks              |
+| MR23E   | Current documentation and contract consolidation                      | Complete                                       |
+| MR23F   | Full regression and dependency isolation                              | Maintainer confirmed all checks passed         |
+| MR24    | Composed HAST with `hast-util-compose`                                | Maintainer confirmed local checks              |
+| MR25A.1 | Findings A/B and dependency review                                    | Implemented                                    |
+| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes | Maintainer confirmed local checks              |
+| MR25A.4 | Remove Unified peer dependency via published type re-exports          | Implemented; maintainer validation pending     |
+| MR25B   | Performance/memory audit and Next.js consumer integration             | Pending; packed Turbopack and Webpack tests    |
+| MR26    | Release preparation                                                   | Maintainer approval, versioning and publishing |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).

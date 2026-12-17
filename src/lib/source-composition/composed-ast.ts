@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import type { Root as HastRoot, RootContent as HastContent } from "hast";
-import type { Root, RootContent } from "mdast";
+import type { Root as HastRoot } from "hast-util-compose";
+import type { Root } from "mdast-util-compose";
 import type {} from "mdast-util-mdx";
-import type { Transformer } from "unified";
-import { transform } from "unified-ast-transform";
+import { transform, type Transformer } from "unified-ast-transform";
 import { VFile } from "vfile";
 
 import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
@@ -17,6 +16,8 @@ import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import { registerNodeDocumentId } from "./node-document-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
+type RootContent = Root["children"][number];
+type HastContent = HastRoot["children"][number];
 type SyntaxNode = Root | RootContent | HastRoot | HastContent;
 type Document<T extends Root | HastRoot> = {
   tree: T;
