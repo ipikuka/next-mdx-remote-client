@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import type { Pluggable, PluggableList, Processor } from "unified";
+import type { Pluggable, PluggableList, Transformer } from "unified";
 
 type Attacher = Extract<Pluggable, (...parameters: never[]) => unknown>;
 
@@ -15,10 +15,25 @@ function isTuple(entry: Pluggable): entry is [Attacher, ...unknown[]] {
   return Array.isArray(entry);
 }
 
-function wrap<Parameters extends unknown[], Result extends ReturnType<Attacher>>(
-  plugin: (this: Processor, ...parameters: Parameters) => Result,
+// Check each returned transformer against its declared input, including callback outputs.
+// Void-only attachers and functions without a declared tree parameter have no input type to check.
+type SameTreeResult<Result> = Result extends (...parameters: infer Args) => unknown
+  ? Args extends []
+    ? Result
+    : NonNullable<Args[0]> extends Parameters<Transformer>[0]
+      ? Result extends Transformer<NonNullable<Args[0]>, NonNullable<Args[0]>>
+        ? Result
+        : never
+      : never
+  : Result;
+
+type SameTreeAttacher<P extends Attacher> = P &
+  ([ReturnType<NoInfer<P>>] extends [SameTreeResult<ReturnType<NoInfer<P>>>] ? unknown : never);
+
+function wrap<P extends Attacher>(
+  plugin: P,
   onlyComposed: boolean,
-): (this: Processor, ...parameters: Parameters) => Result {
+): (this: ThisParameterType<P>, ...parameters: Parameters<P>) => ReturnType<P> {
   if (typeof plugin !== "function" || registrations?.has(plugin)) {
     throw new TypeError("[composed ast in mdx] Expected an unwrapped remark or rehype plugin.");
   }
@@ -32,19 +47,13 @@ function wrap<Parameters extends unknown[], Result extends ReturnType<Attacher>>
 }
 
 /** Runs a remark or rehype plugin in ordinary documents and in the composed analysis tree. */
-export function operateInComposedAst<
-  Parameters extends unknown[],
-  Result extends ReturnType<Attacher>,
->(plugin: (this: Processor, ...parameters: Parameters) => Result) {
-  return wrap(plugin, false);
+export function operateInComposedAst<P extends Attacher>(plugin: SameTreeAttacher<P>) {
+  return wrap<P>(plugin, false);
 }
 
 /** Runs a remark or rehype plugin only in the composed analysis tree. */
-export function operateOnlyInComposedAst<
-  Parameters extends unknown[],
-  Result extends ReturnType<Attacher>,
->(plugin: (this: Processor, ...parameters: Parameters) => Result) {
-  return wrap(plugin, true);
+export function operateOnlyInComposedAst<P extends Attacher>(plugin: SameTreeAttacher<P>) {
+  return wrap<P>(plugin, true);
 }
 
 export function routeComposedPlugins(

@@ -144,7 +144,12 @@ function createStage<T extends Root | HastRoot>(
         sources,
         resolve(node, sourceId) {
           const document = sourceId === undefined ? root : sourceDocuments[sourceId];
-          if (node.type === "mdxJsxFlowElement" && node.name && node.children.length === 0) {
+          if (
+            node.type === "mdxJsxFlowElement" &&
+            node.name &&
+            !/^[a-z]/.test(node.name) &&
+            node.children.length === 0
+          ) {
             const key = document.defaults.get(node.name);
             if (key !== undefined) {
               const child = documents.get(key);
