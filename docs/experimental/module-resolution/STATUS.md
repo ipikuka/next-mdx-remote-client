@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: SICF Core implementation candidate; production-code quality gates are green in the isolated Node 24/React 19 workspace.** Maintainer application/acceptance and packaged Next.js consumer validation remain pending. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md).
+**Current milestone: SICF readable occurrence identities; production-code quality gates are green in the isolated Node 24/React 19 workspace.** The maintainer accepted the original SICF Core. SICF CAST implementation follows review of this revision; packaged Next.js consumer and performance audits are deferred. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for the original Core candidate.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -492,4 +492,12 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - Maintainer accepted the research direction and initial module/zone/limit contracts. Implemented the independent RSC evaluator, private generated bindings, ordinary node/VFile zones and opt-in routing. Existing SCF/CAST and MRF implementation files are unchanged.
 - Node 24.24.0 / React 19.3.1 / MDX 3.1.1: 44 files, 541/541 tests passed; 100% V8 statements, branches, functions and lines; 100% type coverage (5748/5748); strict project TypeScript and ESLint passed.
 - Actual locally packed package passed Node SSR with real rehype-flexible-slug, native import fallback, nested diamond zones, and strict packed NodeNext/bundler type checks. No new dependency or package version change; no publication.
-- Next: maintainer local validation and acceptance, followed by packaged Next.js Turbopack/Webpack and practical performance audit. SICF CAST is outside this milestone.
+- Maintainer accepted the original Core. The next milestone refines zone names before SICF CAST.
+
+## SICF readable occurrence identities
+
+- Source names replace numeric hierarchy paths: `note`, `note-1`, `note-2`. Allocation is evaluation-local, globally unique, and shared by nested and root-level occurrences; canonical identity and immutable parent links are unchanged.
+- Reached zoned sources compile in final HAST depth-first order, but namespace execution retains the original static dependency order. Compile-time plugin/getter timing and compilation-failure precedence can differ from the original Core; no extra MDX compilations or runtime ID rewriting. Module-only dependencies compile lazily at execution time.
+- Node 24.24.0 / React 19.3.1 / MDX 3.1.1: 44 files, 543/543 tests passed, including 30 SICF tests; V8 coverage 100% in all four categories; type coverage 5852/5852 (100%); strict TypeScript and ESLint passed. Actual Node SSR using the real rehype-flexible-slug source produced sequential unique Note IDs in a repeated/nested fixture with reversed imports.
+- No changes to SCF, its CAST, the MRF implementation or package dependencies/version. The CAST comparison is recorded in the roadmap for inclusion in the public guide when SICF CAST ships.
+- Next: maintainer review, SICF CAST implementation, regression/package verification, beta.6, then consumer audit. SICF performance audit remains deferred.

@@ -14,6 +14,40 @@ export interface SourceZone {
   readonly parent?: SourceZone;
 }
 
+/** A readable basename, independent of the import binding and canonical identity. */
+function zoneBase(sourceId: string): string {
+  const path = URL.canParse(sourceId) ? new URL(sourceId).pathname : sourceId;
+  let name = path.split("/").filter(Boolean).at(-1) ?? "";
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // A bare registry key or URL path can contain a literal malformed escape.
+  }
+  return (
+    name
+      .replace(/\.mdx?$/i, "")
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-")
+      .replace(/^-+|-+$/g, "") || "source"
+  );
+}
+
+/** Allocate unique, readable zone identities for one evaluation. */
+export function createSourceZoneAllocator() {
+  const used = new Set<string>();
+  const counts = new Map<string, number>();
+  return (sourceId: string, parent: SourceZone | undefined): SourceZone => {
+    const base = zoneBase(sourceId);
+    let count = counts.get(base) ?? 0;
+    let occurrenceId = count === 0 ? base : `${base}-${count}`;
+    while (used.has(occurrenceId)) occurrenceId = `${base}-${++count}`;
+    counts.set(base, count + 1);
+    used.add(occurrenceId);
+    return Object.freeze({ sourceId, occurrenceId, ...(parent && { parent }) });
+  };
+}
+
 let zones: WeakMap<object, SourceZone> | undefined;
 
 /** Returns the SICF zone of an ordinary AST node or VFile, if recorded. */

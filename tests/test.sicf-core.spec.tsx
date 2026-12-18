@@ -73,8 +73,7 @@ const headingIds: Plugin<[], HastRoot> = () => (tree) => {
     if (node.type === "element" && /^h[1-6]$/.test(node.tagName) && !node.properties.id) {
       const zone = getSourceZone(node);
       const text = node.children.map((n) => (n.type === "text" ? n.value : "")).join("");
-      node.properties.id =
-        (zone ? zone.occurrenceId.replaceAll(".", "-") + "-" : "") + text.toLowerCase();
+      node.properties.id = (zone ? zone.occurrenceId + "-" : "") + text.toLowerCase();
     }
   }
 };
@@ -101,7 +100,7 @@ describe("SICF core activation", () => {
     expect(loaded).toEqual({ sicf: 0, scf: 0, prepare: 0, cast: 0 });
     expect(html(await sicf("# Root", { sources: undefined }))).toBe('<h1 id="root">Root</h1>');
     expect(loaded).toEqual({ sicf: 1, scf: 0, prepare: 0, cast: 0 });
-    expect(html(await sicf(twice))).toContain('id="2-note"');
+    expect(html(await sicf(twice))).toContain('id="note-1-note"');
     expect(loaded).toEqual({ sicf: 1, scf: 0, prepare: 0, cast: 0 });
     const scf = await evaluate({
       source: twice,
@@ -218,12 +217,12 @@ describe("ordinary composition zones", () => {
       mdxOptions: { remarkPlugins: [inspect], rehypePlugins: [inspectHast, headingIds] },
     });
     expect(html(result)).toBe(
-      '<h1 id="article">Article</h1>\n<h2 id="1-note">Note</h2>\n<h2 id="2-note">Note</h2>',
+      '<h1 id="article">Article</h1>\n<h2 id="note-note">Note</h2>\n<h2 id="note-1-note">Note</h2>',
     );
     expect(seen).toEqual([
       undefined,
-      { sourceId: note, occurrenceId: "1" },
-      { sourceId: note, occurrenceId: "2" },
+      { sourceId: note, occurrenceId: "note" },
+      { sourceId: note, occurrenceId: "note-1" },
     ]);
     expect(Object.isFrozen(seen[1])).toBe(true);
     expect(seen[1]).not.toBe(seen[2]);
@@ -241,7 +240,12 @@ describe("ordinary composition zones", () => {
     const options = { mdxOptions: { remarkPlugins: [capture] } };
     const results = await Promise.all([sicf(twice, options), sicf(twice, options)]);
     expect(html(results[0])).toBe(html(results[1]));
-    expect(zones.map((z) => z.occurrenceId).sort()).toEqual(["1", "1", "2", "2"]);
+    expect(zones.map((z) => z.occurrenceId).sort()).toEqual([
+      "note",
+      "note",
+      "note-1",
+      "note-1",
+    ]);
     expect(new Set(zones).size).toBe(4);
   });
 
@@ -264,12 +268,104 @@ describe("ordinary composition zones", () => {
         mdxOptions: { remarkPlugins: [inspect] },
       },
     );
-    expect(html(result)).toBe('<h2 id="1-1-note">Note</h2>\n<h2 id="2-1-note">Note</h2>');
-    expect(zones.map((z) => z.occurrenceId)).toEqual(["2", "2.1", "1", "1.1"]);
+    expect(html(result)).toBe('<h2 id="note-note">Note</h2>\n<h2 id="note-1-note">Note</h2>');
+    expect(zones.map((z) => z.occurrenceId)).toEqual(["intro", "note", "disclaimer", "note-1"]);
     expect(zones[1].parent).toBe(zones[0]);
     expect(zones[3].parent).toBe(zones[2]);
     expect(zones[1].sourceId).toBe(note);
     expect(zones[3].sourceId).toBe(note);
+  });
+
+  it("numbers nested and root occurrences in document order while preserving module execution order", async () => {
+    const executed: string[] = [];
+    const zones: SourceZone[] = [];
+    const inspect: Plugin<[], Root> = () => (_tree, file) => {
+      const zone = getSourceZone(file);
+      if (zone) zones.push(zone);
+    };
+    const record = (name: string) => executed.push(name);
+    const result = await sicf(
+      'import Note from "./Note.mdx"\nimport Disclaimer from "./disclaimer.mdx"\nimport Intro from "./intro.mdx"\n\n<Intro />\n\n<Disclaimer />\n\n<Note />\n\n<Disclaimer />',
+      {
+        scope: { record },
+        sources: {
+          [note]: 'export const n = record("note")\n\n## Note',
+          [url("intro.mdx")]: importNote + 'export const n = record("intro")\n\n<Note />',
+          [url("disclaimer.mdx")]:
+            importNote + 'export const n = record("disclaimer")\n\n<Note />',
+        },
+        mdxOptions: { remarkPlugins: [inspect] },
+      },
+    );
+    expect(html(result)).toBe(
+      '<h2 id="note-note">Note</h2>\n<h2 id="note-1-note">Note</h2>\n<h2 id="note-2-note">Note</h2>\n<h2 id="note-3-note">Note</h2>',
+    );
+    expect(zones.map((zone) => zone.occurrenceId)).toEqual([
+      "intro",
+      "note",
+      "disclaimer",
+      "note-1",
+      "note-2",
+      "disclaimer-1",
+      "note-3",
+    ]);
+    expect(zones[4].parent).toBeUndefined();
+    expect(zones[6].parent).toBe(zones[5]);
+    expect(executed).toEqual([
+      "note",
+      "note",
+      "disclaimer",
+      "note",
+      "intro",
+      "note",
+      "disclaimer",
+    ]);
+  });
+
+  it("allocates readable unique zones across basename and numbered-name collisions", async () => {
+    const sources = [
+      note,
+      url("nested/Note-1.mdx"),
+      url("nested/Note.mdx"),
+      "bare/Note.md",
+      url("N%C3%B6te%20One.mdx?raw#content"),
+      "bad%escape",
+      url("/"),
+      url("other/Note-1.mdx"),
+    ];
+    const seen: SourceZone[] = [];
+    const inspect: Plugin<[], Root> = () => (_tree, file) => {
+      const zone = getSourceZone(file);
+      if (zone) seen.push(zone);
+    };
+    const imports = sources.map(
+      (key, index) => `import Part${index} from ${JSON.stringify(key)}`,
+    );
+    const order = [0, 1, 2, 0, 3, 4, 5, 6, 7, 1];
+    const result = await sicf(
+      imports.join("\n") + "\n\n" + order.map((i) => `<Part${i} />`).join("\n\n"),
+      {
+        sources: Object.fromEntries(sources.map((key) => [key, "## Heading"])),
+        mdxOptions: { remarkPlugins: [inspect] },
+      },
+    );
+    const expected = [
+      "note",
+      "note-1",
+      "note-2",
+      "note-3",
+      "note-4",
+      "nöte-one",
+      "bad-escape",
+      "source",
+      "note-1-1",
+      "note-1-2",
+    ];
+    expect(seen.map((zone) => zone.occurrenceId)).toEqual(expected);
+    expect(seen.map((zone) => zone.sourceId)).toEqual(order.map((i) => sources[i]));
+    expect(html(result)).toBe(
+      expected.map((id) => `<h2 id="${id}-heading">Heading</h2>`).join("\n"),
+    );
   });
 
   it("uses file context for nodes created by a plugin, then registers them at the next stage", async () => {
@@ -285,7 +381,7 @@ describe("ordinary composition zones", () => {
       tree.children.push(generated);
     };
     expect(html(await sicf(twice, { mdxOptions: { remarkPlugins: [plugin] } }))).toBe(
-      '<h2 id="1-note">Note</h2>\n<h3 id="1-new">New</h3>\n<h2 id="2-note">Note</h2>\n<h3 id="2-new">New</h3>',
+      '<h2 id="note-note">Note</h2>\n<h3 id="note-new">New</h3>\n<h2 id="note-1-note">Note</h2>\n<h3 id="note-1-new">New</h3>',
     );
   });
 
@@ -296,7 +392,7 @@ describe("ordinary composition zones", () => {
     };
     expect(
       html(await sicf(importNote + "<Note />", { mdxOptions: { remarkPlugins: [capture] } })),
-    ).toContain('id="1-note"');
+    ).toContain('id="note-note"');
     if (!childFile) throw new Error("Child file missing");
     expect(getSourceZone(childFile)?.sourceId).toBe(note);
     childFile.value = "# Root";
@@ -326,7 +422,7 @@ describe("ordinary composition zones", () => {
           mdxOptions: { rehypePlugins: [duplicate(true), headingIds] },
         }),
       ),
-    ).toContain('id="2-note"');
+    ).toContain('id="note-1-note"');
     expect(
       (
         await sicf(importNote + "<Note />", {
@@ -348,7 +444,7 @@ describe("SICF module semantics", () => {
       },
     );
     expect(html(result)).toBe(
-      '<h2 id="1-note">Note</h2>\n<p>A:1</p>\n<h2 id="2-note">Note</h2>\n<p>B:2</p>',
+      '<h2 id="note-note">Note</h2>\n<p>A:1</p>\n<h2 id="note-1-note">Note</h2>\n<p>B:2</p>',
     );
     expect(increment).toHaveBeenCalledTimes(2);
     expect(result.mod.same).toBe(true);
@@ -410,7 +506,7 @@ describe("SICF module semantics", () => {
     const opaque = await sicf(
       'import Note from "./Note.mdx"\nimport * as NS from "./Note.mdx"\nimport note from "./Note.mdx"\n\nInline <Note /> text\n\n<Note>body</Note>\n\n<NS.default />\n\n<note />',
     );
-    expect(html(opaque)).not.toMatch(/id="[0-9]+-note"/);
+    expect(html(opaque)).not.toMatch(/id="note(?:-\d+)?-note"/);
     expect(html(opaque)).toContain("<note></note>");
   });
 
@@ -465,7 +561,7 @@ describe("SICF module semantics", () => {
     );
     // The authored component is independent of the generated binding.
     expect(html(result)).toContain("<span>authored</span>");
-    expect(html(result)).toContain('id="2-note"');
+    expect(html(result)).toContain('id="note-1-note"');
     expect(result.mod.value).toBe(42);
     expect(result.scope.SicfSourceInstance5).toBe(5);
     expect(unused).not.toHaveBeenCalled();
@@ -492,7 +588,7 @@ describe("SICF module semantics", () => {
     expect(
       (await sicf(source, { mdxOptions: { recmaPlugins: [late] } })).error?.message,
     ).toContain("late import conflicts");
-    expect(html(await sicf(source))).toContain('id="2-note"');
+    expect(html(await sicf(source))).toContain('id="note-1-note"');
   });
 
   it("preserves preloaded and native imports, own binding validation and fallback settings", async () => {
@@ -563,8 +659,8 @@ describe("SICF module semantics", () => {
     );
     const output = html(result);
     expect(output).toContain("Child:root:inherited");
-    expect(output).toContain('id="1-1-nested"');
-    expect(output).toContain('id="2-1-nested"');
+    expect(output).toContain('id="note-nested"');
+    expect(output).toContain('id="note-1-nested"');
     expect(output).toContain("Parent:root");
     expect(result.scope).toEqual({ shared: "inherited", local: "root" });
     expect(result.frontmatter).toEqual({ title: "Parent" });
@@ -580,14 +676,14 @@ describe("SICF module semantics", () => {
     };
     expect(
       html(await sicf(twice, { mdxOptions: { rehypePlugins: [emptyEsm, headingIds] } })),
-    ).toContain('id="2-note"');
+    ).toContain('id="note-1-note"');
     const selected = await sicf(twice, {
       vfileDataIntoScope: [
         "SicfSourceInstance1",
         { name: "custom", as: "SicfSourceInstance2" },
       ],
     });
-    expect(html(selected)).toContain('id="2-note"');
+    expect(html(selected)).toContain('id="note-1-note"');
   });
 
   it("validates raw keys and values, supports bare keys, and handles format policy", async () => {
@@ -613,7 +709,7 @@ describe("SICF module semantics", () => {
     ).toContain("canonical URL");
     expect(
       html(await sicf('import Note from "note"\n\n<Note />', { sources: { note: "## Note" } })),
-    ).toContain('id="1-note"');
+    ).toContain('id="note-note"');
     const read = vi.fn(() => "## Note");
     const sources = Object.defineProperty({}, note, { get: read });
     const result = await sicf(twice, { sources, mdxOptions: { format: "md" } });
@@ -638,7 +734,7 @@ describe("SICF module semantics", () => {
           mdxOptions: { format: "detect" },
         }),
       ),
-    ).toContain('id="2-note"');
+    ).toContain('id="note-1-note"');
     expect(read).toHaveBeenCalledTimes(1);
     for (const specifier of ["./raw.md", "raw"]) {
       const source = `import Note from "${specifier}"\n\n<Note />\n\n<Note />`;
@@ -650,7 +746,7 @@ describe("SICF module semantics", () => {
             mdxOptions: { format: "detect" },
           }),
         ),
-      ).toContain('id="2-raw"');
+      ).toContain('id="raw-1-raw"');
     }
     expect(
       html(await sicf('import Note from "./Note.mdx"\n\n# Root', { disableImports: true })),
@@ -660,7 +756,7 @@ describe("SICF module semantics", () => {
   it("counts independent compilations including unzoned dependencies and stops before reading the rejected source", async () => {
     const repeated = Array.from({ length: 256 }, () => "<Note />").join("\n\n");
     const exact = await sicf(importNote + repeated);
-    expect(html(exact)).toContain('id="256-note"');
+    expect(html(exact)).toContain('id="note-255-note"');
 
     // Count module-only compilations too. The 257th distinct key must not be read.
     const reads = vi.fn(() => "## Unread");

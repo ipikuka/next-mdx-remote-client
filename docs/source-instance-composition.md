@@ -64,9 +64,24 @@ interface SourceZone {
 }
 ```
 
-The accessor accepts an ordinary AST node or a VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"1"` and `"2"`.
+The accessor accepts an ordinary AST node or a VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"note"` and `"note-1"`.
 
-Nested eligible use-sites extend their parent's path, e.g. `"1.1"` and `"2.1"`. Occurrence numbering follows the depth-first order of eligible sites in each final HAST, not the order of import declarations or dependency execution. Paths are deterministic for an unchanged static composition, invocation-local, and may change when the document or its plugins change. They are not global document identifiers or a prescribed HTML ID format.
+The occurrence ID uses a readable basename of the original source key, not the import binding. The first occurrence is unnumbered; additional occurrences use an increasing suffix (`note`, `note-1`, `note-2`). Counters are shared throughout one evaluation, including nested sources, and reset on the next evaluation. The `parent` descriptor preserves the composition hierarchy independently of the name.
+
+For example:
+
+| Source occurrence | `occurrenceId` | Parent occurrence |
+| --- | --- | --- |
+| Introduction.mdx | `introduction` | — |
+| Note.mdx | `note` | `introduction` |
+| Disclaimer.mdx | `disclaimer` | — |
+| Note.mdx | `note-1` | `disclaimer` |
+| Disclaimer.mdx | `disclaimer-1` | — |
+| Note.mdx | `note-2` | `disclaimer-1` |
+
+For URLs, the basename is derived from the pathname (without query or fragment); for bare keys, it is derived from the last nonempty path segment. The name is URI-decoded when possible, stripped of a final `.md` or `.mdx`, lowercased and normalized to letters, marks, numbers, underscores and hyphens. An empty normalized name becomes `source`. Different canonical keys with the same normalized name share the naming sequence; suffixes already used by another source name are skipped. The original `sourceId` is never changed.
+
+Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are not global document identifiers or a prescribed HTML ID format.
 
 Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone, and `getNodeDocumentId` remains the separate SCF/CAST API.
 
@@ -81,7 +96,7 @@ import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-sl
 const slugOptions: FlexibleSlugOptions = {
   prefix(node) {
     const zone = getSourceZone(node);
-    return zone ? `${zone.occurrenceId.replaceAll(".", "-")}-` : "";
+    return zone ? `${zone.occurrenceId}-` : "";
   },
 };
 
@@ -98,7 +113,7 @@ const { content, error } = await evaluate({
 });
 ```
 
-For the two static Note occurrences, this policy generates `1-note` and `2-note` while retaining the root heading ID. NMRC itself neither generates nor rewrites heading IDs. The callback can use the source ID, occurrence path or parent descriptor to define another policy. Existing explicit IDs, local references, footnotes, arbitrary runtime rendering and collisions introduced by other plugins are application concerns; SICF does not guarantee global DOM-ID uniqueness.
+For the two static Note occurrences, this policy generates `note-note` and `note-1-note` while retaining the root heading ID. NMRC itself neither generates nor rewrites heading IDs. The callback can use the source ID, occurrence ID or parent descriptor to define another policy. Existing explicit IDs, local references, footnotes, arbitrary runtime rendering and collisions introduced by other plugins are application concerns; SICF does not guarantee global DOM-ID uniqueness.
 
 For your own plugin, use the VFile context when inspecting both existing and newly created nodes:
 

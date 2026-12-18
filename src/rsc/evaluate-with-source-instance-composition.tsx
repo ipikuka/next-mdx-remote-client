@@ -26,12 +26,15 @@ import {
 import { runWithSourceInstances } from "../lib/source-instance-composition/run-with-source-instances.js";
 import {
   associateSourceZone,
+  createSourceZoneAllocator,
   type SourceZone,
 } from "../lib/source-instance-composition/source-zone.js";
+import type { RunResult } from "../lib/types.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
 
 const MAX_SOURCE_INSTANCE_DEPTH = 100;
 const MAX_SOURCE_COMPILATIONS = 256;
+type PreparedDocument = () => Promise<RunResult>;
 
 /** Independently compile each reached static source occurrence, without SCF or CAST. */
 export async function evaluateWithSourceInstanceComposition<
@@ -65,10 +68,11 @@ export async function evaluateWithSourceInstanceComposition<
     !disableImports &&
     (enableModuleResolution !== true || nativeModuleImportFallback !== false);
   const rawSources = new Map<string, string>();
+  const allocateZone = createSourceZoneAllocator();
   let inheritedScope: Record<string, unknown> = {};
   let compilations = 0;
 
-  async function evaluateDocument(
+  async function prepareDocument(
     file: VFile,
     matter: Record<string, unknown>,
     localScope: Record<string, unknown>,
@@ -76,7 +80,7 @@ export async function evaluateWithSourceInstanceComposition<
     active: readonly string[],
     isRoot: boolean,
     zone?: SourceZone,
-  ) {
+  ): Promise<PreparedDocument> {
     let plan: InstancePlan = new Map();
     const selection = isRoot ? vfileDataIntoScope : undefined;
     const allowZones = isRoot || zone !== undefined;
@@ -102,7 +106,6 @@ export async function evaluateWithSourceInstanceComposition<
               tree,
               currentFile,
               baseUrl,
-              zone,
               sources,
               entries,
               localScope,
@@ -120,18 +123,10 @@ export async function evaluateWithSourceInstanceComposition<
       if (isRoot) inheritedScope = { ...localScope };
     }
 
-    const prepared = Object.create(null) as Record<string, ModuleNamespace>;
-    const privateInstances = Object.create(null) as Record<string, ModuleNamespace>;
-    const preloaded = new Map<PropertyKey, unknown>();
-
-    for (const key of staticDependencies) {
-      const instance = plan.get(key);
-      const sourceId = instance?.sourceId ?? key;
-      if (!instance?.binding && Object.hasOwn(entries, key)) {
-        preloaded.set(key, entries[key]);
-        continue;
-      }
-      if (!Object.hasOwn(sources, sourceId)) continue;
+    async function prepareRaw(
+      sourceId: string,
+      childZone?: SourceZone,
+    ): Promise<PreparedDocument> {
       if (!rootBase || !URL.canParse(rootBase)) {
         throw new Error(
           `${instanceError} A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(sourceId)}`,
@@ -169,56 +164,97 @@ export async function evaluateWithSourceInstanceComposition<
       }
       compilations++;
       const child = prepare(raw, parseFrontmatter);
-      const { mod } = await evaluateDocument(
+      return prepareDocument(
         child.vfile,
         child.frontmatter,
         { ...inheritedScope },
         URL.canParse(sourceId) ? sourceId : rootBase,
         [...active, sourceId],
         false,
-        instance?.zone,
+        childZone,
       );
-      (instance?.binding ? privateInstances : prepared)[key] = mod;
     }
 
-    // Preserve lazy external lookup, but never select a different parent's raw instance.
-    const modules = new Proxy(prepared, {
-      getOwnPropertyDescriptor(target, key) {
-        return (
-          Reflect.getOwnPropertyDescriptor(target, key) ??
-          (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)
-            ? { configurable: true }
-            : undefined)
-        );
-      },
-      get(target, key): unknown {
-        if (Object.hasOwn(target, key)) return Reflect.get(target, key) as unknown;
-        if (preloaded.has(key)) {
-          const namespace = preloaded.get(key);
-          preloaded.delete(key);
-          return namespace;
-        }
-        if (Object.hasOwn(sources, key)) {
-          throw new Error(
-            `${instanceError} Module ${JSON.stringify(key)} is not registered in this document instance.`,
+    // Compile reached occurrences in final HAST depth-first order so naming
+    // follows the static composition, even when import declarations are reversed.
+    const instances = new Map<string, PreparedDocument>();
+    if (plan.size > 0) {
+      const reached = new Set(staticDependencies);
+      for (const [key, instance] of plan) {
+        if (
+          reached.has(key) &&
+          (instance.binding || !Object.hasOwn(entries, key)) &&
+          Object.hasOwn(sources, instance.sourceId)
+        ) {
+          instances.set(
+            key,
+            await prepareRaw(instance.sourceId, allocateZone(instance.sourceId, zone)),
           );
         }
-        return Reflect.get(entries, key) as unknown;
-      },
-    });
-    return runWithSourceInstances(
-      String(compiledSource),
-      {
-        modules,
-        scope: localScope,
-        frontmatter: matter,
-        mdxOptions: { baseUrl, useMDXComponents: () => components },
-        disableRuntimeCache,
-      },
-      privateInstances,
-      nativeFallback,
-      isRoot ? disableImports : undefined,
-    );
+      }
+    }
+
+    // Execute namespaces in the original static dependency order. Ordinary
+    // module-only imports still compile lazily at their original execution point.
+    return async () => {
+      const prepared = Object.create(null) as Record<string, ModuleNamespace>;
+      const privateInstances = Object.create(null) as Record<string, ModuleNamespace>;
+      const preloaded = new Map<PropertyKey, unknown>();
+      for (const key of staticDependencies) {
+        const instance = plan.get(key);
+        const sourceId = instance?.sourceId ?? key;
+        if (!instance?.binding && Object.hasOwn(entries, key)) {
+          preloaded.set(key, entries[key]);
+          continue;
+        }
+        const execute =
+          instances.get(key) ??
+          (Object.hasOwn(sources, sourceId) ? await prepareRaw(sourceId) : undefined);
+        if (!execute) continue;
+        instances.delete(key);
+        const { mod } = await execute();
+        (instance?.binding ? privateInstances : prepared)[key] = mod;
+      }
+
+      // Preserve lazy external lookup, but never select a different parent's raw instance.
+      const modules = new Proxy(prepared, {
+        getOwnPropertyDescriptor(target, key) {
+          return (
+            Reflect.getOwnPropertyDescriptor(target, key) ??
+            (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)
+              ? { configurable: true }
+              : undefined)
+          );
+        },
+        get(target, key): unknown {
+          if (Object.hasOwn(target, key)) return Reflect.get(target, key) as unknown;
+          if (preloaded.has(key)) {
+            const namespace = preloaded.get(key);
+            preloaded.delete(key);
+            return namespace;
+          }
+          if (Object.hasOwn(sources, key)) {
+            throw new Error(
+              `${instanceError} Module ${JSON.stringify(key)} is not registered in this document instance.`,
+            );
+          }
+          return Reflect.get(entries, key) as unknown;
+        },
+      });
+      return runWithSourceInstances(
+        String(compiledSource),
+        {
+          modules,
+          scope: localScope,
+          frontmatter: matter,
+          mdxOptions: { baseUrl, useMDXComponents: () => components },
+          disableRuntimeCache,
+        },
+        privateInstances,
+        nativeFallback,
+        isRoot ? disableImports : undefined,
+      );
+    };
   }
 
   try {
@@ -247,14 +283,8 @@ export async function evaluateWithSourceInstanceComposition<
     }
 
     const active = rootBase && URL.canParse(rootBase) ? [new URL(rootBase).href] : [];
-    const { Content, mod } = await evaluateDocument(
-      vfile,
-      frontmatter,
-      scope,
-      rootBase,
-      active,
-      true,
-    );
+    const execute = await prepareDocument(vfile, frontmatter, scope, rootBase, active, true);
+    const { Content, mod } = await execute();
     return { content: <Content components={components} />, mod, frontmatter, scope };
   } catch (error: unknown) {
     return {

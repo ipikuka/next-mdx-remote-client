@@ -12,7 +12,6 @@ import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js"
 import { exportName, visit } from "../module-resolution/plugins/mdx-module-ast.js";
 import type { Modules } from "../module-resolution/module-registry.js";
 import type { VfileDataIntoScope } from "../util.js";
-import type { SourceZone } from "./source-zone.js";
 import type { Sources } from "../../rsc/types.js";
 
 export const instanceError = "[source instance composition in mdx]";
@@ -21,7 +20,6 @@ type UseSite = Extract<Content, { type: "mdxJsxFlowElement" }>;
 
 type Instance = {
   sourceId: string;
-  zone: SourceZone;
   /** Only additional instances have a generated binding. */
   binding?: string;
 };
@@ -101,7 +99,6 @@ export function planInstances(
   tree: Root,
   file: VFile,
   baseUrl: string | URL | undefined,
-  parent: SourceZone | undefined,
   sources: Sources,
   modules: Modules,
   scope: object,
@@ -142,11 +139,9 @@ export function planInstances(
   // Only repeated occurrences require hygiene checks for generated bindings.
   let keys: Set<string> | undefined;
   let suffix = 0;
-  for (const [index, { node, sourceId }] of sites.entries()) {
-    const occurrenceId = parent ? `${parent.occurrenceId}.${index + 1}` : String(index + 1);
-    const zone = Object.freeze({ sourceId, occurrenceId, ...(parent && { parent }) });
+  for (const { node, sourceId } of sites) {
     if (!plan.has(sourceId)) {
-      plan.set(sourceId, { sourceId, zone });
+      plan.set(sourceId, { sourceId });
       continue;
     }
     if (!keys) {
@@ -172,7 +167,7 @@ export function planInstances(
     );
     names.add(binding);
     keys.add(key);
-    plan.set(key, { sourceId, zone, binding });
+    plan.set(key, { sourceId, binding });
     tree.children.push(aliasImport(binding, key));
     node.name = binding;
   }
