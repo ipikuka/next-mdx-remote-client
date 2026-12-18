@@ -208,12 +208,14 @@ export async function Article() {
 
 | `enableModuleResolution` | `disableImports` | `nativeModuleImportFallback` | Resolution |
 | --- | --- | --- | --- |
-| Omitted or `false` | Any | Any | Standard MDX pipeline when SCF is off; no `modules` option |
+| Omitted or `false` | Any | Any | Standard MDX pipeline when SCF and SICF are off; no `modules` option |
 | `true` | Omitted or `false` | Omitted or `true` | Registry first, native import on a miss |
 | `true` | Omitted or `false` | `false` | Registry only |
 | `true` | `true` | Any | Registry only for surviving lookups |
 
-When enabled, an omitted registry and `modules: {}` are equivalent. Supplying a registry while MRF is disabled is a configuration error. Without MRF or SCF, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
+When enabled, an omitted registry and `modules: {}` are equivalent. Supplying a registry while MRF is disabled is a configuration error. Without MRF, SCF or SICF, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
+
+The `nativeModuleImportFallback` option belongs to MRF. When SCF or SICF is enabled without MRF, setting it to `false` does not disable ordinary native loading for unregistered external imports. To request registry-only external resolution in either composition feature, also enable MRF and set `nativeModuleImportFallback: false`. Raw sources can still be prepared through the enabled composition feature, and `disableImports` retains its existing restrictions.
 
 Fallback runs only when the registry has no own entry for the key. With `{ "date-fns": { format } }`, requesting `addDays` reports a missing export even when a native copy is available. On a miss, native loading follows standard MDX and JavaScript `import()` behavior. A missing native binding can evaluate to `undefined`, and a callable `then` export has JavaScript's usual Promise behavior. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
 
@@ -979,20 +981,70 @@ Use `evaluate` to inspect the result or handle errors yourself. On success, `con
 
 ## Native imports in production
 
-In the earlier verification, the Next.js production builds worked with the full project tree. The verified Turbopack and Webpack standalone outputs omitted the runtime-only `date-fns` package and native `.mjs` utility. Both imports failed in those isolated deployments. A route-specific tracing rule restored them in the Webpack fixture. Native `file:` URLs still need to point to the deployed files.
+Code imported only by runtime MDX is not necessarily visible to the application's build. A package may load successfully with `next start` and fail when the same app runs from an isolated `output: "standalone"` deployment. This applies to MRF native fallback and to native external imports in SCF or SICF.
 
-Adapt these tracing includes to the routes, files, and packages your deployment needs. [Next.js output file tracing](https://nextjs.org/docs/pages/api-reference/config/next-config-js/output#caveats)
+There are two separate requirements: the target module (and the dependencies and assets it needs) must be available in the deployment, and the runtime resolver must be able to find it. A successful development or ordinary production import does not establish either requirement for standalone output.
+
+### Prefer a registry for application dependencies
+
+If possible, import packages and application modules in the host application and supply their namespaces through MRF. This gives the bundler an explicit dependency instead of a runtime-only MDX import. For example:
+
+```tsx
+import * as DateFns from "date-fns";
+
+const options = {
+  enableModuleResolution: true,
+  modules: { "date-fns": DateFns },
+  nativeModuleImportFallback: false,
+};
+```
+
+Use this registry with `evaluate` or `MDXRemote`. The same MRF registry can accompany SCF or SICF. Add other required module namespaces as appropriate. The registry does not change the deployment requirements of dependencies that themselves perform runtime-only loading.
+
+### Include runtime-only native files and packages
+
+Next.js output file tracing analyzes build-visible dependencies to select deployment files. It may omit npm packages referenced exclusively by MDX strings. A local runtime module may itself be included while a package it imports is absent. A Node.js built-in such as `node:path` does not require a copied npm package.
+
+For example, include the local native modules and `date-fns` used by a server-rendered route:
 
 ```js
 // next.config.mjs
 export default {
+  output: "standalone",
   outputFileTracingIncludes: {
-    "/articles/*": ["./content/utils/**/*.mjs", "./node_modules/date-fns/**/*"],
+    "/native-fallback": [
+      "./native-modules/**/*",
+      "./node_modules/date-fns/**/*",
+    ],
   },
 };
 ```
 
-Relative native imports use the resolved URL. Bare specifiers resolve from the server module executing the import. Application aliases and bundler-generated asset namespaces still belong in the registry.
+The example assumes these paths exist relative to the Next.js project root. Adapt the route pattern and file globs to your application, including any transitive runtime dependencies or assets not already traced. Do not rely on incidental file inclusion caused by a statically analyzable filesystem operation. Build and inspect the actual deployment artifact. Test it with the original project source tree and `node_modules` inaccessible, rather than starting the standalone server under the original project tree. See [Next.js output file tracing](https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats) for route patterns, monorepo tracing roots and other deployment details.
+
+### Resolve local native imports from the deployed document
+
+A file can be present in the deployment but still fail to load if its URL refers to the build machine. With the audited Webpack configuration, deriving a native file base from the page module's `import.meta.url` retained a build-machine path; the audited Turbopack build used a deployed location instead. Do not rely on that bundler-specific difference for native file loading.
+
+For a single-project deployment where the server's working directory is the application root, derive the document URL at runtime:
+
+```tsx
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const baseUrl = pathToFileURL(join(process.cwd(), "article.mdx"));
+
+// A relative MDX import such as "./native-modules/helper.mjs"
+// now resolves relative to the deployed application root.
+```
+
+Here `article.mdx` is the location assigned to the root MDX document, not the location of the compiled Next.js server chunk. Use the actual content layout; when the article is stored in a subdirectory, preserve that directory in the base URL. If the server's working directory is not the content root (for example in a monorepo), derive the URL from an explicitly configured runtime content directory instead. For SCF and SICF, construct URL-keyed raw sources against the same layout so nested relative imports resolve consistently.
+
+Relative native imports use their resolved URL. Bare specifiers, such as `date-fns`, are resolved by the Node.js loader from the server module executing the import, not from `mdxOptions.baseUrl`. Changing the document URL does not install a package. Logical URLs used as registry keys need not correspond to files; native local imports need usable deployed `file:` URLs. Application aliases and bundler-generated asset namespaces still belong in the registry.
+
+### Verified production behavior
+
+The supplied beta.6 native fallback consumer audit exercised static and dynamic imports, root and nested raw sources, registered namespaces and unregistered native imports with both Turbopack and Webpack. The standard production suites passed. In isolated standalone output, the tests confirmed the expected errors when runtime-only dependencies were missing or a native file URL referred to the build machine. Explicit file tracing includes restored the tested package and local-module imports; the Webpack build-machine URL also needed a runtime-derived base. No NMRC runtime defect was reported. The results are specific to the tested consumer and do not imply that every standalone application automatically includes native dependencies.
 
 ## Dynamic imports
 
@@ -1178,11 +1230,14 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 | `"…" is not registered for module "…"`                                       | Include the requested export as an own property of the registry entry. For an aliased import, use the original name. A default import needs a `default` property.                         |
 | `A valid mdxOptions.baseUrl is required`                                     | Supply the document's URL. In CSR, pass it to `serialize`.                                                         |
 | Imports resolve from the wrong directory                                     | Use the MDX document's URL as `baseUrl`. Resolve glob paths from the caller and Webpack context keys from the context directory.                                                         |
+| Native package is not found only in standalone output | Check that the runtime-only package and its dependencies are deployed and resolvable from the generated server module. Use MRF or [explicit tracing includes](#include-runtime-only-native-files-and-packages). |
+| A native local file import refers to the build machine | Use a [runtime-derived file URL](#resolve-local-native-imports-from-the-deployed-document) and include the target file in the deployment. |
+| `nativeModuleImportFallback: false` appears to be ignored | Enable MRF as well as SCF or SICF; the option has no effect without MRF. |
 | Serialized MDX fails after upgrading                                         | Serialize and hydrate with matching NMRC builds and regenerate saved compiled output.                                                                                                     |
 
 ## Performance and compatibility
 
-With both MRF and SCF off, standard RSC evaluation leaves the module-resolution compiler unloaded. Serialization with MRF off also leaves that compiler unloaded. SCF can reuse module resolution infrastructure even when MRF is off. The CSR bundle still includes the synchronous resolver code. With MRF enabled, the first import lookup initializes the resolver for that execution.
+With MRF, SCF and SICF off, standard RSC evaluation leaves the module-resolution compiler unloaded. Serialization with MRF off also leaves that compiler unloaded. SCF and SICF can reuse module resolution infrastructure even when MRF is off. The CSR bundle still includes the synchronous resolver code. With MRF enabled, the first import lookup initializes the resolver for that execution.
 
 During earlier 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 
@@ -1190,4 +1245,4 @@ In the earlier beta implementation, opting in added about **20–23%** to compil
 
 These measurements use React 19 and Node.js 24.22.3 with specific fixtures and toolchain versions. See the [cost analysis](experimental/module-resolution/MR10B-COST-ANALYSIS.md) for the comparison, variability, and reproduction commands.
 
-The explicit-activation examples in this revision follow the MR19 implementation contract. The earlier measurements are historical; production integration and bundle measurements for MR19 have not yet been repeated.
+The earlier measurements are historical. Beta.6 production behavior has been verified in the consumer described in [native imports in production](#native-imports-in-production) and the [SCF production validation](source-composition.md#production-validation). Those results do not establish new bundle-size or performance measurements.

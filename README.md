@@ -729,7 +729,9 @@ const options: EvaluateOptions = {
 };
 ```
 
-This option is effective when MRF is enabled and `disableImports` is not enabled. SCF without MRF uses normal native imports for unregistered specifiers. Registered modules and prepared sources are authoritative.
+This option is effective when MRF is enabled and `disableImports` is not enabled. SCF and SICF without MRF use normal native imports for unregistered external specifiers even if this option is set to `false`. Registered modules and prepared sources are authoritative.
+
+For native imports in production, especially Next.js standalone output, the application must deploy the required files and dependencies and use a valid runtime document URL. See [native imports in production](docs/module-resolution.md#native-imports-in-production) for registry-based alternatives, file tracing and `baseUrl` examples.
 
 #### `disableExports`
 

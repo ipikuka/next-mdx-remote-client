@@ -174,7 +174,7 @@ const result = await evaluate({
 });
 ```
 
-The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered lookups registry-only. SCF alone uses native loading for other imports. Existing `disableImports` restrictions still apply to surviving lookups.
+The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered external lookups registry-only. SCF alone uses native loading for other imports, even if this option is set to `false`. Existing `disableImports` restrictions still apply to surviving lookups. For production deployments with native imports, including from nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production).
 
 All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
 
@@ -420,4 +420,4 @@ SCF and CAST are RSC-only. Their implementation is conditionally loaded; runtime
 
 The consumer audit against the published `next-mdx-remote-client@3.1.0-beta.6` package used Next.js 16.5.3 App Router, React 19.3.1 and Node 24.22.3. Both Turbopack and Webpack passed production builds and the 112-case Playwright suite (56 cases with JavaScript disabled and 56 with JavaScript enabled), using `next build` and `next start`. Verified scenarios include manual and bundler-discovered raw sources, nested and repeated sources, composed TOC collection, and existing MRF, SCF and CSR behavior. The audit reproduced SCF's repeated heading-ID limitation and verified the SICF alternative. The TOC cases used rehype-flexible-slug 1.0.0, rehype-flexible-toc 1.0.1 and remark-flexible-toc 1.4.1.
 
-This result validates the tested production application behavior, not the emitted bundle graph or every deployment configuration. In particular, isolated `output: "standalone"` native module fallback and SICF performance remain separate validation tasks.
+This result validates the tested production application behavior, not the emitted bundle graph or every deployment configuration. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) also covered isolated standalone output with both bundlers, confirming that runtime-only dependencies and deployment-relative file URLs must be provided by the application. SICF performance remains a separate validation task.

@@ -131,7 +131,7 @@ The verification covered nested partials, PNGs, and a nested `.jpg`. Adding a ma
 
 ### Native fallback in Webpack's server build
 
-With Next.js 16.5.1's bundled Webpack, registry misses in a Server Component used native imports from generated server modules. The tested package, package subpath, Node.js built-in, and deployed `.mjs` file loaded in development and production. The logical `https:` base used in this guide works for registry keys. To import a local file natively, use a base that resolves to its deployed `file:` URL. The production trace omitted runtime-only packages and files in the test. See [native imports in production](module-resolution.md#native-imports-in-production) for deployment configuration.
+The logical `https:` base used in this guide works for registry keys, including Webpack-discovered namespaces. Native local imports need a base that resolves to a deployed `file:` URL. The beta.6 isolated standalone audit reproduced two distinct Webpack deployment issues: missing runtime-only native dependencies, and a build-machine path retained through `import.meta.url`. Use route-specific file tracing includes for required runtime files and packages, and derive native filesystem bases from the runtime content directory (for example using `process.cwd()` when it is the application root). File tracing does not rewrite stale absolute URLs. See [native imports in production](module-resolution.md#native-imports-in-production) for the shared deployment guidance and examples.
 
 ## Use raw and precompiled MDX together
 

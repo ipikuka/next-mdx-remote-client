@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: SICF-Audit A documentation candidate.** The maintainer published `v3.1.0-beta.6` and supplied a successful standard Next.js production consumer audit. The standard consumer audit is accepted on that report; isolated standalone native fallback remains a separate task, and SICF performance auditing remains deferred.
+**Current milestone: SICF-Audit C native fallback validation and documentation candidate.** The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -520,3 +520,22 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - Replaced obsolete standard production validation caveats with the reported beta.6 scope. This is not proof of standalone native fallback, emitted bundle graph isolation or SICF performance. No additional browser runs were performed for this documentation-only stage.
 - The standard consumer audit is treated as complete based on the supplied report. Additional edge-case UI cards are not required for this milestone; existing package regressions and the report's Node SSR probes cover those contracts. Standalone native fallback is a separate consumer task. Stable Occurrence Identity remains research backlog only; no API change. Empty heading IDs and TOC numbering are companion-plugin topics, not NMRC runtime issues.
 - No production code, tests, package version, dependencies or release workflow changes. Await maintainer review of the documentation candidate.
+
+## SICF-Audit C — native fallback deployment
+
+The maintainer supplied the results of an additional consumer audit of the published beta.6 package. The consumer added a dedicated `/native-fallback` route. The report summary records 104 isolated import probes across eight feature/fallback modes covering Node built-ins, npm packages, local files, registered namespaces, static and dynamic imports, and root/nested raw sources. The standalone server was copied outside the original project and tested with restricted filesystem permissions. This avoided a false positive in which Webpack's build-machine file URL resolved against the original source tree.
+
+| Reported build / deployment mode | Turbopack | Webpack |
+| --- | --- | --- |
+| Standard production, full suite | 136/136 | 136/136 |
+| Isolated standalone, default tracing | 24/24 | 24/24 |
+| Isolated standalone, explicit tracing includes | 24/24 | 24/24 |
+
+Passing means the probe returned its expected value **or expected error**, not that every native import succeeded without deployment configuration.
+
+- Runtime-only npm packages and transitive dependencies can be absent from standalone output. In the reported fixture, route-specific includes for `native-modules/**` and `node_modules/date-fns/**` restored the intended native imports. Incidental inclusion of local files through statically analyzable filesystem access is not a guarantee.
+- The audited Webpack build retained a build-machine file URL derived from `import.meta.url`, while the audited Turbopack build used a runtime deployment location. Use the actual deployed content root for native file URLs; tracing alone does not fix stale absolute paths.
+- `nativeModuleImportFallback: false` has no effect when MRF is disabled, including SCF/SICF alone. This is the existing option contract, not a new defect.
+- Updated the public MRF guide, Webpack supplement, SCF and SICF guides and README option documentation. The MRF guide is the central reference for using preloaded namespaces, explicitly including runtime dependencies, resolving native file URLs and testing isolated deployment artifacts.
+- No NMRC implementation, tests, package metadata or dependencies were changed. Validation claims are based on the maintainer-supplied audit summary; the full `AUDIT-NATIVE-FALLBACK.md` and consumer project were not provided for independent inspection in this documentation stage. No consumer/build/test runs were repeated. The Next.js file tracing configuration was checked against its official documentation.
+- Native fallback consumer validation is treated as complete for the tested scenarios. Await documentation review. Stable Occurrence Identity and SICF performance remain separate backlog items.
