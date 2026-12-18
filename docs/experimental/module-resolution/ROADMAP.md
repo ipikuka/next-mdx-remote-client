@@ -124,12 +124,17 @@ No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMEN
 | SICF research            | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted             |
 | SICF Core                | Independent evaluator, private instance resolution, public zone accessor and regression tests | Maintainer accepted             |
 | SICF readable zones      | Basename IDs, global counters and final-HAST occurrence order                                 | Maintainer accepted             |
-| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Research completed              |
-| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Implemented; local gates passed |
-| Beta.6                   | Maintainer review, release preparation and publication                                        | Pending                         |
-| SICF consumer audit      | Packed Next.js production builds                                                              | After beta.6                    |
+| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Maintainer accepted             |
+| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Released                        |
+| Beta.6                   | Maintainer review, release preparation and publication                                        | Published                       |
+| SICF consumer audit      | Published beta.6, Next.js production Turbopack and Webpack                                    | Accepted on consumer report     |
+| SICF-Audit A             | SCF/SICF guide corrections and production validation notes                                    | Documentation candidate ready   |
+| SICF-Audit B             | Additional consumer edge-case UI cards (existing regressions cover semantics)                 | Optional; no gate               |
+| SICF-Audit C             | Native fallback in isolated standalone output, with ordinary production comparison           | Separate consumer audit pending |
 | SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                        |
 
-No alteration of existing SCF/CAST behavior or new dependencies. See [SICF guide](../../source-instance-composition.md).
+All standard production consumer checks are accepted on the maintainer-supplied beta.6 audit report. Additional SICF edge-case browser cards are optional: existing package regressions and Node SSR checks remain the reference for those semantics. Isolated standalone native fallback is a separate task, not an outstanding blocker for the completed standard consumer audit.
 
-The SCF CAST versus SICF CAST comparison is now in the public [SICF guide](../../source-instance-composition.md#scf-cast-versus-sicf-cast).
+Stable Occurrence Identity is a future research item: consider opt-in author-defined naming or a naming callback, without changing default allocation or promising anchor stability. No API or implementation is approved. The SCF and SICF provenance APIs remain separate.
+
+No changes to runtime behavior or new dependencies in SICF-Audit A. See the [SICF guide](../../source-instance-composition.md) and its [SCF CAST versus SICF CAST comparison](../../source-instance-composition.md#scf-cast-versus-sicf-cast).

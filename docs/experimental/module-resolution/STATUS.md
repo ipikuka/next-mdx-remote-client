@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: SICF CAST candidate; all production-code quality gates and local package SSR verification passed in the isolated Node 24/React 19 workspace.** The maintainer accepted SICF Core and readable occurrence identities. Next.js consumer and performance audits remain deferred until after beta.6. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for the original Core candidate.
+**Current milestone: SICF-Audit A documentation candidate.** The maintainer published `v3.1.0-beta.6` and supplied a successful standard Next.js production consumer audit. The standard consumer audit is accepted on that report; isolated standalone native fallback remains a separate task, and SICF performance auditing remains deferred.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -502,6 +502,7 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - No changes to SCF, its CAST, the MRF implementation or package dependencies/version. The CAST comparison is recorded in the roadmap for inclusion in the public guide when SICF CAST ships.
 - Next: maintainer review, SICF CAST implementation, regression/package verification, beta.6, then consumer audit. SICF performance audit remains deferred.
 
+
 ## SICF CAST — occurrence-aware analysis
 
 - Implemented the isolated SICF composition engine for mdast and HAST using existing CAST flags and wrappers. Capture and expansion use actual occurrence identities, preserve immutable ordinary zones and leave the rendered program unchanged. Only effective composed stages load their utilities.
@@ -510,3 +511,12 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - Node 24.24.0 / React 19.3.1 / MDX 3.1.1: production build passed with 6620/6620 type coverage (100%); strict TypeScript and ESLint passed. Full suite: 45 files, 564/564 tests, including 22 SICF CAST tests; V8 statements, branches, functions and lines all 100%.
 - `npm pack` passed. Node SSR of the extracted packed artifact using the real rehype-flexible-slug and rehype-flexible-toc sources, with nested/repeated sources and reversed imports, produced eight distinct heading IDs in static order: article, intro-intro, note-note, disclaimer-disclaimer, note-1-note, intro-1-intro, note-2-note, end. All eight TOC hrefs matched the rendered IDs. No Next.js production build or SICF performance audit was performed in this stage.
 - The [public SICF guide](../../source-instance-composition.md#scf-cast-versus-sicf-cast) contains the requested comparative table and executable configuration example. Await maintainer review, then beta.6 preparation. No version bump or publication.
+
+## Beta.6 consumer audit and SICF-Audit A
+
+- Maintainer confirmed publication of `v3.1.0-beta.6`. The supplied consumer report covers `next16-app-router-module-resolution-and-import` with Next.js 16.5.3 App Router, React 19.3.1, TypeScript 6.0.3, Playwright 1.66.1 and Node 24.22.3. Published NMRC beta.6, rehype-flexible-slug 1.0.0, rehype-flexible-toc 1.0.1 and remark-flexible-toc 1.4.1 were used.
+- Reported strict typechecks, both production builds and the 112-case Playwright suite (56 JS-disabled and 56 JS-enabled) passed with Turbopack and Webpack. No SCF, MRF, CAST or CSR regression was reported apart from the expected updated configuration-error text. Manual and discovered sources, nested/repeated instances and the SICF TOC were verified. The report reproduces the pre-existing SCF duplicate-ID and composed remark slugger mismatch; SICF resolves the tested repeated static instance case.
+- SICF-Audit A switches the SCF guide's primary composed TOC example to ordinary rehype-flexible-slug plus composed rehype-flexible-toc, documents slugger scope differences and the shared-module duplicate-ID limitation, and explains why SICF zones and HAST TOCs are useful. Both guides state that occurrence prefixes do not guarantee globally unique or permanent anchors. SICF documents the SCF-specific accessor migration, positional ID stability limitation, preference for HAST-based TOCs and compilation trade-off.
+- Replaced obsolete standard production validation caveats with the reported beta.6 scope. This is not proof of standalone native fallback, emitted bundle graph isolation or SICF performance. No additional browser runs were performed for this documentation-only stage.
+- The standard consumer audit is treated as complete based on the supplied report. Additional edge-case UI cards are not required for this milestone; existing package regressions and the report's Node SSR probes cover those contracts. Standalone native fallback is a separate consumer task. Stable Occurrence Identity remains research backlog only; no API change. Empty heading IDs and TOC numbering are companion-plugin topics, not NMRC runtime issues.
+- No production code, tests, package version, dependencies or release workflow changes. Await maintainer review of the documentation candidate.

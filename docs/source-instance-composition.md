@@ -16,7 +16,7 @@ Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`. Both f
 | Composition Zones | No | Yes |
 | CAST required | No | No |
 
-Choose SCF for shared module identity and fewer compilations. Choose SICF for independent static source instances, ordinary zone-aware transformations, and occurrence-aware CAST. Both features support optional composed AST analysis. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
+Choose SCF for shared module identity and fewer compilations, especially if the same source is reused many times and occurrence-specific transformations are not needed. Choose SICF for independent static source instances, ordinary zone-aware transformations, and occurrence-aware CAST. Each eligible occurrence has its own compilation, even without CAST or a zone-aware plugin. Both features support optional composed AST analysis. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
 
 ## Reuse the same raw source
 
@@ -81,9 +81,9 @@ For example:
 
 For URLs, the basename is derived from the pathname (without query or fragment); for bare keys, it is derived from the last nonempty path segment. The name is URI-decoded when possible, stripped of a final `.md` or `.mdx`, lowercased and normalized to letters, marks, numbers, underscores and hyphens. An empty normalized name becomes `source`. Different canonical keys with the same normalized name share the naming sequence; suffixes already used by another source name are skipped. The original `sourceId` is never changed.
 
-Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are not global document identifiers or a prescribed HTML ID format.
+Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are evaluation-local identifiers, not persistent anchor names, global document identifiers or a prescribed HTML ID format.
 
-Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. A composed analysis VFile has no zone. `getNodeDocumentId` remains the separate SCF/CAST API.
+Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. The initial composed analysis VFile has no zone. `getNodeDocumentId()` remains the separate SCF/CAST API and returns `undefined` for SICF nodes. When switching from SCF to SICF, update document-prefix callbacks to use `getSourceZone()`; changing only the feature flag does not adapt a SCF-specific callback.
 
 ### Give generated heading IDs an occurrence-specific prefix
 
@@ -114,6 +114,19 @@ const { content, error } = await evaluate({
 ```
 
 For the two static Note occurrences, this policy generates `note-note` and `note-1-note` while retaining the root heading ID. NMRC itself neither generates nor rewrites heading IDs. The callback can use the source ID, occurrence ID or parent descriptor to define another policy. Existing explicit IDs, local references, footnotes, arbitrary runtime rendering and collisions introduced by other plugins are application concerns; SICF does not guarantee global DOM-ID uniqueness.
+
+#### Occurrence IDs and persistent links
+
+A generated prefix using `occurrenceId` distinguishes instances in the current static composition. It is not a stable permalink. Inserting an earlier occurrence, even inside another partial, may renumber later occurrences:
+
+| Existing heading | Before inserting an earlier Note | After insertion |
+| --- | --- | --- |
+| First Note | `note-note` | `note-1-note` |
+| Second Note | `note-1-note` | `note-2-note` |
+
+An external link to the previous ID may then point to another heading or no longer resolve. The `parent` chain can express a hierarchical prefix, but parent and child occurrence IDs still use the same evaluation-local naming scheme. A parent-chain prefix is therefore not a guarantee of anchor stability.
+
+If public bookmarks or externally published anchors must remain stable across edits, design and maintain an explicit application-level ID policy independent of allocation order, ensuring those IDs are unique across rendered occurrences. SICF does not reserve author-specified occurrence names or promise stable automatic suffixes.
 
 For your own plugin, use the VFile context when inspecting both existing and newly created nodes:
 
@@ -187,6 +200,8 @@ if (error) throw error;
 
 The composed HAST preserves the actual heading IDs produced in each ordinary instance, such as `note-note` and `note-1-note`. The TOC uses those IDs rather than regenerating them. Explicit/custom IDs and dynamic React render multiplicity are still application concerns.
 
+A composed `remark-flexible-toc` with an occurrence-based prefix can also produce matching hrefs if generated slugs happen to agree with ordinary rehype IDs. However, a single composed slugger and independent ordinary sluggers can still disagree when prefixes or slugified heading texts collide, or when later plugins change heading IDs. Prefer composed HAST for TOCs that must reflect actual heading IDs. If collecting a TOC at the remark stage instead, assign explicit IDs in ordinary remark through `node.data.hProperties.id` and preserve them during subsequent transformations. See [why collect the TOC from HAST?](source-composition.md#why-collect-the-toc-from-hast).
+
 ### Stage boundaries
 
 - Composed MDAST and HAST are independent analysis trees; mutations affect later composed transformers of the same stage, not executable output or the other AST.
@@ -211,9 +226,15 @@ An eligible site is a childless MDX JSX flow element in the final ordinary HAST 
 | Dynamic-only raw dependency not prepared in that parent | An error, even if another parent prepared that source |
 | Preloaded or native module | Existing MRF behavior |
 
-Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independently zoned instances. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
+Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independently zoned instances. These usages use ordinary module semantics rather than creating zones; a zone-based prefix may consequently be empty or shared. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
 
 SICF preserves the SCF source-key/base-URL rules, raw registry format policy, inherited root scope, per-document frontmatter and ordinary compiler options. With MRF enabled, keep `modules` and `sources` disjoint. As in SCF, MRF is optional; native fallback for unregistered external modules is controlled by the existing MRF options. Generated instance bindings are private and cannot be retrieved through authored dynamic imports. They are not user-addressable registry keys.
+
+## Raw-source discovery and production validation
+
+The [SCF raw-source discovery examples](source-composition.md#discover-reusable-sources-automatically) also apply to SICF: use the same raw `sources` registry and enable `enableSourceInstanceComposition` instead of `enableSourceComposition`.
+
+The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary zones without CAST and static occurrence semantics were additionally checked through Node SSR. Isolated standalone native fallback and performance measurements have not been validated by that consumer audit.
 
 ## Limits and compatibility
 

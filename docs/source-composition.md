@@ -184,7 +184,7 @@ Applications can construct `sources` at build time or obtain them from the files
 
 ### Turbopack raw text
 
-The earlier Next.js 16.5.1 consumer used a query-scoped text rule and eager glob discovery. The revised SCF API uses the same discovery pattern, but the raw strings now belong in `sources`. Production integration of the revised API must be revalidated.
+Use a query-scoped text rule and eager glob discovery. Register the returned raw strings in `sources`. This discovery pattern has been verified with the published beta.6 package in a Next.js 16.5.3 production application (see [production validation](#production-validation)).
 
 ```js
 // next.config.mjs
@@ -258,7 +258,7 @@ const sources = Object.fromEntries(
 );
 ```
 
-Pass the resulting `sources` with `enableSourceComposition: true`. If also supplying namespace entries, keep their registry separate and enable MRF. The revised integration still needs production validation.
+Pass the resulting `sources` with `enableSourceComposition: true`. If also supplying namespace entries, keep their registry separate and enable MRF. This Webpack discovery pattern has also been verified in the same beta.6 production audit.
 
 ## Composed AST (CAST)
 
@@ -291,12 +291,12 @@ A plugin running in both phases may intentionally transform already transformed 
 
 ### Create a table of contents from composed documents
 
-Install `remark-flexible-toc` with function-based prefix support and `rehype-flexible-slug` independently. These are optional companion packages, not NMRC dependencies.
+For a TOC that links to the actual heading IDs, use [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) in ordinary rehype and [rehype-flexible-toc](https://github.com/ipikuka/rehype-flexible-toc) in composed HAST. Install these optional companion packages separately; neither is an NMRC dependency. The slug plugin assigns IDs during each document's compilation, and the TOC plugin reads the IDs already present in the composed HAST, skipping headings without a usable ID.
 
 ```tsx
 import type { Node } from "unist";
-import remarkFlexibleToc from "remark-flexible-toc";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
+import rehypeFlexibleToc from "rehype-flexible-toc";
 import {
   evaluate,
   getNodeDocumentId,
@@ -306,7 +306,7 @@ import {
 function getPrefix(node: Node): string {
   const id = getNodeDocumentId(node);
   if (!id) return "";
-  const name = id.split("/").pop()?.replace(/\.mdx$/, "");
+  const name = id.split("/").pop()?.replace(/\.mdx?$/i, "");
   return name ? `${name}-` : "";
 }
 
@@ -318,8 +318,10 @@ const result = await evaluate({
     sources,
     mdxOptions: {
       baseUrl: "https://example.com/content/articles/article-1.mdx",
-      remarkPlugins: [[operateOnlyInComposedAst(remarkFlexibleToc), { prefix: getPrefix }]],
-      rehypePlugins: [[rehypeFlexibleSlug, { prefix: getPrefix }]],
+      rehypePlugins: [
+        [rehypeFlexibleSlug, { prefix: getPrefix }],
+        operateOnlyInComposedAst(rehypeFlexibleToc),
+      ],
     },
     vfileDataIntoScope: ["toc"],
   },
@@ -328,15 +330,31 @@ const result = await evaluate({
 if (result.error) throw result.error;
 ```
 
-With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast or hast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC.
+With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast or hast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC. When switching to SICF, replace this callback with a [zone-based prefix](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix); `getNodeDocumentId()` does not report SICF zones.
 
 Document identity tracks the original node reference, not the AST position or occurrence. NMRC stores ordinary node identities and uses the composition utilities’ source IDs for composed nodes. Once an effective CAST stage loads its utility, the accessor can also resolve nodes composed independently with the same utility module instance. Before that stage is loaded, such external nodes have no identity through NMRC. Moving an existing node preserves its identity; creating a new node does not copy identity.
 
 After ordinary compilation and child module execution, NMRC runs the enabled composed transformers on their stage-specific assembled trees and a fresh analysis VFile. Composed remark runs before composed rehype when both are enabled. The final VFile (including any replacement) from composed remark is the input VFile to composed rehype. Composed mdast mutations do not feed composed HAST. Only the final VFile is committed; a replacement may discard earlier metadata or messages. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A failure in either composed stage prevents metadata commit; assignment-time setter failures remain nontransactional.
 
+### Why collect the TOC from HAST?
+
+A composed `remark-flexible-toc` can generate slugs from heading text across the entire composed MDAST, while `rehype-flexible-slug` normally assigns IDs with a separate slugger for each independently compiled document. Even with the same prefix callback, those slugger counters can diverge. For example, when two SCF partials import the same `Note.mdx` containing `### Heading For Note`:
+
+| Approach | First Note | Second Note |
+| --- | --- | --- |
+| Rendered heading IDs with ordinary rehype-flexible-slug | `note-heading-for-note` | `note-heading-for-note` |
+| Composed remark-flexible-toc hrefs generated from text | `#note-heading-for-note` | `#note-heading-for-note-1` |
+| Composed rehype-flexible-toc hrefs read from HAST | `#note-heading-for-note` | `#note-heading-for-note` |
+
+The second remark-generated href has no matching rendered ID. Using composed HAST avoids this slug-prediction mismatch, but both HAST TOC entries still refer to the same duplicated ID. SCF compiles the Note component once and renders it twice; CAST only analyzes its static occurrences. Neither CAST nor the TOC plugin rewrites the rendered IDs.
+
+The distinction is not specific to repeated sources: slug generation can also diverge across distinct documents whose headings produce colliding slugs. Composed remark TOC analysis is still useful when heading IDs are assigned explicitly in ordinary remark through `node.data.hProperties.id` and those IDs are preserved by subsequent transforms. For a TOC that follows the final ordinary HAST, the rehype-based approach is recommended. Later recma changes or custom React rendering can still affect the output; verify actual rendered anchor targets.
+
+For distinct generated heading IDs across repeated static source occurrences, consider [SICF with Composition Zones](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix) instead of SCF. It allows each eligible occurrence to receive a different prefix during ordinary compilation. Neither mode guarantees unique IDs for arbitrary runtime rendering or custom heading IDs.
+
 ### Analyze the composed HAST
 
-The existing wrappers also work in `rehypePlugins`. For example, collect the IDs assigned by ordinary rehype plugins without regenerating them:
+Composed rehype is also useful for custom metadata collection. For example, collect the IDs assigned by ordinary rehype plugins without regenerating them:
 
 ```tsx
 import type { Root } from "hast";
@@ -380,7 +398,7 @@ This example uses the `evaluate`, `getPrefix` and wrapper imports from the prece
 - For composed mdast, the final ordinary remark tree (after the configured remark plugins and any enabled internal ESM removal) is authoritative. For composed HAST, the final ordinary rehype tree (after configured rehype plugins) is authoritative, including heading IDs and other ordinary rehype changes. Source mapping uses its default imports and JSX names, not position offsets or later compiler-generated JavaScript. Inserted, reordered and repeated eligible occurrences follow that tree's order.
 - Named/namespace usages, precompiled/native components, runtime expressions, inline JSX and JSX with authored body children are not themselves expanded. All AST children are traversed, including children of HTML elements, fragments, custom components and raw components with authored bodies. A root or raw source layout does not prevent composition. No layout or children runtime behavior is simulated. Only raw documents actually prepared during ordinary compilation and dependency execution are available for expansion; CAST does not compile or execute an additional source when a later plugin removes its import. A use whose source has no prepared snapshot stays opaque.
 - Rehype and recma transformations do not invalidate or reconcile the captured mdast. The composed analysis is not a prediction of the final rendered output. Plugin order, cross-stage compatibility and the consistency of derived metadata are the application's responsibility. Recma transformations likewise do not invalidate the captured HAST. Composed ESTree is not supported.
-- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` (1.1.0) and `hast-util-compose` (1.0.0) for detached snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards in their respective stages. Each utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
+- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` and `hast-util-compose` for detached snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards in their respective stages. Each utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
 - Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
 
 ## Feature boundaries
@@ -396,4 +414,10 @@ The following table assumes SICF is disabled. For independent source instances, 
 | Off or on | On | On | SCF with optional effective CAST |
 | Off or on | Off | On | Configuration error |
 
-SCF and CAST are RSC-only. Their implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk. Production Webpack/Turbopack graph validation of this revised architecture remains pending. The revised examples must be tested with the installed, packed NMRC package before a release is accepted.
+SCF and CAST are RSC-only. Their implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk.
+
+## Production validation
+
+The consumer audit against the published `next-mdx-remote-client@3.1.0-beta.6` package used Next.js 16.5.3 App Router, React 19.3.1 and Node 24.22.3. Both Turbopack and Webpack passed production builds and the 112-case Playwright suite (56 cases with JavaScript disabled and 56 with JavaScript enabled), using `next build` and `next start`. Verified scenarios include manual and bundler-discovered raw sources, nested and repeated sources, composed TOC collection, and existing MRF, SCF and CSR behavior. The audit reproduced SCF's repeated heading-ID limitation and verified the SICF alternative. The TOC cases used rehype-flexible-slug 1.0.0, rehype-flexible-toc 1.0.1 and remark-flexible-toc 1.4.1.
+
+This result validates the tested production application behavior, not the emitted bundle graph or every deployment configuration. In particular, isolated `output: "standalone"` native module fallback and SICF performance remain separate validation tasks.
