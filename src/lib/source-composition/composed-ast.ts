@@ -13,7 +13,7 @@ import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js"
 import { exportName } from "../module-resolution/plugins/mdx-module-ast.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
-import { registerNodeDocumentId } from "./node-document-id.js";
+import { registerComposedSourceLookup, registerNodeDocumentId } from "./node-document-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
 type RootContent = Root["children"][number];
@@ -27,15 +27,11 @@ type Document<T extends Root | HastRoot> = {
 
 const prefix = "[composed ast in mdx]";
 
-function associate(
-  tree: SyntaxNode,
-  id: string | ((node: SyntaxNode) => string | undefined) | undefined,
-): void {
+function associate(tree: SyntaxNode, id: string | undefined): void {
   if (id === undefined) return;
   const pending = [tree];
   for (let node = pending.pop(); node; node = pending.pop()) {
-    const sourceId = typeof id === "function" ? id(node) : id;
-    if (sourceId !== undefined) registerNodeDocumentId(node, sourceId);
+    registerNodeDocumentId(node, id);
     if ("children" in node) for (const child of node.children) pending.push(child);
   }
 }
@@ -98,7 +94,6 @@ function createStage<T extends Root | HastRoot>(
         ) => string | undefined;
       },
     ) => T;
-    getSourceId: (node: SyntaxNode) => string | undefined;
   },
   plugins: readonly ComposedRegistration[],
 ) {
@@ -141,7 +136,7 @@ function createStage<T extends Root | HastRoot>(
       ]),
     );
     try {
-      const tree = utility.compose(root.tree, {
+      return utility.compose(root.tree, {
         sources,
         resolve(node, sourceId) {
           const document = sourceId === undefined ? root : sourceDocuments[sourceId];
@@ -163,8 +158,6 @@ function createStage<T extends Root | HastRoot>(
           return undefined;
         },
       });
-      associate(tree, utility.getSourceId);
-      return tree;
     } catch (cause) {
       if (cause instanceof Error && cause.message.startsWith(`[${utility.name}]`)) {
         throw new Error(`${prefix} ${cause.message}`, { cause });
@@ -197,30 +190,30 @@ export async function createComposition(
 ) {
   // A stage that has no composed plugins must not load its composition utility.
   const remark = remarkPlugins
-    ? await import("mdast-util-compose").then(({ cloneMdast, composeMdast, getSourceId }) =>
-        createStage<Root>(
+    ? await import("mdast-util-compose").then(({ cloneMdast, composeMdast, getSourceId }) => {
+        registerComposedSourceLookup("mdast", getSourceId);
+        return createStage<Root>(
           {
             name: "mdast-util-compose",
             clone: cloneMdast,
             compose: composeMdast,
-            getSourceId,
           },
           remarkPlugins,
-        ),
-      )
+        );
+      })
     : undefined;
   const rehype = rehypePlugins
-    ? await import("hast-util-compose").then(({ cloneHast, composeHast, getSourceId }) =>
-        createStage<HastRoot>(
+    ? await import("hast-util-compose").then(({ cloneHast, composeHast, getSourceId }) => {
+        registerComposedSourceLookup("hast", getSourceId);
+        return createStage<HastRoot>(
           {
             name: "hast-util-compose",
             clone: cloneHast,
             compose: composeHast,
-            getSourceId,
           },
           rehypePlugins,
-        ),
-      )
+        );
+      })
     : undefined;
   let rootSource = "";
 

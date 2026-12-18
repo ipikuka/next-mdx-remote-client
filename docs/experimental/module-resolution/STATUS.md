@@ -478,11 +478,11 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - MR25A.3 removes Unified from regular dependencies, declares it as a peer and a development dependency, reuses the AST type exports from the composition utilities, and resolves the four type-only unused-value lint errors. No separate composition package or runtime/public API change.
 - [MR25A.3 report](MR25A3-DEPENDENCY-CONSOLIDATION.md) records the validation, including packed type resolution and the upstream no-hoist limitation. The maintainer confirmed the local MR25A.3 checks.
 - MR25A.4 uses the type re-exports from the published `unified-ast-transform@1.1.0`, removes Unified from peer dependencies and retains it only for development. Preserve the plugin type contracts and runtime output. See [MR25A.4 report](MR25A4-UNIFIED-TYPE-REEXPORTS.md) for validation and the local lockfile update.
-- The maintainer confirmed the MR25A.4 quality gates before MR25B.1.
 
-## MR25B.1 — Performance and memory audit
+## MR25B.1a — Registry conflict scan optimization
 
-- [Audit report](MR25B1-PERFORMANCE-AUDIT.md) records 1,068 independent processes across 13 workloads using the production build. The build had 100% type coverage. Timing and memory probes, fixtures and raw measurements are in the Git-ignored `archive/mr25-probes/mr25b1/` directory.
-- Repeated uses compiled each reachable raw source once per evaluation. The inactive flag path showed no material paired median cost. Dual-stage CAST on the 48-occurrence fixture increased the warm evaluation median from 6.90 to 83.85 ms. Native copies and clone validation accounted for most measured CAST work.
-- The combined SCF + MRF duplicate-key scan added about 40 ms with 100,000 unused sources. The stage utilities also revisited root children during clone validation. Two 600-call runs on the repeated dual-stage fixture stabilized near 46 MiB after GC, including 32 MiB of provenance table capacity, with 457–465 MiB peak RSS. The cache-off probe also retained provenance table capacity.
-- No release blocker was established for the tested configurations. Review the reported memory footprint for target deployments before enabling dual-stage analysis at this scale. Production code and tests were outside the audit changes. MR25B.2 awaits maintainer review.
+- The [focused report](MR25B1A-REGISTRY-SCAN-OPTIMIZATION.md) records the beta.5 baseline, unchanged Proxy and diagnostic semantics, 100% validation and the measured trade-off for the reverse registry shape. The candidate is ready for maintainer review. Other performance findings remain unchanged.
+
+## MR25B.1c — Composed AST provenance delegation
+
+- [Implementation and memory comparison](MR25B1C-PROVENANCE-OPTIMIZATION.md): remove the redundant composed-node registration pass, retain ordinary identities, and lazily delegate composed identity to the existing utility getters. The intentional extension to independently composed nodes is documented. The focused and full regression suites pass with 100% type and V8 coverage. Await maintainer review; occurrence-aware SCF remains separate backlog work.
