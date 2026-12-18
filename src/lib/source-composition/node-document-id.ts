@@ -4,6 +4,7 @@
  */
 
 import type { Node } from "mdast-util-compose";
+import { getSourceZone } from "../source-instance-composition/source-zone.js";
 
 type SourceLookup = (node: Node) => string | undefined;
 
@@ -15,7 +16,12 @@ let hastLookup: SourceLookup | undefined;
 export function getNodeDocumentId(node: object): string | undefined {
   // The utility accessors use WeakMap lookups, not AST shape inspection.
   return (
-    ordinaryDocumentIds?.get(node) ?? mdastLookup?.(node as Node) ?? hastLookup?.(node as Node)
+    ordinaryDocumentIds?.get(node) ??
+    // Both CAST implementations use the same utility accessors. SICF's
+    // occurrence IDs are not SCF document IDs.
+    (getSourceZone(node as Node)
+      ? undefined
+      : (mdastLookup?.(node as Node) ?? hastLookup?.(node as Node)))
   );
 }
 

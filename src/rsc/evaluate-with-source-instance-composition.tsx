@@ -30,13 +30,15 @@ import {
   type SourceZone,
 } from "../lib/source-instance-composition/source-zone.js";
 import type { RunResult } from "../lib/types.js";
+import type { InstanceComposition } from "../lib/source-instance-composition/composed-ast.js";
+import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
 
 const MAX_SOURCE_INSTANCE_DEPTH = 100;
 const MAX_SOURCE_COMPILATIONS = 256;
 type PreparedDocument = () => Promise<RunResult>;
 
-/** Independently compile each reached static source occurrence, without SCF or CAST. */
+/** Independently compile each reached static source occurrence, with optional CAST. */
 export async function evaluateWithSourceInstanceComposition<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
@@ -48,7 +50,6 @@ export async function evaluateWithSourceInstanceComposition<
   EvaluateResult<TFrontmatter, TScope>
 > {
   const {
-    mdxOptions = {},
     enableModuleResolution,
     disableImports,
     disableExports,
@@ -59,6 +60,8 @@ export async function evaluateWithSourceInstanceComposition<
     debug,
     scope = {} as TScope,
   } = options;
+  let mdxOptions = options.mdxOptions ?? {};
+  let composition: InstanceComposition | undefined;
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
   const sources = options.sources === undefined ? {} : options.sources;
   const entries =
@@ -84,11 +87,15 @@ export async function evaluateWithSourceInstanceComposition<
     let plan: InstancePlan = new Map();
     const selection = isRoot ? vfileDataIntoScope : undefined;
     const allowZones = isRoot || zone !== undefined;
+    const observation = allowZones
+      ? composition?.observe(file, zone, baseUrl, sources, mdxOptions.remarkRehypeOptions)
+      : undefined;
     const checkLateImports: Plugin<[], Program> = () => (tree) =>
       assertLateImports(tree, plan, baseUrl);
     const { compiledSource, staticDependencies } = await compile(file, {
       mdxOptions: {
         ...mdxOptions,
+        ...(observation && { remarkRehypeOptions: observation.remarkRehypeOptions }),
         baseUrl,
         providerImportSource: "#",
         recmaPlugins: [...(mdxOptions.recmaPlugins ?? []), checkLateImports],
@@ -99,9 +106,11 @@ export async function evaluateWithSourceInstanceComposition<
       nativeFallback,
       observers: {
         beforeRemark: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
+        afterRemark: observation?.captureRemark && (() => observation.captureRemark),
         beforeRehype: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
         afterRehype: () => (tree, currentFile) => {
           if (allowZones) {
+            observation?.captureRehype?.(tree);
             plan = planInstances(
               tree,
               currentFile,
@@ -110,6 +119,7 @@ export async function evaluateWithSourceInstanceComposition<
               entries,
               localScope,
               selection,
+              observation?.recordSite,
             );
           }
         },
@@ -186,10 +196,9 @@ export async function evaluateWithSourceInstanceComposition<
           (instance.binding || !Object.hasOwn(entries, key)) &&
           Object.hasOwn(sources, instance.sourceId)
         ) {
-          instances.set(
-            key,
-            await prepareRaw(instance.sourceId, allocateZone(instance.sourceId, zone)),
-          );
+          const child = allocateZone(instance.sourceId, zone);
+          observation?.bind(key, child);
+          instances.set(key, await prepareRaw(instance.sourceId, child));
         }
       }
     }
@@ -241,6 +250,10 @@ export async function evaluateWithSourceInstanceComposition<
           return Reflect.get(entries, key) as unknown;
         },
       });
+      if (isRoot && composition) {
+        await composition.finish(file, localScope, selection);
+        assertInstanceScope(plan, localScope);
+      }
       return runWithSourceInstances(
         String(compiledSource),
         {
@@ -282,6 +295,24 @@ export async function evaluateWithSourceInstanceComposition<
       }
     }
 
+    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, options.enableComposedAst);
+    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, options.enableComposedAst);
+    if (remark || rehype) {
+      mdxOptions = {
+        ...mdxOptions,
+        ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+        ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+      };
+      if (remark?.composed || rehype?.composed) {
+        const { createInstanceComposition } =
+          await import("../lib/source-instance-composition/composed-ast.js");
+        composition = await createInstanceComposition(
+          remark?.composed,
+          rehype?.composed,
+          String(vfile),
+        );
+      }
+    }
     const active = rootBase && URL.canParse(rootBase) ? [new URL(rootBase).href] : [];
     const execute = await prepareDocument(vfile, frontmatter, scope, rootBase, active, true);
     const { Content, mod } = await execute();

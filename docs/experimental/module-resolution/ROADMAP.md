@@ -119,29 +119,17 @@ No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMEN
 
 ## SICF — independent source instance composition
 
-| Stage                    | Deliverable                                                                                   | Status                   |
-| ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------ |
-| SICF research            | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted      |
-| SICF Core                | Independent evaluator, private instance resolution, public zone accessor and regression tests | Maintainer accepted      |
-| SICF readable zones      | Basename IDs, global counters and final-HAST occurrence order                                 | Implementation candidate |
-| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Research completed       |
-| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Next                     |
-| Beta.6                   | Full regression and package verification                                                      | Pending                  |
-| SICF consumer audit      | Packed Next.js production builds                                                              | After beta.6             |
-| SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                 |
+| Stage                    | Deliverable                                                                                   | Status                          |
+| ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------- |
+| SICF research            | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted             |
+| SICF Core                | Independent evaluator, private instance resolution, public zone accessor and regression tests | Maintainer accepted             |
+| SICF readable zones      | Basename IDs, global counters and final-HAST occurrence order                                 | Maintainer accepted             |
+| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Research completed              |
+| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Implemented; local gates passed |
+| Beta.6                   | Maintainer review, release preparation and publication                                        | Pending                         |
+| SICF consumer audit      | Packed Next.js production builds                                                              | After beta.6                    |
+| SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                        |
 
 No alteration of existing SCF/CAST behavior or new dependencies. See [SICF guide](../../source-instance-composition.md).
 
-### SCF CAST versus SICF CAST (planned SICF contract)
-
-This comparison belongs in the public SICF guide once the SICF CAST implementation is available.
-
-| Feature                            | SCF CAST                                     | SICF CAST                                |
-| ---------------------------------- | -------------------------------------------- | ---------------------------------------- |
-| Snapshot identity                  | Source ID                                    | Occurrence ID                            |
-| Repeated source                    | Clone of the same compiled document snapshot | Independently compiled document snapshot |
-| Provenance                         | `getNodeDocumentId()`                        | `getSourceZone()`                        |
-| Composed MDAST                     | Yes                                          | Yes                                      |
-| Composed HAST                      | Yes                                          | Yes                                      |
-| Composed plugin execution          | `unified-ast-transform`                      | `unified-ast-transform`                  |
-| Mutation projection into rendering | No                                           | No                                       |
+The SCF CAST versus SICF CAST comparison is now in the public [SICF guide](../../source-instance-composition.md#scf-cast-versus-sicf-cast).

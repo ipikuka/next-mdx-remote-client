@@ -52,7 +52,7 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
     enableSourceInstanceComposition?: boolean;
     /** Raw MDX source registry. Requires SCF or SICF. */
     sources?: Sources;
-    /** Enables static composed AST processing within SCF. Defaults to false. */
+    /** Enables static composed AST processing within SCF or SICF. Defaults to false. */
     enableComposedAst?: boolean;
     /**
      * Whether to fall back to native module imports when a module

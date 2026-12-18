@@ -50,9 +50,13 @@ export function createSourceZoneAllocator() {
 
 let zones: WeakMap<object, SourceZone> | undefined;
 
-/** Returns the SICF zone of an ordinary AST node or VFile, if recorded. */
+/** Returns the SICF zone of an ordinary or composed AST node or VFile, if recorded. */
 export function getSourceZone(target: Node | VFile): SourceZone | undefined {
   return zones?.get(target);
+}
+
+export function registerSourceZone(target: Node | VFile, zone: SourceZone): void {
+  (zones ??= new WeakMap()).set(target, zone);
 }
 
 type SyntaxNode =
@@ -64,11 +68,10 @@ export function associateSourceZone(
   file: VFile,
   zone: SourceZone | undefined,
 ): void {
-  if (zone) zones ??= new WeakMap();
+  if (zone) registerSourceZone(file, zone);
   if (!zones) return;
 
-  if (zone) zones.set(file, zone);
-  else zones.delete(file);
+  if (!zone) zones.delete(file);
 
   const pending = [tree];
   for (let node = pending.pop(); node; node = pending.pop()) {

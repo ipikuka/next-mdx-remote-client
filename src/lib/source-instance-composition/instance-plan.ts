@@ -4,6 +4,7 @@
  */
 
 import type { Root } from "hast-util-compose";
+import type { Root as MdastRoot } from "mdast-util-compose";
 import type { Program } from "estree-jsx";
 import type {} from "mdast-util-mdx";
 import type { VFile } from "vfile";
@@ -17,6 +18,7 @@ import type { Sources } from "../../rsc/types.js";
 export const instanceError = "[source instance composition in mdx]";
 type Content = Root["children"][number];
 type UseSite = Extract<Content, { type: "mdxJsxFlowElement" }>;
+export type ObserveInstance = (node: UseSite, key: string, sourceId: string) => void;
 
 type Instance = {
   sourceId: string;
@@ -34,7 +36,11 @@ function getCanonicalKey(specifier: string, baseUrl: string | URL | undefined) {
   }
 }
 
-function defaultBindings(tree: Root, baseUrl: string | URL | undefined, sources: Sources) {
+export function defaultBindings(
+  tree: Root | MdastRoot,
+  baseUrl: string | URL | undefined,
+  sources: Sources,
+) {
   const defaults = new Map<string, string>();
   for (const node of tree.children) {
     if (node.type !== "mdxjsEsm") continue;
@@ -103,6 +109,7 @@ export function planInstances(
   modules: Modules,
   scope: object,
   selection: VfileDataIntoScope | undefined,
+  observe?: ObserveInstance,
 ): InstancePlan {
   const plan: InstancePlan = new Map();
   const defaults = defaultBindings(tree, baseUrl, sources);
@@ -142,6 +149,7 @@ export function planInstances(
   for (const { node, sourceId } of sites) {
     if (!plan.has(sourceId)) {
       plan.set(sourceId, { sourceId });
+      observe?.(node, sourceId, sourceId);
       continue;
     }
     if (!keys) {
@@ -168,6 +176,7 @@ export function planInstances(
     names.add(binding);
     keys.add(key);
     plan.set(key, { sourceId, binding });
+    observe?.(node, key, sourceId);
     tree.children.push(aliasImport(binding, key));
     node.name = binding;
   }

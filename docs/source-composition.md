@@ -176,7 +176,7 @@ const result = await evaluate({
 
 The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered lookups registry-only. SCF alone uses native loading for other imports. Existing `disableImports` restrictions still apply to surviving lookups.
 
-All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires `enableSourceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
+All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
 
 ## Discover reusable sources automatically
 
@@ -287,7 +287,7 @@ Use the normal Unified tuple syntax to pass plugin options. Ordinary compilation
 - CAST accepts processor-independent plugins returning same-type remark or rehype transformers. The wrappers reject declared AST conversions at the TypeScript level; the developer must still place each plugin in the correct AST stage. No runtime AST-family validation is performed. Plugins requiring `this` (including `this.data("settings")`), parser/compiler setup, or processor-specific state are not supported in the composed phase. Use them as ordinary plugins instead.
 - `unified-ast-transform` executes the resulting transformers sequentially, with synchronous, Promise-based and callback-based completion. Each transformer receives the current tree and VFile, including replacements from earlier transformers. No Unified processor is created for CAST.
 
-A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires both `enableSourceComposition: true` and `enableComposedAst: true`. If no enabled wrapped registrations exist, the CAST engine is not loaded.
+A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires `enableComposedAst: true` together with SCF or [SICF](source-instance-composition.md#composed-ast-processing). The examples in this guide use SCF. If no enabled wrapped registrations exist, the CAST engine is not loaded.
 
 ### Create a table of contents from composed documents
 

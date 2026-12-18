@@ -53,14 +53,18 @@ export async function evaluate<
         '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
-    if (enableComposedAst === true && enableSourceComposition !== true) {
+    if (
+      enableComposedAst === true &&
+      enableSourceComposition !== true &&
+      enableSourceInstanceComposition !== true
+    ) {
       throw new Error(
-        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
     // Disabled registrations must still be unwrapped before ordinary compilation.
-    // Active CAST routing is owned by the SCF evaluator.
-    if (enableSourceComposition !== true) {
+    // Active CAST routing is owned by the selected composition evaluator.
+    if (enableSourceComposition !== true && enableSourceInstanceComposition !== true) {
       const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
       const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
       if (remark || rehype) {

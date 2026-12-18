@@ -2,7 +2,7 @@
 
 The **Source Instance Composition Feature (SICF)** is an opt-in RSC alternative to the [Source Composition Feature (SCF)](source-composition.md). Use SICF when you want ordinary remark and rehype plugins to process independent static occurrences of reusable raw MDX sources.
 
-Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`. Both features use the existing `sources` registry; they cannot be enabled together. SICF Core does not require MRF or provide composed AST processing.
+Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`. Both features use the existing `sources` registry; they cannot be enabled together. SICF does not require MRF. Optional Composed AST (CAST) processing is enabled separately by `enableComposedAst: true`.
 
 ## SCF versus SICF
 
@@ -16,7 +16,7 @@ Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`. Both f
 | Composition Zones | No | Yes |
 | CAST required | No | No |
 
-Choose SCF for shared module identity, fewer compilations, or CAST analysis across sources. Choose SICF for independent static source instances and ordinary zone-aware transformations. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
+Choose SCF for shared module identity and fewer compilations. Choose SICF for independent static source instances, ordinary zone-aware transformations, and occurrence-aware CAST. Both features support optional composed AST analysis. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
 
 ## Reuse the same raw source
 
@@ -64,7 +64,7 @@ interface SourceZone {
 }
 ```
 
-The accessor accepts an ordinary AST node or a VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"note"` and `"note-1"`.
+The accessor accepts an ordinary or composed AST node or an ordinary VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"note"` and `"note-1"`.
 
 The occurrence ID uses a readable basename of the original source key, not the import binding. The first occurrence is unnumbered; additional occurrences use an increasing suffix (`note`, `note-1`, `note-2`). Counters are shared throughout one evaluation, including nested sources, and reset on the next evaluation. The `parent` descriptor preserves the composition hierarchy independently of the name.
 
@@ -83,7 +83,7 @@ For URLs, the basename is derived from the pathname (without query or fragment);
 
 Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are not global document identifiers or a prescribed HTML ID format.
 
-Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone, and `getNodeDocumentId` remains the separate SCF/CAST API.
+Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. A composed analysis VFile has no zone. `getNodeDocumentId` remains the separate SCF/CAST API.
 
 ### Give generated heading IDs an occurrence-specific prefix
 
@@ -128,6 +128,75 @@ const remarkInspectZone: Plugin<[], Root> = () => (tree, file) => {
 };
 ```
 
+## Composed AST processing
+
+Enable CAST with SICF using the same `operateInComposedAst` and `operateOnlyInComposedAst` wrappers as SCF. CAST is still optional and analysis-only.
+
+### SCF CAST versus SICF CAST
+
+| Feature | SCF CAST | SICF CAST |
+| --- | --- | --- |
+| Snapshot identity | Source ID | Occurrence ID |
+| Repeated source | Clone of the same compiled document snapshot | Independently compiled document snapshot |
+| Provenance | `getNodeDocumentId()` | `getSourceZone()` |
+| Composed MDAST | Yes | Yes |
+| Composed HAST | Yes | Yes |
+| Composed plugin execution | `unified-ast-transform` | `unified-ast-transform` |
+| Mutation projection into rendering | No | No |
+
+Both modes capture final ordinary AST snapshots only for the stages with active composed plugins. In SICF, the snapshots are keyed by the actual occurrence IDs allocated during ordinary compilation. Every composed source node retains its original immutable zone descriptor, including its parent. Root nodes remain unzoned; an ordinary node created by a plugin can acquire the containing document's zone in the composed snapshot, but a node newly created by a composed transformer does not automatically acquire one.
+
+### Collect a TOC from independently instantiated sources
+
+Use [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) in ordinary rehype to assign heading IDs, then [rehype-flexible-toc](https://github.com/ipikuka/rehype-flexible-toc) in composed HAST to collect the actual IDs. No changes to either plugin are needed.
+
+```tsx
+import {
+  evaluate,
+  getSourceZone,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import rehypeFlexibleToc from "rehype-flexible-toc";
+
+const { content, scope, error } = await evaluate({
+  source,
+  options: {
+    enableSourceInstanceComposition: true,
+    enableComposedAst: true,
+    sources,
+    vfileDataIntoScope: "toc",
+    mdxOptions: {
+      baseUrl,
+      rehypePlugins: [
+        [rehypeFlexibleSlug, {
+          prefix(node) {
+            const zone = getSourceZone(node);
+            return zone ? `${zone.occurrenceId}-` : "";
+          },
+        }],
+        operateOnlyInComposedAst(rehypeFlexibleToc),
+      ],
+    },
+  },
+});
+
+if (error) throw error;
+// scope.toc contains TOC entries for the static composed document.
+```
+
+The composed HAST preserves the actual heading IDs produced in each ordinary instance, such as `note-note` and `note-1-note`. The TOC uses those IDs rather than regenerating them. Explicit/custom IDs and dynamic React render multiplicity are still application concerns.
+
+### Stage boundaries
+
+- Composed MDAST and HAST are independent analysis trees; mutations affect later composed transformers of the same stage, not executable output or the other AST.
+- The final ordinary HAST determines which source instances are compiled. Composed HAST expands the exact reached use-sites; generated private import aliases are not exposed in analysis snapshots.
+- Composed MDAST expands an earlier static flow use-site only when it maps unambiguously to a reached final HAST occurrence with the same canonical source binding. Ordinary rehype may delete, reorder, add, clone or rebind JSX. Surviving references retain their real occurrence identities, while removed, replaced or ambiguous earlier sites stay opaque. A new HAST-only site appears only in composed HAST. The original JSX ordering of each snapshot is preserved.
+- For composed remark, SICF records the MDAST-to-HAST flow use-site relationship at MDX lowering. It preserves custom remark-rehype handlers; a single corresponding flow node can be linked, but array/removed/non-flow outputs are not guessed. It inserts no zone nodes or metadata markers.
+- ESM is removed from detached analysis snapshots. Preloaded/native modules, unzoned module-only raw source branches and ineligible JSX remain opaque. No extra source compilation or dynamic render simulation is performed.
+- Plugins run with the same [CAST transformer contract](source-composition.md#composed-ast-cast) as SCF: context-independent same-type transformers, registration order, remark before rehype, and the final analysis VFile's data and messages committed to the root. Selected analysis data enters the root scope after child namespace execution and before root execution; it does not retroactively change child scope.
+- The two composition utilities enforce their existing clone and expansion safeguards. No composed ESTree stage is provided.
+
 ## Static occurrence and module semantics
 
 An eligible site is a childless MDX JSX flow element in the final ordinary HAST whose simple component name matches a top-level default import (including `import { default as Note }`) from an own key of the raw `sources` registry. Eligibility is determined after ordinary rehype transformations. SICF does not evaluate JSX expressions or predict React's render multiplicity.
@@ -150,6 +219,6 @@ SICF preserves the SCF source-key/base-URL rules, raw registry format policy, in
 
 Every evaluation may compile up to 256 raw source instances (the root does not count), with a maximum source dependency depth of 100 (root depth 0). Module-only raw dependencies also count. Cycles are detected along the active chain of canonical source keys; sibling repetitions and diamond graphs are valid. Exceeding a limit returns an evaluation error, not partially rendered content. These are internal safeguards, not public options or bounds on arbitrary plugin execution, source size or rendering.
 
-SICF is RSC-only. `serialize` and the client entry points do not accept SICF. `enableComposedAst: true` still requires SCF; the existing CAST wrappers cannot run a composed analysis under SICF. The normal RSC dispatch path rejects enabling both composition features.
+SICF is RSC-only. `serialize` and the client entry points do not accept SICF. `enableComposedAst: true` requires SCF or SICF. The same wrappers are supported by both features. The normal RSC dispatch path rejects enabling both composition features.
 
 MDX is trusted executable code. SICF does not sandbox content, plugins, scope or imported modules.

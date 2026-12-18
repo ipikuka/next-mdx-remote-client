@@ -114,11 +114,7 @@ describe("SICF core activation", () => {
     expect(loaded).toEqual({ sicf: 1, scf: 1, prepare: 1, cast: 0 });
   });
 
-  it.each([
-    { enableSourceComposition: true },
-    { enableComposedAst: true },
-    { modules: {} },
-  ] satisfies EvaluateOptions[])(
+  it.each([{ enableSourceComposition: true }, { modules: {} }] satisfies EvaluateOptions[])(
     "rejects conflicting flags before compilation (%j)",
     async (options) => {
       const inspect = vi.fn();

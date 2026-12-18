@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: SICF readable occurrence identities; production-code quality gates are green in the isolated Node 24/React 19 workspace.** The maintainer accepted the original SICF Core. SICF CAST implementation follows review of this revision; packaged Next.js consumer and performance audits are deferred. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for the original Core candidate.
+**Current milestone: SICF CAST candidate; all production-code quality gates and local package SSR verification passed in the isolated Node 24/React 19 workspace.** The maintainer accepted SICF Core and readable occurrence identities. Next.js consumer and performance audits remain deferred until after beta.6. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for the original Core candidate.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -501,3 +501,12 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - Node 24.24.0 / React 19.3.1 / MDX 3.1.1: 44 files, 543/543 tests passed, including 30 SICF tests; V8 coverage 100% in all four categories; type coverage 5852/5852 (100%); strict TypeScript and ESLint passed. Actual Node SSR using the real rehype-flexible-slug source produced sequential unique Note IDs in a repeated/nested fixture with reversed imports.
 - No changes to SCF, its CAST, the MRF implementation or package dependencies/version. The CAST comparison is recorded in the roadmap for inclusion in the public guide when SICF CAST ships.
 - Next: maintainer review, SICF CAST implementation, regression/package verification, beta.6, then consumer audit. SICF performance audit remains deferred.
+
+## SICF CAST — occurrence-aware analysis
+
+- Implemented the isolated SICF composition engine for mdast and HAST using existing CAST flags and wrappers. Capture and expansion use actual occurrence identities, preserve immutable ordinary zones and leave the rendered program unchanged. Only effective composed stages load their utilities.
+- The MDAST-to-HAST correspondence uses a wrapped lowering handler instead of temporary AST markers. Preserve custom handlers and only expand earlier use-sites with unambiguous actual reached occurrence bindings. Replaced or ambiguous earlier sites remain opaque. Retain independent snapshots and the utility safeguards, including the second cloning pass.
+- Updated `mdast-util-compose` to 1.1.1 and `hast-util-compose` to 1.0.1. No new dependency or public option. SCF evaluator and composition engine are unchanged; the shared document-ID accessor excludes SICF zones so utility-owned occurrence IDs cannot leak into SCF identity.
+- Node 24.24.0 / React 19.3.1 / MDX 3.1.1: production build passed with 6620/6620 type coverage (100%); strict TypeScript and ESLint passed. Full suite: 45 files, 564/564 tests, including 22 SICF CAST tests; V8 statements, branches, functions and lines all 100%.
+- `npm pack` passed. Node SSR of the extracted packed artifact using the real rehype-flexible-slug and rehype-flexible-toc sources, with nested/repeated sources and reversed imports, produced eight distinct heading IDs in static order: article, intro-intro, note-note, disclaimer-disclaimer, note-1-note, intro-1-intro, note-2-note, end. All eight TOC hrefs matched the rendered IDs. No Next.js production build or SICF performance audit was performed in this stage.
+- The [public SICF guide](../../source-instance-composition.md#scf-cast-versus-sicf-cast) contains the requested comparative table and executable configuration example. Await maintainer review, then beta.6 preparation. No version bump or publication.
