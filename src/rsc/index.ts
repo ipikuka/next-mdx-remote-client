@@ -10,6 +10,10 @@ export {
   operateOnlyInComposedAst,
 } from "../lib/source-composition/operate-in-composed-ast.js";
 export { getNodeDocumentId } from "../lib/source-composition/node-document-id.js";
+export {
+  getSourceZone,
+  type SourceZone,
+} from "../lib/source-instance-composition/source-zone.js";
 
 export type {
   MDXRemoteProps,

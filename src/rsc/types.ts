@@ -48,7 +48,9 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
     modules?: Modules;
     /** Enables the Source Composition Feature in RSC. Defaults to false. */
     enableSourceComposition?: boolean;
-    /** Raw MDX source registry. Requires enableSourceComposition. */
+    /** Enables independent static source instances in RSC. Mutually exclusive with SCF. */
+    enableSourceInstanceComposition?: boolean;
+    /** Raw MDX source registry. Requires SCF or SICF. */
     sources?: Sources;
     /** Enables static composed AST processing within SCF. Defaults to false. */
     enableComposedAst?: boolean;

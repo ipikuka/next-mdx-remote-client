@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: MR23 implementation candidate; local regression gates pending.** See the [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
+**Current milestone: SICF Core implementation candidate; production-code quality gates are green in the isolated Node 24/React 19 workspace.** Maintainer application/acceptance and packaged Next.js consumer validation remain pending. See the [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md).
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -486,3 +486,10 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 ## MR25B.1c — Composed AST provenance delegation
 
 - [Implementation and memory comparison](MR25B1C-PROVENANCE-OPTIMIZATION.md): remove the redundant composed-node registration pass, retain ordinary identities, and lazily delegate composed identity to the existing utility getters. The intentional extension to independently composed nodes is documented. The focused and full regression suites pass with 100% type and V8 coverage. Await maintainer review; occurrence-aware SCF remains separate backlog work.
+
+## SICF Core — independent source instances
+
+- Maintainer accepted the research direction and initial module/zone/limit contracts. Implemented the independent RSC evaluator, private generated bindings, ordinary node/VFile zones and opt-in routing. Existing SCF/CAST and MRF implementation files are unchanged.
+- Node 24.24.0 / React 19.3.1 / MDX 3.1.1: 44 files, 541/541 tests passed; 100% V8 statements, branches, functions and lines; 100% type coverage (5748/5748); strict project TypeScript and ESLint passed.
+- Actual locally packed package passed Node SSR with real rehype-flexible-slug, native import fallback, nested diamond zones, and strict packed NodeNext/bundler type checks. No new dependency or package version change; no publication.
+- Next: maintainer local validation and acceptance, followed by packaged Next.js Turbopack/Webpack and practical performance audit. SICF CAST is outside this milestone.

@@ -2,7 +2,7 @@
 
 Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`.
 
-The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Neither registry enables its feature automatically. The `enableSourceComposition` option defaults to `false`. Set it to `true` to use SCF; supplying `sources` without enabling it is a configuration error, even when `sources` is empty.
+The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Neither registry enables its feature automatically. The `enableSourceComposition` option defaults to `false`. Set it to `true` to use SCF; supplying `sources` without enabling SCF or the independent [SICF alternative](source-instance-composition.md) is a configuration error, even when `sources` is empty.
 
 > Execute only trusted MDX. Source composition and module resolution are not security sandboxes.
 
@@ -176,7 +176,7 @@ const result = await evaluate({
 
 The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered lookups registry-only. SCF alone uses native loading for other imports. Existing `disableImports` restrictions still apply to surviving lookups.
 
-All three RSC feature flags default to `false`. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires `enableSourceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
+All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires `enableSourceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
 
 ## Discover reusable sources automatically
 
@@ -384,6 +384,8 @@ This example uses the `evaluate`, `getPrefix` and wrapper imports from the prece
 - Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
 
 ## Feature boundaries
+
+The following table assumes SICF is disabled. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
 
 | MRF | SCF | CAST | Result |
 | --- | --- | --- | --- |

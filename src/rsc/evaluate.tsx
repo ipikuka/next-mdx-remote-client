@@ -28,6 +28,7 @@ export async function evaluate<
   const {
     enableModuleResolution,
     enableSourceComposition,
+    enableSourceInstanceComposition,
     enableComposedAst,
     modules,
     sources,
@@ -38,9 +39,18 @@ export async function evaluate<
         '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
       );
     }
-    if (sources !== undefined && enableSourceComposition !== true) {
+    if (enableSourceComposition === true && enableSourceInstanceComposition === true) {
       throw new Error(
-        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+        '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
+      );
+    }
+    if (
+      sources !== undefined &&
+      enableSourceComposition !== true &&
+      enableSourceInstanceComposition !== true
+    ) {
+      throw new Error(
+        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
     if (enableComposedAst === true && enableSourceComposition !== true) {
@@ -75,6 +85,15 @@ export async function evaluate<
     };
   }
 
+  if (enableSourceInstanceComposition === true) {
+    const { evaluateWithSourceInstanceComposition } =
+      await import("./evaluate-with-source-instance-composition.js");
+    return evaluateWithSourceInstanceComposition<TFrontmatter, TScope>({
+      source,
+      options,
+      components,
+    });
+  }
   if (enableSourceComposition === true) {
     const { evaluateWithSourceComposition } =
       await import("./evaluate-with-source-composition.js");

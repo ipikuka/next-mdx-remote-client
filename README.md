@@ -54,6 +54,7 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 - **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
 - **Opt-in module resolution (v3.1.0):** remote MDX can import npm packages, local modules, application components, assets, and reusable MDX documents through the namespace-only `modules` option, enabled with `enableModuleResolution: true`. The feature supports static imports, dynamic imports, re-exports, application aliases, and relative module specifiers resolved against `baseUrl`, while preserving the standard execution pipeline when not enabled.
 - **Source Composition Feature (SCF, v3.1.0):** MDX documents can import other MDX documents supplied as raw strings in `sources`, with `enableSourceComposition: true`. Nested dependencies are resolved using their own document URLs, with shared module identity and circular dependency detection.
+- **Source Instance Composition Feature (SICF):** an independent RSC alternative to SCF, with per-static-occurrence compilation and Composition Zones exposed by `getSourceZone`.
 - **Composed AST (CAST):** opt-in static analysis across composed sources, with `enableComposedAst` and the RSC wrappers `operateInComposedAst` and `operateOnlyInComposedAst`.
 - **Selective module registration and binding validation (v3.1.0):** applications can register only the exports needed by their MDX documents, allowing bundlers to benefit from tree shaking. Explicitly imported named and default bindings are validated against the registered namespace, with clear diagnostics for missing modules and exports.
 - **Native module import fallback in RSC (v3.1.0):** when module resolution is enabled with `enableModuleResolution: true`, `evaluate` and `MDXRemote` use registry-first resolution and fall back to native module imports when a module is not registered. Static fallback preserves execution order, while dynamic fallback loads modules only when invoked. Registry-only resolution can be selected with `nativeModuleImportFallback: false`. Native fallback is disabled when `disableImports` is enabled. CSR continues to use registry-only resolution, preserving its synchronous execution contracts.
@@ -199,6 +200,12 @@ export function Article({ source }: { source: string }) {
 ```
 
 SCF prepares statically reached raw documents once per evaluation. With SCF enabled, optional **Composed AST (CAST)** processing can collect static content metadata across those documents without changing their executable ASTs. See the **[source composition feature guide](docs/source-composition.md)** for raw sources, combined MRF/SCF usage, and composed AST analysis.
+
+## Source Instance Composition
+
+Use `enableSourceInstanceComposition: true` instead of `enableSourceComposition` to compile eligible static raw source occurrences independently. Ordinary remark and rehype plugins can use `getSourceZone(node)` or `getSourceZone(file)` to access the instance's source and occurrence identity. SICF and SCF are mutually exclusive; CAST currently remains SCF-only.
+
+See the **[source instance composition feature guide](docs/source-instance-composition.md)** for the SCF–SICF comparison, semantics, limits and a zone-aware heading ID example.
 
 ## Initial Security Concerns
 
@@ -603,6 +610,7 @@ type EvaluateOptions<TScope> = {
   enableModuleResolution?: boolean;
   modules?: Modules;
   enableSourceComposition?: boolean;
+  enableSourceInstanceComposition?: boolean;
   sources?: Sources;
   enableComposedAst?: boolean;
   nativeModuleImportFallback?: boolean;
@@ -615,7 +623,7 @@ type EvaluateOptions<TScope> = {
 };
 ```
 
-Set `enableModuleResolution: true` to opt in to [module resolution](#module-resolution) and `enableSourceComposition: true` to opt in to [source composition](#source-composition). All three feature flags default to `false`. Omitted and empty registries are equivalent when the corresponding feature is enabled. CAST requires SCF and an effective wrapped remark or rehype plugin. Registry presence alone does not enable a feature.
+Set `enableModuleResolution: true` to opt in to [module resolution](#module-resolution) and `enableSourceComposition: true` to opt in to [source composition](#source-composition). Use `enableSourceInstanceComposition: true` for [SICF](#source-instance-composition) instead of SCF. All four feature flags default to `false`. Omitted and empty registries are equivalent when the corresponding feature is enabled. CAST requires SCF and an effective wrapped remark or rehype plugin. Registry presence alone does not enable a feature.
 
 #### `mdxOptions`
 
@@ -681,9 +689,13 @@ See the [module resolution feature guide](docs/module-resolution.md).
 
 It is a **boolean** option that enables SCF in RSC. By default it is **false**.
 
+#### `enableSourceInstanceComposition`
+
+Enables independent static raw source instances in RSC, with Composition Zones accessible through `getSourceZone`. Defaults to `false`. It is mutually exclusive with SCF. See the [SICF guide](docs/source-instance-composition.md).
+
 #### `sources`
 
-It is an optional registry of raw MDX source strings. It requires `enableSourceComposition: true`.
+It is an optional registry of raw MDX source strings. It requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`, but not both.
 
 ```typescript
 const options: EvaluateOptions = {

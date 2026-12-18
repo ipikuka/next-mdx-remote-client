@@ -116,3 +116,14 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR26    | Release preparation                                                   | Maintainer approval, versioning and publishing |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
+
+## SICF — independent source instance composition
+
+| Stage               | Deliverable                                                                                   | Status                     |
+| ------------------- | --------------------------------------------------------------------------------------------- | -------------------------- |
+| SICF research       | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted        |
+| SICF Core           | Independent evaluator, private instance resolution, public zone accessor and regression tests | Implementation candidate   |
+| SICF consumer audit | Packed Next.js production builds and practical performance evaluation                         | Pending                    |
+| SICF CAST           | Separate assessment of occurrence-aware composed ASTs                                         | Deferred; not part of Core |
+
+No alteration of existing SCF/CAST behavior or new dependencies. See [SICF guide](../../source-instance-composition.md).

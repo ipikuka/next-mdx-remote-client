@@ -1,0 +1,140 @@
+# Source Instance Composition Feature (SICF)
+
+The **Source Instance Composition Feature (SICF)** is an opt-in RSC alternative to the [Source Composition Feature (SCF)](source-composition.md). Use SICF when you want ordinary remark and rehype plugins to process independent static occurrences of reusable raw MDX sources.
+
+Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`. Both features use the existing `sources` registry; they cannot be enabled together. SICF Core does not require MRF or provide composed AST processing.
+
+## SCF versus SICF
+
+| Feature | SCF | SICF |
+| --- | --- | --- |
+| Compilation | Once per canonical source | Once per eligible static source occurrence |
+| Module namespace | Shared per canonical source | Separate per eligible source instance |
+| Source registry | `sources` | `sources` |
+| Module resolution | MRF infrastructure | MRF infrastructure |
+| Ordinary plugins | Run per source | Run per instance |
+| Composition Zones | No | Yes |
+| CAST required | No | No |
+
+Choose SCF for shared module identity, fewer compilations, or CAST analysis across sources. Choose SICF for independent static source instances and ordinary zone-aware transformations. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
+
+## Reuse the same raw source
+
+```tsx
+import { evaluate } from "next-mdx-remote-client/rsc";
+
+const baseUrl = "https://content.example/article.mdx";
+const sources = {
+  "https://content.example/Note.mdx": "## Note\n\nReusable content.",
+};
+
+const source = `
+import Note from "./Note.mdx";
+
+# Article
+
+<Note />
+
+<Note />
+`;
+
+const { content, error } = await evaluate({
+  source,
+  options: {
+    enableSourceInstanceComposition: true,
+    sources,
+    mdxOptions: { baseUrl },
+  },
+});
+
+if (error) throw error;
+```
+
+The root and both Note instances are compiled and executed separately. Each instance receives its own ordinary compilation pipeline. The original source URL and source-relative import resolution remain unchanged. Raw source text can be reused; compiled module namespaces are not shared between eligible occurrences.
+
+## Composition Zones
+
+Import `getSourceZone` and, optionally, the `SourceZone` type from `next-mdx-remote-client/rsc`.
+
+```ts
+interface SourceZone {
+  readonly sourceId: string;
+  readonly occurrenceId: string;
+  readonly parent?: SourceZone;
+}
+```
+
+The accessor accepts an ordinary AST node or a VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"1"` and `"2"`.
+
+Nested eligible use-sites extend their parent's path, e.g. `"1.1"` and `"2.1"`. Occurrence numbering follows the depth-first order of eligible sites in each final HAST, not the order of import declarations or dependency execution. Paths are deterministic for an unchanged static composition, invocation-local, and may change when the document or its plugins change. They are not global document identifiers or a prescribed HTML ID format.
+
+Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone, and `getNodeDocumentId` remains the separate SCF/CAST API.
+
+### Give generated heading IDs an occurrence-specific prefix
+
+The existing [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) supports a function prefix. No adjustment to the plugin itself is required:
+
+```tsx
+import { evaluate, getSourceZone } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const zone = getSourceZone(node);
+    return zone ? `${zone.occurrenceId.replaceAll(".", "-")}-` : "";
+  },
+};
+
+const { content, error } = await evaluate({
+  source,
+  options: {
+    enableSourceInstanceComposition: true,
+    sources,
+    mdxOptions: {
+      baseUrl,
+      rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
+    },
+  },
+});
+```
+
+For the two static Note occurrences, this policy generates `1-note` and `2-note` while retaining the root heading ID. NMRC itself neither generates nor rewrites heading IDs. The callback can use the source ID, occurrence path or parent descriptor to define another policy. Existing explicit IDs, local references, footnotes, arbitrary runtime rendering and collisions introduced by other plugins are application concerns; SICF does not guarantee global DOM-ID uniqueness.
+
+For your own plugin, use the VFile context when inspecting both existing and newly created nodes:
+
+```ts
+import { getSourceZone } from "next-mdx-remote-client/rsc";
+import type { Root } from "mdast";
+import type { Plugin } from "unified";
+
+const remarkInspectZone: Plugin<[], Root> = () => (tree, file) => {
+  const zone = getSourceZone(file);
+  // Apply your ordinary transformation using the current zone.
+};
+```
+
+## Static occurrence and module semantics
+
+An eligible site is a childless MDX JSX flow element in the final ordinary HAST whose simple component name matches a top-level default import (including `import { default as Note }`) from an own key of the raw `sources` registry. Eligibility is determined after ordinary rehype transformations. SICF does not evaluate JSX expressions or predict React's render multiplicity.
+
+| Import or usage | Behavior |
+| --- | --- |
+| First eligible use of a raw key in a parent | Uses the original canonical import binding and a zone |
+| Additional eligible use of that raw key in the same parent | Separate compiled instance with a private binding and its own zone |
+| Raw key used in another parent instance | Independent local namespace |
+| Raw module imported only for exports, layout, side effects or noneligible usages | One conventional unzoned namespace per key in that parent, including its unzoned dependency subtree |
+| Authored named/default import or dynamic import of a locally prepared raw key | The canonical namespace in the same parent; the first eligible instance if present |
+| Dynamic-only raw dependency not prepared in that parent | An error, even if another parent prepared that source |
+| Preloaded or native module | Existing MRF behavior |
+
+Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independently zoned instances. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
+
+SICF preserves the SCF source-key/base-URL rules, raw registry format policy, inherited root scope, per-document frontmatter and ordinary compiler options. With MRF enabled, keep `modules` and `sources` disjoint. As in SCF, MRF is optional; native fallback for unregistered external modules is controlled by the existing MRF options. Generated instance bindings are private and cannot be retrieved through authored dynamic imports. They are not user-addressable registry keys.
+
+## Limits and compatibility
+
+Every evaluation may compile up to 256 raw source instances (the root does not count), with a maximum source dependency depth of 100 (root depth 0). Module-only raw dependencies also count. Cycles are detected along the active chain of canonical source keys; sibling repetitions and diamond graphs are valid. Exceeding a limit returns an evaluation error, not partially rendered content. These are internal safeguards, not public options or bounds on arbitrary plugin execution, source size or rendering.
+
+SICF is RSC-only. `serialize` and the client entry points do not accept SICF. `enableComposedAst: true` still requires SCF; the existing CAST wrappers cannot run a composed analysis under SICF. The normal RSC dispatch path rejects enabling both composition features.
+
+MDX is trusted executable code. SICF does not sandbox content, plugins, scope or imported modules.

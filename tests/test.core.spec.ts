@@ -20,6 +20,7 @@ test("should expose the public apis", async function () {
     "MDXRemote",
     "evaluate",
     "getNodeDocumentId",
+    "getSourceZone",
     "operateInComposedAst",
     "operateOnlyInComposedAst",
   ]);

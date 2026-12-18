@@ -1,0 +1,79 @@
+/**
+ * Copyright (c) @talatkuyuk AKA @ipikuka
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+import { getConstructedFunction } from "../function-cache.js";
+import type { MDXModule } from "../mdx-types.js";
+import { createModuleResolution, type Modules } from "../module-resolution/module-registry.js";
+import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
+import { assertRuntimeScope, prepareConstruction } from "../run.js";
+import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
+import { instanceError } from "./instance-plan.js";
+
+/** Execute SICF's static-only private bindings without exposing them to authored import(). */
+export async function runWithSourceInstances(
+  code: string,
+  { modules, disableRuntimeCache, ...options }: RunOptions & { modules: Modules },
+  instances: Modules,
+  nativeFallback: boolean,
+  disableImports: boolean | undefined,
+): Promise<RunResult> {
+  assertRuntimeScope(options.scope);
+  const { keys, values } = prepareConstruction(options);
+  const canonical = createModuleResolution(modules);
+  const privateResolver = createModuleResolution(instances);
+  let load: ReturnType<typeof getConstructedFunction> | undefined;
+
+  function importNative(key: string) {
+    load ??= getConstructedFunction(
+      "sync",
+      ["specifier"],
+      "return import(specifier);",
+      disableRuntimeCache,
+    );
+    return load(key) as Promise<unknown>;
+  }
+
+  Object.defineProperty(values[keys.indexOf("runMdxOptions")], "moduleResolution", {
+    enumerable: true,
+    value: {
+      resolveStatic(key: string, bindings?: readonly string[]) {
+        if (Object.hasOwn(instances, key)) return privateResolver.resolveStatic(key, bindings);
+        if (!nativeFallback || Object.hasOwn(modules, key))
+          return canonical.resolveStatic(key, bindings);
+        return undefined;
+      },
+      async resolveDynamic(value: unknown, baseUrl: RunMdxOptions["baseUrl"]) {
+        const specifier = `${value}`;
+        let key: string;
+        try {
+          key = canonicalizeSpecifier(specifier, baseUrl ?? undefined);
+        } catch {
+          throw new TypeError(
+            `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
+          );
+        }
+        if (Object.hasOwn(instances, key)) {
+          throw new Error(
+            `${instanceError} Internal instance key ${JSON.stringify(key)} is not importable.`,
+          );
+        }
+        if (!nativeFallback || Object.hasOwn(modules, key)) return canonical.resolveStatic(key);
+        return importNative(key);
+      },
+      importNative,
+    },
+  });
+
+  const execute = getConstructedFunction(
+    disableImports ? "sync" : "async",
+    keys,
+    code,
+    disableRuntimeCache,
+  );
+  const mod = disableImports
+    ? (execute(...values) as MDXModule)
+    : await (execute(...values) as Promise<MDXModule>);
+  return { Content: mod.default, mod };
+}

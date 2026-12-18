@@ -105,3 +105,11 @@ Registry lookup uses exact own keys. Registry-only misses, invalid registries, a
 ## 6. Documentation and deferred work
 
 The README introduces optional module resolution with a bare-package import on the existing RSC entry point. The [module resolution guide](../../module-resolution.md), [source composition guide](../../source-composition.md) and [Webpack supplement](../../module-resolution-webpack.md) document verified usage, the trust model, CSR limits and representative benchmark results. [ROADMAP.md](ROADMAP.md) distinguishes deferred research from implementation stages. Publishing and release decisions remain with the maintainer.
+
+## 7. Source Instance Composition Feature (SICF)
+
+SICF is an independent opt-in RSC alternative to SCF, using `enableSourceInstanceComposition` and the same `sources` registry. The existing SCF cache, evaluator, and CAST behavior remain unchanged. SICF and SCF cannot both be enabled; existing CAST is SCF-only.
+
+The [SICF guide](../../source-instance-composition.md) specifies the static-use eligibility, per-parent namespace semantics, immutable ordinary node/VFile zones, private static-only instance bindings, limits (100 raw dependency levels and 256 raw compilations per evaluation), DX example and scope boundaries. SICF reuses the MRF compiler and neutral runtime helpers, without calling SCF preparation or CAST. The final ordinary HAST determines eligible sites. Root/module-only sources are unzoned. It is not a runtime multiplicity or globally unique DOM-ID guarantee.
+
+See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for validation and outstanding consumer work.
