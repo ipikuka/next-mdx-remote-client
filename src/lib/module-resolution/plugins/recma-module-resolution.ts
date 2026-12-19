@@ -356,8 +356,11 @@ function resolveModules(
 export function recmaModuleResolution(
   state: ResolutionState,
   baseUrl: string | undefined,
+  hasUserPlugins = true,
 ): Transformer<Program> {
   return (tree) => {
+    // Without user plugins, the tree is unchanged since lowering found no imports.
+    if (!hasUserPlugins && !state.proof) return;
     resolveModules(tree, state, baseUrl);
   };
 }

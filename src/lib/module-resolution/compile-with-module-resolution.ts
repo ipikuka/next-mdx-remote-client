@@ -70,7 +70,7 @@ function composeCompileOptions(
     recmaPlugins: [
       [recmaModuleProvenance, state, compilerOptions],
       ...(compilerOptions.recmaPlugins ?? []),
-      [recmaModuleResolution, state, baseUrl],
+      [recmaModuleResolution, state, baseUrl, !!compilerOptions.recmaPlugins?.length],
     ],
   };
 }

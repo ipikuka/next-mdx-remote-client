@@ -88,3 +88,7 @@ The [current specification](CURRENT-SPEC.md) supersedes contradictory historical
 
 - [SICF guide](../../source-instance-composition.md) — SCF/SICF comparison and public contract.
 - [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) — implementation and validation evidence.
+
+## MR27 — AST traversal optimizations
+
+- [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md) — MRF walk inventory, walker and final walk optimizations, linked composition utility change, and rejected candidates.

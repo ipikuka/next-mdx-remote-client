@@ -114,6 +114,7 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR25A.4 | Remove Unified peer dependency via published type re-exports          | Implemented; maintainer validation pending     |
 | MR25B   | Performance/memory audit and Next.js consumer integration             | Pending; packed Turbopack and Webpack tests    |
 | MR26    | Release preparation                                                   | Maintainer approval, versioning and publishing |
+| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)     | MR27A committed; MR27B awaiting review         |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

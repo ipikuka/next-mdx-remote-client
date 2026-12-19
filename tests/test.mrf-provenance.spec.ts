@@ -14,10 +14,27 @@ import type { Root } from "hast";
 import { VFile } from "vfile";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ModuleCompilation } from "../src/lib/module-resolution/compile-with-module-resolution.js";
+import {
+  compile,
+  type ModuleCompilation,
+} from "../src/lib/module-resolution/compile-with-module-resolution.js";
 import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";
+import { evaluate } from "../src/rsc/evaluate.js";
+
+const walks = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../src/lib/module-resolution/plugins/mdx-module-ast.js", async (original) => {
+  const module =
+    await original<typeof import("../src/lib/module-resolution/plugins/mdx-module-ast.js")>();
+  return {
+    ...module,
+    visit(...args: Parameters<typeof module.visit>) {
+      walks.count++;
+      module.visit(...args);
+    },
+  };
+});
 
 function loweredImport(): ImportExpression {
   return {
@@ -167,5 +184,39 @@ describe("module lowering provenance", () => {
     expect(() => rewrite(program(malformed), file, done)).toThrow(
       "multiple namespace bindings",
     );
+  });
+
+  it("skips the final walk only without imports and user recma plugins", async () => {
+    const noop = () => () => {};
+    const walksOf = async (source: string, recmaPlugins?: (typeof noop)[]) => {
+      walks.count = 0;
+      await compile(new VFile(source), { mdxOptions: { recmaPlugins } });
+      return walks.count;
+    };
+    expect(await walksOf("# Hello")).toBe(2);
+    expect(await walksOf("# Hello", [])).toBe(2);
+    expect(await walksOf("# Hello", [noop])).toBe(3);
+    // Imports add the base URL reference walk and the post-transformation check.
+    expect(await walksOf('import "pkg"')).toBe(5);
+    expect(await walksOf('{import("pkg")}')).toBe(5);
+  });
+
+  it("skips the final walk in SICF unless a user recma plugin is present", async () => {
+    const noop = () => () => {};
+    const walksOf = async (recmaPlugins?: (typeof noop)[]) => {
+      walks.count = 0;
+      const { error } = await evaluate({
+        source: "# Hello",
+        options: {
+          enableSourceInstanceComposition: true,
+          sources: {},
+          mdxOptions: { recmaPlugins },
+        },
+      });
+      expect(error).toBeUndefined();
+      return walks.count;
+    };
+    expect(await walksOf()).toBe(2);
+    expect(await walksOf([noop])).toBe(3);
   });
 });

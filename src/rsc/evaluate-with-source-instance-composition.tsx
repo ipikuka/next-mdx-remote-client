@@ -98,7 +98,10 @@ export async function evaluateWithSourceInstanceComposition<
         ...(observation && { remarkRehypeOptions: observation.remarkRehypeOptions }),
         baseUrl,
         providerImportSource: "#",
-        recmaPlugins: [...(mdxOptions.recmaPlugins ?? []), checkLateImports],
+        // Only user plugins can add late imports.
+        recmaPlugins: mdxOptions.recmaPlugins?.length
+          ? [...mdxOptions.recmaPlugins, checkLateImports]
+          : [],
       },
       disableImports: isRoot ? disableImports : undefined,
       disableExports: isRoot ? disableExports : undefined,
