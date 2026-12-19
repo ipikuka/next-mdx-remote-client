@@ -48,7 +48,8 @@ export function visit(
       return;
     }
 
-    for (const [name, item] of Object.entries(child as Record<string, unknown>)) {
+    for (const name of Object.keys(child)) {
+      const item = (child as Record<string, unknown>)[name];
       if (name === "data") {
         if (item && typeof item === "object" && "estree" in item)
           walk(item, "estree", item.estree);

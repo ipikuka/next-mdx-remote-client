@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: SICF-Audit C native fallback validation and documentation candidate.** The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
+**Current milestone: MRF AST walker allocation reduction, awaiting maintainer review.** SICF-Audit C native fallback documentation is complete. The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -539,3 +539,10 @@ Passing means the probe returned its expected value **or expected error**, not t
 - Updated the public MRF guide, Webpack supplement, SCF and SICF guides and README option documentation. The MRF guide is the central reference for using preloaded namespaces, explicitly including runtime dependencies, resolving native file URLs and testing isolated deployment artifacts.
 - No NMRC implementation, tests, package metadata or dependencies were changed. Validation claims are based on the maintainer-supplied audit summary; the full `AUDIT-NATIVE-FALLBACK.md` and consumer project were not provided for independent inspection in this documentation stage. No consumer/build/test runs were repeated. The Next.js file tracing configuration was checked against its official documentation.
 - Native fallback consumer validation is treated as complete for the tested scenarios. Await documentation review. Stable Occurrence Identity and SICF performance remain separate backlog items.
+
+## MRF AST walker allocation reduction
+
+- The shared `visit` walker in `mdx-module-ast.ts` iterates `Object.keys` and reads each value when it is reached, instead of allocating an entry pair per field with `Object.entries`. Visit order, children-first replacement, `data.estree` handling, metadata exclusions and errors are unchanged. Current visitors do not modify unvisited fields during a walk, so the later value read is not observable.
+- Motivation: in the existing beta.6 audit CPU profiles with 50 distinct sources and CAST disabled, the walker and its visitors accounted for 13.4% (SCF) and 13.7% (SICF) of active time, with about half of the walker samples on the `Object.entries` line. With 50 repeated sources and both CAST stages the shares were 1.2% (SCF) and 6.5% (SICF). The gain of this change has not been measured.
+- The provenance, lowering and resolution walks stay separate because MDX, user recma plugins and NMRC edits change the tree between them. Skipping the final walk when a document has neither a lowering proof nor user recma plugins is a possible follow-up. It would narrow the MR7G.2 decision to keep that walk and is not approved.
+- Build, `tsc --noEmit` and ESLint passed with 100% type coverage (6622/6622). The full suite passed 564/564 tests with 100% V8 coverage. An earlier full run on a heavily loaded machine hit the 20-second timeout in the SICF CAST expansion-limit test. That test took about 6 seconds alone with both the old and the new walker. No tests, dependencies or package metadata changed.
