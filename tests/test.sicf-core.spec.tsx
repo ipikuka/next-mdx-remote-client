@@ -16,7 +16,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   evaluate,
   getSourceZone,
-  getNodeDocumentId,
+  getSourceId,
   MDXRemote,
   operateOnlyInComposedAst,
   type EvaluateOptions,
@@ -191,7 +191,7 @@ describe("ordinary composition zones", () => {
       const zone = getSourceZone(file);
       expect(getSourceZone(tree)).toBe(zone);
       for (const child of tree.children) expect(getSourceZone(child)).toBe(zone);
-      expect(getNodeDocumentId(tree)).toBeUndefined();
+      expect(getSourceId(tree)).toBeUndefined();
       seen.push(zone);
       file.data.custom = "ordinary";
     };

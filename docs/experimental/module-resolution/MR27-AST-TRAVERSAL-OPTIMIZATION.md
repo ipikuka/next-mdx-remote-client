@@ -6,11 +6,11 @@ Current as of 2026-12-19. Start here for the performance work that followed `v3.
 
 A performance audit of beta.6 compared SCF and SICF and listed optimization candidates O1–O6. The audit report is kept by the maintainer outside this repository. MR27 covers the reviewed candidates.
 
-| Stage  | Candidate                                           | Repository                                | Status                                                |
-| ------ | --------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
-| MR27A  | O4: reduce allocations in the MRF AST walker        | NMRC                                      | Committed in `62e27cd`                                |
-| MR27B  | O4: skip the final MRF walk when nothing can change | NMRC                                      | Implemented and validated; awaiting maintainer review |
-| Linked | O1: skip post-clone validation of plain AST data    | `mdast-util-compose`, `hast-util-compose` | Committed there; not in the versions NMRC installs    |
+| Stage  | Candidate                                           | Repository                                | Status                               |
+| ------ | --------------------------------------------------- | ----------------------------------------- | ------------------------------------ |
+| MR27A  | O4: reduce allocations in the MRF AST walker        | NMRC                                      | Committed in `62e27cd`               |
+| MR27B  | O4: skip the final MRF walk when nothing can change | NMRC                                      | Committed in `d5cc7c2`               |
+| Linked | O1: skip post-clone validation of plain AST data    | `mdast-util-compose`, `hast-util-compose` | Published; NMRC updated in `d34e14b` |
 
 ## MRF tree walks
 
@@ -55,7 +55,7 @@ Nothing runs between walks 2 and 3 in that case, so the tree is unchanged.
 
 ## Linked composition utility change
 
-Both utilities skip the second validation after `structuredClone` when the first pass proved that the data contains only arrays and plain objects. NMRC currently installs `mdast-util-compose@1.1.1` and `hast-util-compose@1.0.1`, which do not contain this change. After the maintainer publishes new versions, update the NMRC dependencies and lockfile. Only CAST users benefit.
+Both utilities skip the second validation after `structuredClone` when the first pass proved that the data contains only arrays and plain objects. The change is published in `mdast-util-compose@1.1.2` and `hast-util-compose@1.0.2`, and NMRC depends on those versions since `d34e14b`. Only CAST users benefit.
 
 ## Performance evidence
 
@@ -74,7 +74,8 @@ These are upper bounds, not measured savings. The maintainer chose not to run ne
 
 - MR27A: build, `tsc --noEmit` and ESLint passed with 100% type coverage (6622/6622). The full suite passed 564/564 tests with 100% V8 coverage. An earlier full run on a heavily loaded machine hit the 20-second timeout in the SICF CAST test "wraps composition utility expansion errors". That test took about 6 seconds alone with both the old and the new walker.
 - MR27B: the same gates passed with 100% type coverage (6632/6632). The full suite passed 566/566 tests with 100% V8 coverage. Two new tests in `tests/test.mrf-provenance.spec.ts` count walks for MRF and SICF.
-- No dependencies or package metadata changed. No consumer builds or packaging were run.
+- Updated composition utilities: build, `tsc --noEmit` and the full suite passed again (566/566 tests, 100% type and V8 coverage).
+- MR27A and MR27B changed no dependencies or package metadata. No consumer builds or packaging were run.
 
 ## Decisions and open candidates
 
@@ -84,4 +85,4 @@ These are upper bounds, not measured savings. The maintainer chose not to run ne
 
 ## Next step
 
-The maintainer reviews and commits MR27B. No further MR27 stage is approved.
+MR27 is complete and unreleased: `v3.1.0-beta.6` does not contain it. Versioning and publication remain with the maintainer. No further MR27 stage is approved.

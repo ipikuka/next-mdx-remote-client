@@ -14,7 +14,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   operateInComposedAst,
   operateOnlyInComposedAst,
 } from "../src/rsc/index.js";
@@ -51,7 +51,7 @@ describe("composed HAST", () => {
   it("assembles final HAST in occurrence order with existing IDs and independent copies", async () => {
     const ordinary: Plugin<[], HastRoot> = () => (tree) => {
       for (const heading of headings(tree)) {
-        const id = getNodeDocumentId(heading);
+        const id = getSourceId(heading);
         heading.properties.id = id === childId ? "child" : id === leafId ? "leaf" : "root";
       }
     };
@@ -60,16 +60,10 @@ describe("composed HAST", () => {
       captured.push(tree);
       const nodes = headings(tree);
       file.data.toc = nodes.map((node) => node.properties.id);
-      expect(nodes.map(getNodeDocumentId)).toEqual([
-        undefined,
-        childId,
-        leafId,
-        childId,
-        leafId,
-      ]);
+      expect(nodes.map(getSourceId)).toEqual([undefined, childId, leafId, childId, leafId]);
       expect(nodes[1]).not.toBe(nodes[3]);
       expect(nodes[2]).not.toBe(nodes[4]);
-      expect(getNodeDocumentId(tree)).toBeUndefined();
+      expect(getSourceId(tree)).toBeUndefined();
       expect(tree.children.some((node) => node.type === "mdxjsEsm")).toBe(false);
       nodes[1].properties.id = "analysis-only";
       expect(nodes[3].properties.id).toBe("child");
@@ -228,7 +222,7 @@ describe("composed HAST", () => {
 
   it("defers HAST capture errors until the affected raw source contributes", async () => {
     const bad: Plugin<[], HastRoot> = () => (tree) => {
-      if (getNodeDocumentId(tree) === childId) tree.data = { castTest: () => undefined };
+      if (getSourceId(tree) === childId) tree.data = { castTest: () => undefined };
     };
     const inspect = vi.fn<(tree: HastRoot) => void>();
     const plugin: Plugin<[], HastRoot> = () => (tree) => inspect(tree);

@@ -19,7 +19,7 @@ test("should expose the public apis", async function () {
   assert.deepEqual(Object.keys(await import("../src/rsc")).sort(), [
     "MDXRemote",
     "evaluate",
-    "getNodeDocumentId",
+    "getSourceId",
     "getSourceZone",
     "operateInComposedAst",
     "operateOnlyInComposedAst",

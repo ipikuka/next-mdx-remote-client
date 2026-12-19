@@ -83,7 +83,7 @@ For URLs, the basename is derived from the pathname (without query or fragment);
 
 Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are evaluation-local identifiers, not persistent anchor names, global document identifiers or a prescribed HTML ID format.
 
-Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. The initial composed analysis VFile has no zone. `getNodeDocumentId()` remains the separate SCF/CAST API and returns `undefined` for SICF nodes. When switching from SCF to SICF, update document-prefix callbacks to use `getSourceZone()`; changing only the feature flag does not adapt a SCF-specific callback.
+Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. The initial composed analysis VFile has no zone. `getSourceId()` remains the separate SCF/CAST API and returns `undefined` for SICF nodes. When switching from SCF to SICF, update document-prefix callbacks to use `getSourceZone()`; changing only the feature flag does not adapt a SCF-specific callback.
 
 ### Give generated heading IDs an occurrence-specific prefix
 
@@ -151,7 +151,7 @@ Enable CAST with SICF using the same `operateInComposedAst` and `operateOnlyInCo
 | --- | --- | --- |
 | Snapshot identity | Source ID | Occurrence ID |
 | Repeated source | Clone of the same compiled document snapshot | Independently compiled document snapshot |
-| Provenance | `getNodeDocumentId()` | `getSourceZone()` |
+| Provenance | `getSourceId()` | `getSourceZone()` |
 | Composed MDAST | Yes | Yes |
 | Composed HAST | Yes | Yes |
 | Composed plugin execution | `unified-ast-transform` | `unified-ast-transform` |

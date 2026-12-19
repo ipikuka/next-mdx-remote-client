@@ -13,7 +13,7 @@ import { expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   MDXRemote,
   operateInComposedAst,
   operateOnlyInComposedAst,
@@ -100,7 +100,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   }
   expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0, compose: 0, hast: 0 });
   const inspectHast: Plugin<[], HastRoot> = () => (tree, file) => {
-    expect(getNodeDocumentId(tree)).toBeUndefined();
+    expect(getSourceId(tree)).toBeUndefined();
     file.data.summary = "hast analysis";
   };
   const hastAnalyzed = await evaluate({
@@ -118,7 +118,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   expect(loaded.hast).toBe(1);
   expect(loaded.compose).toBe(0);
   const inspect: Plugin<[], Root> = () => (tree, file) => {
-    expect(getNodeDocumentId(tree)).toBeUndefined();
+    expect(getSourceId(tree)).toBeUndefined();
     file.data.summary = "analysis";
   };
   const analyzed = await evaluate({
@@ -315,10 +315,10 @@ it("resolves SCF-only native imports without enabling the modules registry", asy
   expect(renderToStaticMarkup(combined.content)).toContain("preloaded");
 });
 
-it("accepts exact bare and alias source keys with separate document identities", async () => {
+it("accepts exact bare and alias source keys with separate source identities", async () => {
   const ids: (string | undefined)[] = [];
   const inspect: Plugin<[], Root> = () => (tree) => {
-    ids.push(...tree.children.map(getNodeDocumentId));
+    ids.push(...tree.children.map(getSourceId));
   };
   const sources = {
     "shared-note": "# Note",

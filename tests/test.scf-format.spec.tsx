@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   operateOnlyInComposedAst,
   type EvaluateProps,
 } from "../src/rsc/index.js";
@@ -107,7 +107,7 @@ describe("format selection with module resolution and source composition", () =>
       "html",
       "heading",
     ]);
-    expect(tree.children.map(getNodeDocumentId)).toEqual(tree.children.map(() => undefined));
+    expect(tree.children.map(getSourceId)).toEqual(tree.children.map(() => undefined));
     expect(result.scope.headings).toEqual(["Root", "Conclusion"]);
     expect(renderToStaticMarkup(result.content)).toBe(
       await render({ source, options: { mdxOptions: { format: "md", baseUrl } } }),

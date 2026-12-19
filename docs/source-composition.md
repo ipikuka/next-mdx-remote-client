@@ -270,7 +270,7 @@ The composed tree is a **mutable static content-analysis AST**, not the render A
 import {
   operateInComposedAst,
   operateOnlyInComposedAst,
-  getNodeDocumentId,
+  getSourceId,
 } from "next-mdx-remote-client/rsc";
 ```
 
@@ -299,12 +299,12 @@ import rehypeFlexibleSlug from "rehype-flexible-slug";
 import rehypeFlexibleToc from "rehype-flexible-toc";
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   operateOnlyInComposedAst,
 } from "next-mdx-remote-client/rsc";
 
 function getPrefix(node: Node): string {
-  const id = getNodeDocumentId(node);
+  const id = getSourceId(node);
   if (!id) return "";
   const name = id.split("/").pop()?.replace(/\.mdx?$/i, "");
   return name ? `${name}-` : "";
@@ -330,9 +330,9 @@ const result = await evaluate({
 if (result.error) throw result.error;
 ```
 
-With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast or hast copies receive document identities. Raw children use their exact resolved registry key. Root-origin nodes have no document identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique document identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC. When switching to SICF, replace this callback with a [zone-based prefix](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix); `getNodeDocumentId()` does not report SICF zones.
+With effective CAST, ordinary mdast and hast nodes of included raw sources and their composed mdast or hast copies receive source identities. Raw children use their exact resolved registry key. Root-origin nodes have no source identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique source identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC. When switching to SICF, replace this callback with a [zone-based prefix](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix); `getSourceId()` does not report SICF zones.
 
-Document identity tracks the original node reference, not the AST position or occurrence. NMRC stores ordinary node identities and uses the composition utilities’ source IDs for composed nodes. Once an effective CAST stage loads its utility, the accessor can also resolve nodes composed independently with the same utility module instance. Before that stage is loaded, such external nodes have no identity through NMRC. Moving an existing node preserves its identity; creating a new node does not copy identity.
+Source identity tracks the original node reference, not the AST position or occurrence. NMRC stores ordinary node identities and uses the composition utilities’ source IDs for composed nodes. Once an effective CAST stage loads its utility, the accessor can also resolve nodes composed independently with the same utility module instance. Before that stage is loaded, such external nodes have no identity through NMRC. Moving an existing node preserves its identity; creating a new node does not copy identity.
 
 After ordinary compilation and child module execution, NMRC runs the enabled composed transformers on their stage-specific assembled trees and a fresh analysis VFile. Composed remark runs before composed rehype when both are enabled. The final VFile (including any replacement) from composed remark is the input VFile to composed rehype. Composed mdast mutations do not feed composed HAST. Only the final VFile is committed; a replacement may discard earlier metadata or messages. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A failure in either composed stage prevents metadata commit; assignment-time setter failures remain nontransactional.
 

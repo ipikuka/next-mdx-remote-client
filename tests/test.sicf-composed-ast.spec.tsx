@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
   evaluate,
-  getNodeDocumentId,
+  getSourceId,
   getSourceZone,
   operateInComposedAst,
   operateOnlyInComposedAst,
@@ -133,7 +133,7 @@ describe("SICF CAST", () => {
   });
 
   it("shares actual readable zones with ordinary plugins, preserves root identity and uses final heading IDs", async () => {
-    // Warm the SCF utility accessors first: a SICF occurrence must never become an SCF document ID.
+    // Warm the SCF utility accessors first: a SICF occurrence must never become an SCF source ID.
     const scfTrees: Root[] = [];
     const scfHast: HastRoot[] = [];
     const scfResult = await evaluate({
@@ -150,9 +150,9 @@ describe("SICF CAST", () => {
       },
     });
     html(scfResult);
-    expect(scfTrees[0].children.map(getNodeDocumentId)).toEqual([note, note]);
+    expect(scfTrees[0].children.map(getSourceId)).toEqual([note, note]);
     expect(
-      scfHast[0].children.filter((node) => node.type === "element").map(getNodeDocumentId),
+      scfHast[0].children.filter((node) => node.type === "element").map(getSourceId),
     ).toEqual([note, note]);
 
     const zones = new Map<string, SourceZone>();
@@ -168,7 +168,7 @@ describe("SICF CAST", () => {
       md.push(tree);
       for (const node of tree.children) {
         const zone = getSourceZone(node);
-        expect(getNodeDocumentId(node)).toBeUndefined();
+        expect(getSourceId(node)).toBeUndefined();
         if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
       }
       expect(getSourceZone(tree)).toBeUndefined();
@@ -191,7 +191,7 @@ describe("SICF CAST", () => {
       for (const node of headings) {
         const zone = getSourceZone(node);
         if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
-        expect(getNodeDocumentId(node)).toBeUndefined();
+        expect(getSourceId(node)).toBeUndefined();
       }
       file.data.ids = ids;
     };
@@ -237,7 +237,7 @@ describe("SICF CAST", () => {
     ]);
     expect(zones.get("note-1")?.parent).toBe(zones.get("disclaimer"));
     expect(ordinary.some((tree) => tree.children.includes(md[0].children[2]))).toBe(false);
-    expect(scfTrees[0].children.map(getNodeDocumentId)).toEqual([note, note]);
+    expect(scfTrees[0].children.map(getSourceId)).toEqual([note, note]);
   });
 
   it("passes replacement VFiles and trees in registration order, committing only final analysis data", async () => {

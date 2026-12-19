@@ -114,25 +114,26 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR25A.4 | Remove Unified peer dependency via published type re-exports          | Implemented; maintainer validation pending     |
 | MR25B   | Performance/memory audit and Next.js consumer integration             | Pending; packed Turbopack and Webpack tests    |
 | MR26    | Release preparation                                                   | Maintainer approval, versioning and publishing |
-| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)     | MR27A committed; MR27B awaiting review         |
+| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)     | Complete; unreleased                           |
+| MR28    | Rename `getNodeDocumentId` to `getSourceId`                           | Implemented; unreleased                        |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
 ## SICF — independent source instance composition
 
-| Stage                    | Deliverable                                                                                   | Status                          |
-| ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------- |
-| SICF research            | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted             |
-| SICF Core                | Independent evaluator, private instance resolution, public zone accessor and regression tests | Maintainer accepted             |
-| SICF readable zones      | Basename IDs, global counters and final-HAST occurrence order                                 | Maintainer accepted             |
-| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Maintainer accepted             |
-| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Released                        |
-| Beta.6                   | Maintainer review, release preparation and publication                                        | Published                       |
-| SICF consumer audit      | Published beta.6, Next.js production Turbopack and Webpack                                    | Accepted on consumer report     |
-| SICF-Audit A             | SCF/SICF guide corrections and production validation notes                                    | Documentation delivered          |
-| SICF-Audit B             | Additional consumer edge-case UI cards (existing regressions cover semantics)                 | Optional; no gate               |
-| SICF-Audit C             | Native fallback in isolated standalone output, with ordinary production comparison           | Audit passed; docs updated      |
-| SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                        |
+| Stage                    | Deliverable                                                                                   | Status                      |
+| ------------------------ | --------------------------------------------------------------------------------------------- | --------------------------- |
+| SICF research            | Static per-occurrence instantiation and ordinary Composition Zones                            | Maintainer accepted         |
+| SICF Core                | Independent evaluator, private instance resolution, public zone accessor and regression tests | Maintainer accepted         |
+| SICF readable zones      | Basename IDs, global counters and final-HAST occurrence order                                 | Maintainer accepted         |
+| SICF CAST architecture   | Independent occurrence-aware composed mdast and HAST                                          | Maintainer accepted         |
+| SICF CAST implementation | Existing wrappers and composition utilities, actual occurrence zones                          | Released                    |
+| Beta.6                   | Maintainer review, release preparation and publication                                        | Published                   |
+| SICF consumer audit      | Published beta.6, Next.js production Turbopack and Webpack                                    | Accepted on consumer report |
+| SICF-Audit A             | SCF/SICF guide corrections and production validation notes                                    | Documentation delivered     |
+| SICF-Audit B             | Additional consumer edge-case UI cards (existing regressions cover semantics)                 | Optional; no gate           |
+| SICF-Audit C             | Native fallback in isolated standalone output, with ordinary production comparison            | Audit passed; docs updated  |
+| SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                    |
 
 All standard production consumer checks are accepted on the maintainer-supplied beta.6 audit report. Additional SICF edge-case browser cards are optional: existing package regressions and Node SSR checks remain the reference for those semantics. The separate isolated standalone native fallback audit has also passed on the supplied consumer report, including expected loader failures and the tested deployment configuration. It does not establish universal standalone compatibility.
 

@@ -8,26 +8,26 @@ import { getSourceZone } from "../source-instance-composition/source-zone.js";
 
 type SourceLookup = (node: Node) => string | undefined;
 
-let ordinaryDocumentIds: WeakMap<object, string> | undefined;
+let ordinarySourceIds: WeakMap<object, string> | undefined;
 let mdastLookup: SourceLookup | undefined;
 let hastLookup: SourceLookup | undefined;
 
-/** Returns the document identity of an ordinary or composed AST node. */
-export function getNodeDocumentId(node: object): string | undefined {
+/** Returns the source identity of an ordinary or composed AST node. */
+export function getSourceId(node: object): string | undefined {
   // The utility accessors use WeakMap lookups, not AST shape inspection.
   return (
-    ordinaryDocumentIds?.get(node) ??
+    ordinarySourceIds?.get(node) ??
     // Both CAST implementations use the same utility accessors. SICF's
-    // occurrence IDs are not SCF document IDs.
+    // occurrence IDs are not SCF source IDs.
     (getSourceZone(node as Node)
       ? undefined
       : (mdastLookup?.(node as Node) ?? hastLookup?.(node as Node)))
   );
 }
 
-export function registerNodeDocumentId(node: object, id: string): void {
-  if (getNodeDocumentId(node) === undefined) {
-    (ordinaryDocumentIds ??= new WeakMap()).set(node, id);
+export function registerSourceId(node: object, id: string): void {
+  if (getSourceId(node) === undefined) {
+    (ordinarySourceIds ??= new WeakMap()).set(node, id);
   }
 }
 

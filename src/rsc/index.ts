@@ -9,7 +9,7 @@ export {
   operateInComposedAst,
   operateOnlyInComposedAst,
 } from "../lib/source-composition/operate-in-composed-ast.js";
-export { getNodeDocumentId } from "../lib/source-composition/node-document-id.js";
+export { getSourceId } from "../lib/source-composition/source-id.js";
 export {
   getSourceZone,
   type SourceZone,

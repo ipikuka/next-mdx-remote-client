@@ -711,7 +711,7 @@ The same specifier cannot appear in both `modules` and `sources`.
 
 #### `enableComposedAst`
 
-It is a **boolean** option that enables CAST within SCF. By default it is **false**. Use `operateInComposedAst(plugin)` to run a remark or rehype plugin in ordinary and composed trees, or `operateOnlyInComposedAst(plugin)` to run it only in the composed analysis tree. `getNodeDocumentId(node)` exposes the source document identity during effective CAST processing. Root-origin nodes have no document identity. Without enabled wrapped registrations, the engine is not loaded.
+It is a **boolean** option that enables CAST within SCF. By default it is **false**. Use `operateInComposedAst(plugin)` to run a remark or rehype plugin in ordinary and composed trees, or `operateOnlyInComposedAst(plugin)` to run it only in the composed analysis tree. `getSourceId(node)` exposes the source identity during effective CAST processing. Root-origin nodes have no source identity. Without enabled wrapped registrations, the engine is not loaded.
 
 CAST executes same-type remark and rehype transformers without a Unified processor. Each stage uses its own final ordinary AST snapshots and is activated independently. If both are active, composed remark runs before composed rehype, forwarding the resulting VFile (not the tree). Wrapped plugins must be processor-independent in the composed phase; settings and Unified registration merging apply only to ordinary compilation.
 

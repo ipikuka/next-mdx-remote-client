@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: MR27B conditional final MRF walk, awaiting maintainer review.** See the [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md) for the latest work and decisions. MR27A is committed. SICF-Audit C native fallback documentation is complete. The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
+**Current milestone: MR28 source identity rename, implemented and unreleased.** MR27 traversal and composition optimizations are complete and unreleased; see the [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md). SICF-Audit C native fallback documentation is complete. The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -502,7 +502,6 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 - No changes to SCF, its CAST, the MRF implementation or package dependencies/version. The CAST comparison is recorded in the roadmap for inclusion in the public guide when SICF CAST ships.
 - Next: maintainer review, SICF CAST implementation, regression/package verification, beta.6, then consumer audit. SICF performance audit remains deferred.
 
-
 ## SICF CAST — occurrence-aware analysis
 
 - Implemented the isolated SICF composition engine for mdast and HAST using existing CAST flags and wrappers. Capture and expansion use actual occurrence identities, preserve immutable ordinary zones and leave the rendered program unchanged. Only effective composed stages load their utilities.
@@ -525,11 +524,11 @@ See [MR23 implementation report](MR23-IMPLEMENTATION-REPORT.md) for decisions, l
 
 The maintainer supplied the results of an additional consumer audit of the published beta.6 package. The consumer added a dedicated `/native-fallback` route. The report summary records 104 isolated import probes across eight feature/fallback modes covering Node built-ins, npm packages, local files, registered namespaces, static and dynamic imports, and root/nested raw sources. The standalone server was copied outside the original project and tested with restricted filesystem permissions. This avoided a false positive in which Webpack's build-machine file URL resolved against the original source tree.
 
-| Reported build / deployment mode | Turbopack | Webpack |
-| --- | --- | --- |
-| Standard production, full suite | 136/136 | 136/136 |
-| Isolated standalone, default tracing | 24/24 | 24/24 |
-| Isolated standalone, explicit tracing includes | 24/24 | 24/24 |
+| Reported build / deployment mode               | Turbopack | Webpack |
+| ---------------------------------------------- | --------- | ------- |
+| Standard production, full suite                | 136/136   | 136/136 |
+| Isolated standalone, default tracing           | 24/24     | 24/24   |
+| Isolated standalone, explicit tracing includes | 24/24     | 24/24   |
 
 Passing means the probe returned its expected value **or expected error**, not that every native import succeeded without deployment configuration.
 
@@ -543,5 +542,12 @@ Passing means the probe returned its expected value **or expected error**, not t
 ## MR27 — AST traversal and composition optimizations
 
 - MR27A reduces allocations in the shared MRF AST walker. MR27B skips the final MRF walk for documents without imports when no user recma plugins are supplied, as a narrow exception to MR7G.2. Both passed the full quality gates; MR27B passed 566/566 tests with 100% type and V8 coverage. Performance gains were not measured.
-- The linked validation optimization in the composition utilities is committed in their repositories but is not in the versions NMRC installs.
-- See the [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md) for the walk inventory, behavior, evidence, rejected candidates and next step. MR27B awaits maintainer review.
+- NMRC now depends on `mdast-util-compose@1.1.2` and `hast-util-compose@1.0.2`, which contain the linked validation optimization. The full suite passed with them.
+- See the [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md) for the walk inventory, behavior, evidence, rejected candidates and next step. MR27 is committed and unreleased.
+
+## MR28 — Source identity rename
+
+- The public RSC accessor `getNodeDocumentId` is now `getSourceId`, without an alias. This is a breaking API change. Internal names follow: `registerSourceId`, `ordinarySourceIds`, `src/lib/source-composition/source-id.ts` and `tests/test.scf-source-identity.spec.tsx`.
+- Behavior is unchanged. `getSourceId` still returns `undefined` for root-origin and SICF nodes; `getSourceZone` remains the SICF accessor. Names that refer to an MDX document or a composed AST snapshot keep "document".
+- The README, SCF and SICF guides and CURRENT-SPEC use the new name. Earlier milestone reports and entries keep the old name as history.
+- Build, TypeScript and ESLint passed, with 566/566 tests and 100% type and V8 coverage.

@@ -13,7 +13,7 @@ import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js"
 import { exportName } from "../module-resolution/plugins/mdx-module-ast.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
-import { registerComposedSourceLookup, registerNodeDocumentId } from "./node-document-id.js";
+import { registerComposedSourceLookup, registerSourceId } from "./source-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
 type RootContent = Root["children"][number];
@@ -31,7 +31,7 @@ function associate(tree: SyntaxNode, id: string | undefined): void {
   if (id === undefined) return;
   const pending = [tree];
   for (let node = pending.pop(); node; node = pending.pop()) {
-    registerNodeDocumentId(node, id);
+    registerSourceId(node, id);
     if ("children" in node) for (const child of node.children) pending.push(child);
   }
 }
