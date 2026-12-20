@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) and MR31B (CAST for SCF) are accepted; MR31C (SICF with CAST) is implemented and awaits review.** MR31D–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–C (SCF, SICF and CAST) are accepted; MR31D (guides and audit) is done except for the README and awaits review.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 

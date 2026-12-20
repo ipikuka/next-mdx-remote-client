@@ -67,7 +67,7 @@ In RSC, both `evaluate` and `MDXRemote` accept the following options:
 
 For CSR, enable MRF in the `serialize` options and supply `modules` at execution time, not to `serialize`. See [Entry points and compatibility](#entry-points-and-compatibility).
 
-MRF and SCF can be enabled independently or together. `modules` accepts only preloaded namespaces. See the [SCF guide](source-composition.md#enable-scf-and-mrf-together) for combined usage.
+MRF and SCF can be enabled independently or together. `modules` accepts only preloaded namespaces. See the SCF guide for combined usage in [RSC](source-composition.md#enable-scf-and-mrf-together) and in the [Pages Router](source-composition.md#supply-packages-and-components-from-the-application).
 
 ## Your first import
 
@@ -1201,6 +1201,8 @@ export default function Page(props: InferGetServerSidePropsType<typeof getServer
 
 The page module supplies the registry during both server rendering and browser hydration. Each article has its own `baseUrl`, and both resolve the Button import to the same key.
 
+Define `modules` outside the component, as above. `MDXClient` runs the MDX again when the `modules`, `scope` or `frontmatter` reference changes, which remounts the content and resets the state of its components. A registry created inside the component is new on every render. Use `useMemo` for a scope created there, and omit `modules` when the MDX was serialized without `enableModuleResolution: true`.
+
 For static article pages, list the slugs with `getStaticPaths` and use `getStaticProps` to read and serialize each article. `MDXClientLazy`, `hydrate`, and `hydrateLazy` take the same namespace registry described in the [App Router example](#render-serialized-mdx-in-the-browser-in-app-router). [Next.js getStaticPaths reference](https://nextjs.org/docs/pages/api-reference/functions/get-static-paths)
 
 ### Compare the two CSR setups
@@ -1216,7 +1218,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 ## Limitations
 
-- **Reusable MDX in CSR.** Supply precompiled namespaces that the browser can load. For automatic source preparation in RSC, see [SCF](source-composition.md).
+- **Reusable MDX in CSR.** Supply precompiled namespaces that the browser can load, or let `serialize` compile raw MDX sources with [SCF](source-composition.md#use-scf-in-the-pages-router).
 - **Namespace re-exports.** MDX 3.1.1 lowers `export * as Dates from "date-fns"` like a wildcard re-export when compiling to a function body. To export the namespace under `Dates`, use `import * as Dates from "date-fns"` followed by `export { Dates }`.
 - **Trust.** Execute only trusted MDX. The registry and `disableImports` control import handling. MDX still executes JavaScript. [Security considerations](../README.md#security)
 

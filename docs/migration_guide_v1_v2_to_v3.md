@@ -72,9 +72,9 @@ For RSC, set `options.enableModuleResolution: true` and supply `options.modules`
 
 Both paths accept preloaded module namespaces for static and dynamic imports. CSR uses only the registry and executes compiled MDX synchronously, including when lazy execution is deferred. Keep the `modules` reference stable across client re-renders while its entries stay the same. Pass a new registry when its entries change so memoized execution can refresh.
 
-### Reusable raw MDX modules in RSC
+### Reusable raw MDX modules
 
-RSC also accepts raw MDX strings under canonical document URLs. Each reachable static dependency is prepared once per evaluation with its own base URL, and shared imports receive the same module namespace. Cycles produce an error. For an MDX dependency reached only through a dynamic import, supply a precompiled namespace.
+`evaluate`, `MDXRemote` and `serialize` accept raw MDX strings in `options.sources`, under canonical document URLs, with the opt-in [source composition](source-composition.md) or [source instance composition](source-instance-composition.md) feature. With source composition, each reachable static dependency is prepared once with its own base URL, and shared imports receive the same module namespace. Source instance composition prepares each static occurrence separately. Cycles produce an error. For an MDX dependency reached only through a dynamic import, supply a precompiled namespace.
 
 ### Selective module registration and binding validation
 
@@ -92,6 +92,14 @@ Resolver work starts with the first lookup. Imports-free MDX and dynamic imports
 
 > [!IMPORTANT]
 > **Update exact `mod` comparisons.** Successful evaluation and hydration include the compiled MDX component in `mod.default` alongside named exports, with or without module resolution. Account for `default` in whole-object comparisons, assertions, and snapshots. Lazy hydration exposes exports after successful execution. Pending and error results have an empty `mod`.
+
+If your code iterates over `mod` or passes it on as a whole, separate the component first:
+
+```ts
+const { default: _, ...namedExports } = mod;
+```
+
+Reading individual named exports, such as `mod.title`, needs no change.
 
 ## Benchmark Results
 

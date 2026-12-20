@@ -1,6 +1,6 @@
 # Source Composition Feature in `next-mdx-remote-client`
 
-Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`.
+Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`, and in the Pages Router through `serialize` and the client APIs. The guide introduces SCF with React Server Components; see [Use SCF in the Pages Router](#use-scf-in-the-pages-router) for the other path.
 
 The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Neither registry enables its feature automatically. The `enableSourceComposition` option defaults to `false`. Set it to `true` to use SCF; supplying `sources` without enabling SCF or the independent [SICF alternative](source-instance-composition.md) is a configuration error, even when `sources` is empty.
 
@@ -176,7 +176,7 @@ const result = await evaluate({
 
 The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered external lookups registry-only. SCF alone uses native loading for other imports, even if this option is set to `false`. Existing `disableImports` restrictions still apply to surviving lookups. For production deployments with native imports, including from nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production).
 
-All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The `sources` registry is not available in `serialize` or CSR.
+All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The same flags and rules apply to `serialize`, except that [other imports have no native fallback there](#supply-packages-and-components-from-the-application).
 
 ## Discover reusable sources automatically
 
@@ -401,9 +401,241 @@ This example uses the `evaluate`, `getPrefix` and wrapper imports from the prece
 - Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` and `hast-util-compose` for detached snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards in their respective stages. Each utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
 - Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
 
+## Use SCF in the Pages Router
+
+The Pages Router has no Server Components, so compilation and rendering are separate steps. `serialize` compiles the article and its partials on the server, for example in `getStaticProps`. `MDXClient` then renders the result on the server and hydrates it in the browser. Everything related to SCF is configured in `serialize`; the client code is the same as for any other serialized MDX.
+
+### Serialize an article with its partials
+
+Use the [same files as above](#create-and-import-reusable-mdx-documents). First, read an article and register the partials under their logical URLs:
+
+```ts
+// lib/mdx-sources.ts
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const origin = "https://example.com/content/";
+
+/** Reads an article and registers every partial under its logical URL. */
+export async function readArticle(slug: string) {
+  const content = join(process.cwd(), "content");
+  const names = await readdir(join(content, "partials"));
+  const partials = await Promise.all(
+    names.map(async (name) => [
+      new URL(`partials/${name}`, origin).href,
+      await readFile(join(content, "partials", name), "utf8"),
+    ]),
+  );
+
+  return {
+    source: await readFile(join(content, "articles", `${slug}.mdx`), "utf8"),
+    baseUrl: new URL(`articles/${slug}.mdx`, origin).href,
+    sources: Object.fromEntries(partials) as Record<string, string>,
+  };
+}
+
+export async function listArticles() {
+  const names = await readdir(join(process.cwd(), "content/articles"));
+  return names.map((name) => name.replace(/\.mdx$/, ""));
+}
+```
+
+Then pass the result to `serialize`:
+
+```tsx
+// pages/articles/[slug].tsx
+import type { GetStaticPaths, GetStaticProps } from "next";
+import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
+import { serialize } from "next-mdx-remote-client/serialize";
+
+import { listArticles, readArticle } from "../../lib/mdx-sources";
+
+type Props = Pick<MDXClientProps, "compiledSource" | "frontmatter" | "scope">;
+
+export const getStaticPaths: GetStaticPaths = async () => ({
+  paths: (await listArticles()).map((slug) => ({ params: { slug } })),
+  fallback: false,
+});
+
+export const getStaticProps: GetStaticProps<Props, { slug: string }> = async ({ params }) => {
+  const { source, sources, baseUrl } = await readArticle(params!.slug);
+
+  const result = await serialize({
+    source,
+    options: {
+      enableSourceComposition: true,
+      sources,
+      scope: {
+        author: "Alice",
+        notice: "The information may change over time.",
+      },
+      mdxOptions: { baseUrl },
+    },
+  });
+  if ("error" in result) throw new Error(result.error.message);
+
+  const { compiledSource, frontmatter, scope } = result;
+  return { props: { compiledSource, frontmatter, scope } };
+};
+
+export default function Article(props: Props) {
+  return <MDXClient {...props} />;
+}
+```
+
+`article-1` and `article-2` both work with this page. NMRC follows the static imports, so `Disclaimer.mdx` is not compiled for the second article, and `Note.mdx` is compiled once for the first article even though two partials import it. The compiled partials travel inside `compiledSource`.
+
+`serialize` returns compilation errors instead of throwing them. Always check its result for `error`, which also reports configuration mistakes, missing sources and circular dependencies.
+
+You can also [discover the partials with the bundler](#discover-reusable-sources-automatically). Build the `sources` registry at module scope in the page, with logical URLs as keys, and use it only in `getStaticProps` or `getServerSideProps`; Next.js then removes it from the browser bundle.
+
+> Every reached partial is sent to the browser in compiled form. Do not put private content or secrets in `sources`.
+
+### Supply packages and components from the application
+
+`serialize` cannot pass functions to the browser, so an import that is not in `sources` must be supplied on the client through `modules`. Enable MRF together with SCF to allow this:
+
+```tsx
+import * as DateFns from "date-fns";
+
+// Keep the registry outside the component, so that its reference is stable.
+const modules = { "date-fns": DateFns };
+
+// In getStaticProps
+const result = await serialize({
+  source,
+  options: {
+    enableModuleResolution: true,
+    enableSourceComposition: true,
+    sources,
+    mdxOptions: { baseUrl },
+  },
+});
+
+// In the page
+<MDXClient {...props} modules={modules} />;
+```
+
+The article and its partials can now import `date-fns`.
+
+| Enabled | Import found in `sources` | Any other static import |
+| --- | --- | --- |
+| SCF | Compiled into `compiledSource` | `serialize` returns an error that names the import |
+| MRF and SCF | Compiled into `compiledSource` | Resolved from the client `modules` |
+
+There is no native import fallback on this path. The same key must not be in both registries. NMRC sees both only when the MDX runs, so it reports such a conflict then, for the sources that the document reaches.
+
+### Scope in the article and its partials
+
+The article and its partials read the `scope` that reaches `MDXClient`. Values from `serialize` and values you add or replace on the client behave in the same way:
+
+```tsx
+export default function Article({ scope, ...props }: Props) {
+  const [author, setAuthor] = useState("Alice");
+  const clientScope = useMemo(() => ({ ...scope, author }), [scope, author]);
+
+  return <MDXClient {...props} scope={clientScope} />;
+}
+```
+
+Nothing is merged for you: `MDXClient` uses exactly the `scope` you pass, so spread the serialized scope when you add to it. Each partial keeps its own frontmatter, unless the scope has a `frontmatter` value.
+
+### Keep client references stable
+
+`MDXClient` and `MDXClientLazy` run the MDX again when the reference of `modules`, `scope` or `frontmatter` changes. This remounts the content, and components inside it lose their state.
+
+- Define `modules` outside the component.
+- Use `useMemo` for a scope that you create in the component. An inline `scope={{ ...scope, author }}` is a new object on every render.
+- Omit `modules` when the MDX was serialized without MRF. It has no effect on the content, but a changing reference still runs the MDX again. The client cannot detect this, because only `compiledSource` reflects the serializer options.
+
+Changing a scope value also runs the MDX again, as intended, and resets the state of its components.
+
+### Build a table of contents
+
+[CAST](#composed-ast-cast) works in `serialize` too. Import the wrappers and `getSourceId` from `next-mdx-remote-client/serialize`; they are the same functions as in `/rsc`, so both can share a plugin configuration. The analysis runs entirely in `serialize` and adds no code to the browser.
+
+The following example uses the `getPrefix` function from the [RSC example](#create-a-table-of-contents-from-composed-documents):
+
+```tsx
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import rehypeFlexibleToc, { type TocItem } from "rehype-flexible-toc";
+import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
+import { operateOnlyInComposedAst, serialize } from "next-mdx-remote-client/serialize";
+
+type Scope = { toc: TocItem[] };
+type Props = Pick<MDXClientProps, "compiledSource" | "frontmatter"> & { scope: Scope };
+
+// In getStaticProps
+const result = await serialize<Record<string, unknown>, Scope>({
+  source,
+  options: {
+    enableSourceComposition: true,
+    enableComposedAst: true,
+    sources,
+    vfileDataIntoScope: "toc",
+    mdxOptions: {
+      baseUrl,
+      rehypePlugins: [
+        [rehypeFlexibleSlug, { prefix: getPrefix }],
+        operateOnlyInComposedAst(rehypeFlexibleToc),
+      ],
+    },
+  },
+});
+
+// The page
+export default function Article({ scope, ...props }: Props) {
+  return (
+    <>
+      <nav>
+        {scope.toc.map(({ href, value }) => (
+          <a key={href} href={href}>
+            {value}
+          </a>
+        ))}
+      </nav>
+      <MDXClient {...props} scope={scope} />
+    </>
+  );
+}
+```
+
+The article itself can also use `toc`. Its partials cannot use the composed value directly. As in RSC, they see the value from before CAST:
+
+| Wrapper | The article sees | Its partials see |
+| --- | --- | --- |
+| `operateInComposedAst` | Composed `toc` | The article's own `toc`, without its partials |
+| `operateOnlyInComposedAst` | Composed `toc` | The initial scope value, otherwise `undefined` |
+
+This applies only to the names that CAST produces and `vfileDataIntoScope` selects. Replacing such a value on the client affects only the article. If a partial needs the composed value, pass it as a prop:
+
+```mdx
+{/* article-1.mdx */}
+
+<Intro toc={toc} />
+```
+
+```mdx
+{/* Intro.mdx */}
+
+This article has {props.toc.length} sections.
+```
+
+### Differences from RSC
+
+| Topic | `evaluate` and `MDXRemote` | `serialize` and `MDXClient` |
+| --- | --- | --- |
+| Import missing from `sources` | Native import, or `modules` with MRF | `serialize` error, or client `modules` with MRF |
+| `modules` | Option of `evaluate` | Prop of `MDXClient` or option of `hydrate` |
+| Key in both registries | Configuration error | Error when the MDX runs, for reached sources |
+| Runtime error in a partial | Reported by `evaluate` | Reported on the client, through `onError` or the `hydrate` result |
+| Top-level `await` in MDX | Supported | Not supported |
+
+`MDXClientLazy`, `hydrate`, `hydrateLazy` and `MDXProvider` work as usual. The same setup also works in the App Router when you pass the serialized result to a Client Component, as in the [MRF guide](module-resolution.md#render-serialized-mdx-in-the-browser-in-app-router).
+
 ## Feature boundaries
 
-The following table assumes SICF is disabled. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
+The following table describes RSC and assumes SICF is disabled. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
 
 | MRF | SCF | CAST | Result |
 | --- | --- | --- | --- |
@@ -414,10 +646,12 @@ The following table assumes SICF is disabled. For independent source instances, 
 | Off or on | On | On | SCF with optional effective CAST |
 | Off or on | Off | On | Configuration error |
 
-SCF and CAST are RSC-only. Their implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk.
+In `serialize`, the same combinations apply without native imports. The implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk.
 
 ## Production validation
 
 The consumer audit against the published `next-mdx-remote-client@3.1.0-beta.6` package used Next.js 16.5.3 App Router, React 19.3.1 and Node 24.22.3. Both Turbopack and Webpack passed production builds and the 112-case Playwright suite (56 cases with JavaScript disabled and 56 with JavaScript enabled), using `next build` and `next start`. Verified scenarios include manual and bundler-discovered raw sources, nested and repeated sources, composed TOC collection, and existing MRF, SCF and CSR behavior. The audit reproduced SCF's repeated heading-ID limitation and verified the SICF alternative. The TOC cases used rehype-flexible-slug 1.0.0, rehype-flexible-toc 1.0.1 and remark-flexible-toc 1.4.1.
 
 This result validates the tested production application behavior, not the emitted bundle graph or every deployment configuration. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) also covered isolated standalone output with both bundlers, confirming that runtime-only dependencies and deployment-relative file URLs must be provided by the application. SICF performance remains a separate validation task.
+
+The Pages Router support was checked separately with a locally packed 3.1.0 build on Next.js 16.5.1, React 19.3.1 and Node 24.22.3. Turbopack and Webpack production builds and the Turbopack development server rendered the examples in this guide, including bundler-discovered sources, client modules, a changing scope and a composed TOC, and hydrated them in Chromium.
