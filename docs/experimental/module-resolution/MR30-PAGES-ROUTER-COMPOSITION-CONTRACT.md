@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–C (SCF, SICF and CAST) are accepted; MR31D (guides and audit) is done except for the README and awaits review.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–D are accepted; the README update from MR31D is still open.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 
@@ -143,7 +143,7 @@ Not tested: a real browser, a real Next.js application, client navigation, cycle
 ### Compilation
 
 - Reached documents are compiled during `serialize`. SCF compiles each reached source once. SICF compiles each reached occurrence, plus module-only raw imports, which RSC compiles lazily and this path must compile eagerly.
-- Without MRF, a static import that remains in a reached document and has no entry in `sources` is a `serialize` error. The message names the import and suggests `enableModuleResolution` for imports that should come from `modules`. Dynamic `import()` is not checked and rejects when called.
+- Without MRF, a static import that remains in a reached document and has no entry in `sources` is a `serialize` error. The message names the import, suggests adding an MDX document to `sources`, and suggests `enableModuleResolution` for other imports. Dynamic `import()` is not checked and rejects when called.
 - Key rules, `baseUrl` inheritance, cycle reporting, and the SICF depth and compilation limits match RSC. Dynamic-only raw sources remain unsupported.
 - `disableImports` and `disableExports` apply to the root only, as in RSC.
 - CAST runs entirely in `serialize`. It adds scope data to the payload but no client code.

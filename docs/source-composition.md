@@ -156,7 +156,7 @@ A dynamic `import()` can reuse a source already prepared through a static depend
 
 ## Enable SCF and MRF together
 
-SCF does not implicitly activate MRF. When SCF is enabled by itself, unregistered imports use native JavaScript loading. If the server cannot load a module, the native import error is returned. To provide an application-bundled dependency, explicitly enable MRF:
+SCF does not implicitly activate MRF. When SCF is enabled by itself, unregistered imports use native JavaScript loading. If the server cannot load a module, the error names the import that is missing from `sources` and includes the native import error. To provide an application-bundled dependency, explicitly enable MRF:
 
 ```tsx
 import * as DateFns from "date-fns";

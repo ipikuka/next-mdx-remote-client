@@ -305,7 +305,7 @@ it("uses client modules with MRF and reports imports that nothing supplies", asy
   const source = 'import Note from "./note.mdx"\n\n<Note />\n\n<Note />';
   const sources = { [note]: 'import { value } from "library"\n\n{value}' };
   expect(await errorOf(source, { sources })).toBe(
-    '[source instance composition in mdx] Module "library" is not registered in "sources". To supply it through "modules" at execution, set "enableModuleResolution" to true.',
+    '[source instance composition in mdx] Module "library" is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.',
   );
   const props = await serializeJson(source, { sources, enableModuleResolution: true });
   const library = { value: "client" };

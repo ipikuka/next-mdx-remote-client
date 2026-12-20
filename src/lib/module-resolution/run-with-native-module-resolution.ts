@@ -41,6 +41,7 @@ function resolveRegisteredModule(modules: Modules, key: string, bindings?: reado
 export async function runWithNativeModuleResolution(
   compiledSource: string,
   { modules, disableRuntimeCache, ...options }: RunOptions & { modules: Modules },
+  explainError?: (key: string, error: unknown) => unknown,
 ): Promise<RunResult> {
   assertRuntimeScope(options.scope);
   const { keys, values } = prepareConstruction(options);
@@ -54,7 +55,12 @@ export async function runWithNativeModuleResolution(
       "return import(specifier);",
       disableRuntimeCache,
     );
-    return load(key) as Promise<unknown>;
+    const loaded = load(key) as Promise<unknown>;
+    return explainError
+      ? loaded.catch((error: unknown) => {
+          throw explainError(key, error);
+        })
+      : loaded;
   }
 
   Object.defineProperty(values[keys.indexOf("runMdxOptions")], "moduleResolution", {

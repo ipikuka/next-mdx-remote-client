@@ -142,7 +142,7 @@ export async function serializeWithSourceInstanceComposition<
         if (!Object.hasOwn(sources, key)) {
           if (useModules) continue;
           throw new Error(
-            `${instanceError} Module ${JSON.stringify(key)} is not registered in "sources". To supply it through "modules" at execution, set "enableModuleResolution" to true.`,
+            `${instanceError} Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.`,
           );
         }
         child = await compileSource(key, active);

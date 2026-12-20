@@ -212,7 +212,7 @@ it("resolves client modules in every document only with MRF", async () => {
     options: { enableSourceComposition: true, sources, mdxOptions: { baseUrl } },
   });
   expect("error" in missing && missing.error.message).toBe(
-    '[source composition in mdx] Module "pkg" is not registered in "sources". To supply it through "modules" at execution, set "enableModuleResolution" to true.',
+    '[source composition in mdx] Module "pkg" is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.',
   );
 
   const serialized = await serializeJson(source, { enableModuleResolution: true, sources });

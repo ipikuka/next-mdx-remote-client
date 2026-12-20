@@ -5,6 +5,7 @@
 
 import { types } from "node:util";
 import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
+import { explainNativeImportError } from "../lib/module-resolution/native-import-error.js";
 import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
@@ -175,13 +176,17 @@ async function evaluateDocument<
           scope,
           disableRuntimeCache,
         })
-      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(code, {
-          modules,
-          mdxOptions: { baseUrl, useMDXComponents },
-          frontmatter,
-          scope,
-          disableRuntimeCache,
-        });
+      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(
+          code,
+          {
+            modules,
+            mdxOptions: { baseUrl, useMDXComponents },
+            frontmatter,
+            scope,
+            disableRuntimeCache,
+          },
+          (key, error) => explainNativeImportError("[source composition in mdx]", key, error),
+        );
 
     return {
       content: <Content components={components} />,

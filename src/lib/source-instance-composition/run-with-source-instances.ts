@@ -7,6 +7,7 @@ import { getConstructedFunction } from "../function-cache.js";
 import type { MDXModule } from "../mdx-types.js";
 import { createModuleResolution, type Modules } from "../module-resolution/module-registry.js";
 import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
+import { explainNativeImportError } from "../module-resolution/native-import-error.js";
 import { assertRuntimeScope, prepareConstruction } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 import { instanceError } from "./instance-plan.js";
@@ -32,7 +33,9 @@ export async function runWithSourceInstances(
       "return import(specifier);",
       disableRuntimeCache,
     );
-    return load(key) as Promise<unknown>;
+    return (load(key) as Promise<unknown>).catch((error: unknown) => {
+      throw explainNativeImportError(instanceError, key, error);
+    });
   }
 
   Object.defineProperty(values[keys.indexOf("runMdxOptions")], "moduleResolution", {

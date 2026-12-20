@@ -85,7 +85,7 @@ export async function serializeWithSourceComposition<
     }
     if (!hasSource) {
       throw new Error(
-        `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". To supply it through "modules" at execution, set "enableModuleResolution" to true.`,
+        `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.`,
       );
     }
 
