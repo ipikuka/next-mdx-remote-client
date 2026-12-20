@@ -572,7 +572,7 @@ npm install @next/mdx @mdx-js/loader @mdx-js/react remark-gfm rehype-slug
 npm install -D @types/mdx@2
 ```
 
-For Turbopack, pass plugin package names to `@next/mdx`. If you use Webpack, follow the [Webpack configuration](module-resolution-webpack.md#precompiled-mdx-in-rsc) and configure equivalent plugins for the loader. [Next.js MDX plugins with Turbopack](https://nextjs.org/docs/app/guides/mdx#using-plugins-with-turbopack)
+For Turbopack, pass plugin package names to `@next/mdx`. If you use Webpack, follow the [Webpack configuration](module-resolution-webpack.md#use-raw-and-precompiled-mdx-together) and configure equivalent plugins for the loader. [Next.js MDX plugins with Turbopack](https://nextjs.org/docs/app/guides/mdx#using-plugins-with-turbopack)
 
 ```js
 // next.config.mjs

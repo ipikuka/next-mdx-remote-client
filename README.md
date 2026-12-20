@@ -131,6 +131,21 @@ npm install next-mdx-remote-client
 - [Migrate from `next-mdx-remote`](docs/migration_guide_nmr_to_nmrc.md)
 - [Upgrade `next-mdx-remote-client` from v1 or v2 to v3](docs/migration_guide_v1_v2_to_v3.md)
 
+## Which of the new features do I need?
+
+**You may not need any of the three features (mrf, scf, sicf) below.** Enable a feature only when you need it.
+
+| You want to | Use |
+| --- | --- |
+| give MDX a few components, such as `<Button />` | `components` |
+| give MDX values, such as `{author}` | `scope` |
+| let MDX import packages, components or assets itself | module resolution feature (mrf) |
+| let MDX import other MDX documents | source composition feature (scf) |
+| let MDX import other MDX documents and use the same document more than once, with different heading IDs | source instance composition feature (sicf) |
+| let MDX import other MDX documents and build one table of contents from an article and the documents it imports | source instance composition feature (sicf) with `enableComposedAst` |
+
+SCF and SICF are alternatives to each other. MRF can be combined with either.
+
 ## Module Resolution Feature (MRF)
 
 Starting in 3.1.0, remote MDX can import npm packages, local modules, components and assets from your application. Enable the feature and register the modules under the names that the MDX uses.

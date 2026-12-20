@@ -1,8 +1,8 @@
 # Module Resolution with Webpack in `next-mdx-remote-client`
 
-Start with the [module resolution tutorial](module-resolution.md) for the feature available since `next-mdx-remote-client` **3.1.0**. This supplement uses the same articles, partials, and images and shows how Webpack discovers files and supplies their values to the registry. The Webpack examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**.
+Start with the [module resolution tutorial](module-resolution.md) for the feature available since `next-mdx-remote-client` **3.1.0**. This supplement uses the same articles, partials, and images and shows how Webpack discovers files and supplies them to NMRC: images through `modules`, and raw MDX through `sources` with the [Source Composition Feature (SCF)](source-composition.md). The Webpack examples were verified in development and production with **Next.js 16.5.1** and its bundled **Webpack 5.98.0**.
 
-Follow the main tutorial’s [entry points and opt-in instructions](module-resolution.md#entry-points-and-compatibility). The Webpack setup below supplies values for the same registry.
+Follow the main tutorial’s [entry points and opt-in instructions](module-resolution.md#entry-points-and-compatibility).
 
 Select Webpack explicitly when you run Next.js. Start with the first command for development. Use the last two for a production run. [Next.js CLI](https://nextjs.org/docs/app/api-reference/cli/next)
 
@@ -46,7 +46,7 @@ interface ImportMeta {
 
 ### Load the partials as source text
 
-Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as in the [main tutorial](module-resolution.md#write-the-reusable-documents-once). Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
+Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as in the [main tutorial](module-resolution.md#create-and-import-reusable-mdx-documents). Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
 
 ```js
 // next.config.mjs
@@ -66,7 +66,7 @@ export default {
 };
 ```
 
-At module scope in `app/articles/[slug]/page.tsx`, replace the partial glob with a context. The following code produces the same logical keys as manual registration.
+At module scope in `app/articles/[slug]/page.tsx`, replace the partial glob with a context. The following code builds the `sources` registry with the same logical keys as manual registration.
 
 ```ts
 const partials = import.meta.webpackContext("../../../content/partials", {
@@ -75,7 +75,7 @@ const partials = import.meta.webpackContext("../../../content/partials", {
   mode: "sync",
 });
 
-const partialModules = Object.fromEntries(
+const sources = Object.fromEntries(
   partials.keys().map((path) => {
     const source = partials(path);
     if (typeof source !== "string") throw new TypeError(`Expected MDX text for ${path}`);
@@ -106,18 +106,32 @@ const imageModules = Object.fromEntries(
 );
 ```
 
-Add both maps to the same registry as the package and component imports from the tutorial.
+Register the images in `modules`, next to the package and component imports from the tutorial. Keep the raw partials in `sources`: `modules` accepts only loaded namespaces, and a raw string there is an error.
 
-```ts
+```tsx
 const modules = {
   "date-fns": DateFns,
   "@/components/Button": ButtonModule,
-  ...partialModules,
   ...imageModules,
 };
+
+// inside the page component
+<MDXRemote
+  source={source}
+  components={components}
+  options={{
+    enableModuleResolution: true,
+    modules,
+    enableSourceComposition: true,
+    sources,
+    mdxOptions: { baseUrl },
+  }}
+/>;
 ```
 
-Compute each article's logical base inside the page function, for example `https://example.com/content/articles/article-1.mdx`. The existing MDX imports, such as `../partials/Intro.mdx` and `../assets/logo.png`, resolve to the keys above and work with `MDXRemote` or `evaluate` from `next-mdx-remote-client/rsc`. See the [dynamic article page](module-resolution.md#build-a-dynamic-nextjs-article-page).
+In the Pages Router, pass the same options except `modules` to `serialize`, and pass `modules` to `MDXClient`.
+
+Compute each article's logical base inside the page function, for example `https://example.com/content/articles/article-1.mdx`. The existing MDX imports, such as `../partials/Intro.mdx` and `../assets/logo.png`, resolve to the keys above. See the [dynamic article page](module-resolution.md#build-a-dynamic-nextjs-article-page).
 
 When adapting the dynamic article page from the main tutorial, replace its module-relative `baseUrl` with the following logical URL inside the page function:
 
@@ -125,7 +139,7 @@ When adapting the dynamic article page from the main tutorial, replace its modul
 const baseUrl = `https://example.com/content/articles/${slug}.mdx`;
 ```
 
-This keeps the article's base URL consistent with the logical URL keys used in the registry above.
+This keeps the article's base URL consistent with the logical URL keys used in both registries above.
 
 The verification covered nested partials, PNGs, and a nested `.jpg`. Adding a matching partial and JPEG updated discovery in development. A production rebuild picked up both files. Separate `.jpeg` and `.webp` files were outside the tested fixtures.
 
@@ -179,7 +193,7 @@ export default createMDX({
 })(nextConfig);
 ```
 
-The loader applies these plugins to precompiled MDX, and `mdx-components.tsx` supplies its component mapping. Configure the same plugin functions in NMRC's `mdxOptions` for the article, using `MDXRemote` or `serialize` as appropriate. Pass the same shared mapping when rendering with NMRC. For [raw partials prepared by NMRC in RSC](module-resolution.md#second-way-register-raw-mdx-source-in-rsc), the root's plugins apply to each raw document, and you pass the component mapping explicitly through the partials' props. The Webpack `asset/source` rule supplies the source strings.
+The loader applies these plugins to precompiled MDX, and `mdx-components.tsx` supplies its component mapping. Configure the same plugin functions in NMRC's `mdxOptions` for the article, using `MDXRemote` or `serialize` as appropriate. Pass the same shared mapping when rendering with NMRC. For [raw partials prepared by NMRC](source-composition.md#register-raw-mdx-sources), the root's plugins and component mapping apply to each raw document. The Webpack `asset/source` rule supplies the source strings.
 
 Without the scoped `react-server` rule, precompiled MDX rendered in an App Router Server Component failed in development with `Cannot read properties of undefined (reading 'recentlyCreatedOwnerStacks')`. Rendering the imported component directly, without NMRC, produced the same error. In this Next.js/Webpack setup, the generated JSX resolved to React's default package entry. The scoped `react-server` condition selects the server entry for imports from the RSC-only MDX files and `"..."` keeps the existing conditions. This is a workaround for the tested Next.js/Webpack versions. NMRC itself uses the same namespace registry in either case. [Webpack rule resolution](https://webpack.js.org/configuration/module/#ruleresolve)
 
