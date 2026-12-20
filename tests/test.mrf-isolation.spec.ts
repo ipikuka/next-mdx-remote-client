@@ -221,6 +221,7 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
     "dist/csr/index.js",
     "dist/csr/serialize.js",
     "dist/csr/serialize-with-module-resolution.js",
+    "dist/csr/serialize-with-source-composition.js",
   ]) {
     for (const file of walkImports(entry, false)) {
       const imports = importsFrom(readFileSync(file, "utf8"));

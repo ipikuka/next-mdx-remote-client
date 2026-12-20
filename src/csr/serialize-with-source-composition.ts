@@ -1,0 +1,143 @@
+/**
+ * Copyright (c) @talatkuyuk AKA @ipikuka
+ * SPDX-License-Identifier: MPL-2.0
+ */
+
+import { serializeError } from "serialize-error";
+import type { VFile } from "vfile";
+
+import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
+import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import { prepare } from "../lib/prepare.js";
+import { assertRuntimeScope } from "../lib/run.js";
+import {
+  bundleDocuments,
+  type CompiledDocument,
+} from "../lib/source-composition/bundle-documents.js";
+import { passVfileDataIntoScope } from "../lib/util.js";
+
+import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
+
+/** Compiles the root and its reached raw sources into one program. */
+export async function serializeWithSourceComposition<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>({
+  source,
+  options,
+}: SerializeProps<TScope> & { options: SerializeOptions<TScope> }): Promise<
+  SerializeResult<TFrontmatter, TScope>
+> {
+  const {
+    mdxOptions = {},
+    disableExports,
+    disableImports,
+    parseFrontmatter,
+    scope = {} as TScope,
+    sources = {},
+    vfileDataIntoScope,
+  } = options;
+
+  const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+
+  const useModules = options.enableModuleResolution === true;
+  const rootBase = mdxOptions.baseUrl;
+  const compiled = new Set<string>();
+  const documents: CompiledDocument[] = [];
+
+  async function compileDocument(
+    file: VFile,
+    baseUrl: typeof rootBase,
+    active: readonly string[],
+    isRoot: boolean,
+  ): Promise<string> {
+    const { compiledSource, staticDependencies } = await compile(file, {
+      mdxOptions: { ...mdxOptions, baseUrl, providerImportSource: "#" },
+      disableExports: isRoot ? disableExports : undefined,
+      disableImports: isRoot ? disableImports : undefined,
+    });
+
+    if (isRoot && vfileDataIntoScope)
+      passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
+
+    if (staticDependencies.length > 0) assertRuntimeScope(scope);
+
+    for (const key of staticDependencies) {
+      if (!compiled.has(key)) await compileSource(key, active);
+    }
+
+    return String(compiledSource);
+  }
+
+  async function compileSource(key: string, active: readonly string[]): Promise<void> {
+    const hasSource = Object.hasOwn(sources, key);
+    if (!hasSource && useModules) return;
+
+    const cycleStart = active.indexOf(key);
+    if (cycleStart !== -1) {
+      const cycle = [...active.slice(cycleStart), key].join(" -> ");
+      throw new Error(`[source composition in mdx] Circular MDX dependency: ${cycle}`);
+    }
+    if (!hasSource) {
+      throw new Error(
+        `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". To supply it through "modules" at execution, set "enableModuleResolution" to true.`,
+      );
+    }
+
+    const raw: unknown = sources[key];
+    if (typeof raw !== "string") {
+      throw new TypeError(
+        `[source composition in mdx] Expected a raw MDX source string for ${JSON.stringify(key)}`,
+      );
+    }
+    if (!rootBase || !URL.canParse(rootBase)) {
+      throw new Error(
+        `[source composition in mdx] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
+      );
+    }
+    const isUrl = URL.canParse(key);
+    if (isUrl && new URL(key).href !== key) {
+      throw new Error(
+        `[source composition in mdx] Expected a canonical URL for MDX source key ${JSON.stringify(key)}`,
+      );
+    }
+
+    const child = prepare(raw, parseFrontmatter);
+    const compiledSource = await compileDocument(
+      child.vfile,
+      // Bare/alias keys have no document URL; use the configured root base.
+      isUrl ? key : rootBase,
+      [...active, key],
+      false,
+    );
+    compiled.add(key);
+    documents.push({ key, compiledSource, frontmatter: child.frontmatter });
+  }
+
+  try {
+    if (!isNamespaceObject(sources)) {
+      throw new TypeError("[source composition in mdx] Expected a registry of raw MDX sources");
+    }
+
+    const active = rootBase && URL.canParse(rootBase) ? [new URL(rootBase).href] : [];
+    const compiledRoot = await compileDocument(vfile, rootBase, active, true);
+
+    return {
+      // A document without module lookups needs no runner.
+      compiledSource: compiledRoot.includes(".moduleResolution")
+        ? bundleDocuments(compiledRoot, documents, {
+            useModules,
+            inheritFrontmatter: Object.hasOwn(scope, "frontmatter"),
+          })
+        : compiledRoot,
+      frontmatter,
+      scope,
+    };
+  } catch (error: unknown) {
+    return {
+      error: serializeError(error) as Error,
+      frontmatter,
+      scope,
+    };
+  }
+}

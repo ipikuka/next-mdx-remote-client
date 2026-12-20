@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. Not implemented.** Implementation is planned as MR31A–E, and each stage needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior, where raw source preparation is RSC-only.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) is implemented and awaits review.** MR31B–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 
@@ -152,8 +152,9 @@ Not tested: a real browser, a real Next.js application, client navigation, cycle
 
 - Children execute before their parent, once per `hydrate` execution. SCF occurrences share one namespace; SICF occurrences do not.
 - Dependency maps belong to each document. SICF private keys must stay unreachable from authored `import()`.
+- A document without any module lookup is returned as an ordinary program, without the runner.
 - Lookups that match no child go to the existing registry, with the existing error messages.
-- When MRF is enabled together with SCF or SICF, the program reports a reached source whose key is also in `modules`, using the RSC message (D4). An unused conflict stays silent. This check was not prototyped.
+- When MRF is enabled together with SCF or SICF, the program reports a reached source whose key is also in `modules`, using the RSC message (D4). An unused conflict stays silent.
 - Children receive components through the existing provider mechanism, so `components`, `MDXProvider` and `disableParentContext` behave as for the root.
 
 ### Scope and frontmatter (D5)
@@ -182,7 +183,7 @@ The public SCF and SICF guides must explain this rule and the prop pattern (MR31
 
 - Children are nested in the root program and read scope names directly, so scope is not duplicated. Only the earlier value of a name changed by CAST is embedded. A prototype confirmed replaced, added and missing names, and unchanged parity with `evaluate()`.
 - Each child has its own frontmatter embedded. Embedded values must be JSON-serializable, as page props already are.
-- Scope names that collide with the runner's reserved prefix or with `runMdxOptions` are reported by `serialize`.
+- The runner keeps its names private and does not read globals through scope, so it reserves no names. A scope name `runMdxOptions` is still reported, as in MRF.
 
 ### Stable references on the client
 
@@ -241,15 +242,15 @@ SICF payload grows with each repeated use. The guide should recommend SCF unless
 
 Decided on 2026-12-20 and applied throughout this contract.
 
-| #   | Question                                        | Decision                                                                                                                                                                        |
-| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Bundled program or document graph?              | Bundled program                                                                                                                                                                 |
-| D2  | Everything together or in stages?               | Stages MR31A–E, see section 10                                                                                                                                                  |
-| D3  | Is MRF required to use `modules` with SCF/SICF? | Yes. Without MRF, a static import missing from `sources` is a `serialize` error that names `enableModuleResolution`. With MRF, it is looked up in the client `modules`          |
-| D4  | Same key in `modules` and `sources`?            | Error with the RSC message, raised by the bundled program. It checks reached sources only and is emitted only when MRF is enabled together with SCF or SICF. Not prototyped yet |
-| D5  | Does client `scope` reach children?             | Yes, see section 5                                                                                                                                                              |
-| D6  | Is `mod.default` an accepted exception?         | Yes, `mod` always contains `default`. Add an upgrade note that shows how to separate it                                                                                         |
-| D7  | Must this ship in 3.1.0?                        | Yes                                                                                                                                                                             |
+| #   | Question                                        | Decision                                                                                                                                                               |
+| --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Bundled program or document graph?              | Bundled program                                                                                                                                                        |
+| D2  | Everything together or in stages?               | Stages MR31A–E, see section 10                                                                                                                                         |
+| D3  | Is MRF required to use `modules` with SCF/SICF? | Yes. Without MRF, a static import missing from `sources` is a `serialize` error that names `enableModuleResolution`. With MRF, it is looked up in the client `modules` |
+| D4  | Same key in `modules` and `sources`?            | Error with the RSC message, raised by the bundled program. It checks reached sources only and is emitted only when MRF is enabled together with SCF or SICF.           |
+| D5  | Does client `scope` reach children?             | Yes, see section 5                                                                                                                                                     |
+| D6  | Is `mod.default` an accepted exception?         | Yes, `mod` always contains `default`. Add an upgrade note that shows how to separate it                                                                                |
+| D7  | Must this ship in 3.1.0?                        | Yes                                                                                                                                                                    |
 
 ## 10. Stages
 

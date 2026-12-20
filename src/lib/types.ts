@@ -108,3 +108,6 @@ export type RunResult = {
 
 /** The compiled component and named exports on success, or an empty object otherwise. */
 export type MDXExports = Record<string, unknown> & { default?: MDXContent };
+
+/** Raw MDX source strings keyed by module specifiers. */
+export type Sources = Readonly<Record<string, string>>;

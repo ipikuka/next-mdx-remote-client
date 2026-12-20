@@ -10,9 +10,9 @@ import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { compile } from "../lib/compile.js";
 
-import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
+import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
-export type { SerializeResult, SerializeProps, SerializeOptions };
+export type { SerializeResult, SerializeProps, SerializeOptions, Sources };
 
 /**
  * compiles the MDX source.
@@ -27,6 +27,23 @@ export async function serialize<
   source,
   options = {},
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
+  if (options.enableSourceComposition === true) {
+    const { serializeWithSourceComposition } =
+      await import("./serialize-with-source-composition.js");
+    return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options });
+  }
+  if (options.sources !== undefined) {
+    const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+    return {
+      error: serializeError(
+        new Error(
+          '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+        ),
+      ) as Error,
+      frontmatter,
+      scope: options.scope ?? ({} as TScope),
+    };
+  }
   if (options.enableModuleResolution === true) {
     const { serializeWithModuleResolution } =
       await import("./serialize-with-module-resolution.js");

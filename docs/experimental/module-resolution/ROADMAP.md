@@ -118,7 +118,7 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR28    | Rename `getNodeDocumentId` to `getSourceId`                                    | Released in beta.7                             |
 | MR29    | [beta.7 performance audit](MR29-BETA7-PERFORMANCE-AUDIT.md)                    | Complete                                       |
 | MR30    | [Pages Router composition contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) | Complete                                       |
-| MR31A   | SCF in `serialize`, bundled program                                            | Awaiting approval                              |
+| MR31A   | SCF in `serialize`, bundled program                                            | Implemented; in review                         |
 | MR31B   | CAST for SCF in `serialize`                                                    | Planned                                        |
 | MR31C   | SICF in `serialize`, with CAST                                                 | Planned                                        |
 | MR31D   | Public guides and Next.js Pages Router audit                                   | Planned                                        |

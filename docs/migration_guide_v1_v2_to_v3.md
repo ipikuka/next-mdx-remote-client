@@ -66,7 +66,7 @@ The compiler registers its built-in ESM removal plugin only when `disableImports
 
 ### Opt-in module resolution
 
-For RSC, supply `options.modules` to `evaluate` or `MDXRemote`. An empty registry also opts in. For CSR, set `options.enableModuleResolution: true` in `serialize`, then supply `modules` at execution. See the [module resolution guide](module-resolution.md) and [Webpack supplement](module-resolution-webpack.md).
+For RSC, set `options.enableModuleResolution: true` and supply `options.modules` to `evaluate` or `MDXRemote`. Supplying `modules` alone does not opt in and reports a configuration error. For CSR, set `options.enableModuleResolution: true` in `serialize`, then supply `modules` at execution. See the [module resolution guide](module-resolution.md) and [Webpack supplement](module-resolution-webpack.md).
 
 ### Registry-backed imports in RSC and CSR
 

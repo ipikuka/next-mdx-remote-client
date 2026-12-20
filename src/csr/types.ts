@@ -11,7 +11,8 @@ import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
 import type { Modules } from "../lib/module-resolution/module-registry.js";
-import type { MDXExports } from "../lib/types.js";
+import type { MDXExports, Sources } from "../lib/types.js";
+export type { Sources } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -36,6 +37,10 @@ export type SerializeOptions<TScope extends Record<string, unknown> = Record<str
     mdxOptions?: SerializeMdxOptions;
     /** Compiles imports as module registry lookups when true. */
     enableModuleResolution?: boolean;
+    /** Enables the Source Composition Feature. Defaults to false. */
+    enableSourceComposition?: boolean;
+    /** Raw MDX source registry. Requires enableSourceComposition. */
+    sources?: Sources;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */
@@ -102,7 +107,7 @@ export type SerializeResult<
 >;
 
 export type HydrateProps = {
-  /** Enables registry resolution when provided, including an empty registry. */
+  /** Preloaded module namespaces for MDX serialized with `enableModuleResolution: true`. */
   modules?: Modules;
   /**
    * The compiledSource, generated from the serialize function

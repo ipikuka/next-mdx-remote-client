@@ -9,11 +9,9 @@ import type { Compatible } from "vfile";
 import type { MDXComponents } from "../lib/mdx-types.js";
 import type { Modules } from "../lib/module-resolution/module-registry.js";
 export type { Modules } from "../lib/module-resolution/module-registry.js";
-import type { MDXExports } from "../lib/types.js";
+import type { MDXExports, Sources } from "../lib/types.js";
+export type { Sources } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
-
-/** Raw MDX source strings keyed by module specifiers. */
-export type Sources = Readonly<Record<string, string>>;
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
 

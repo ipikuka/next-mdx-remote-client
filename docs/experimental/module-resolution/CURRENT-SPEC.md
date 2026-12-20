@@ -10,9 +10,9 @@ NMRC accepts MDX as data (local text, CMS, database, API) and compiles it with `
 
 - The published `v3.1.0-beta.0` tag and artifact are the immutable experimental reference. The current source tree contains one integrated implementation and exports only the existing root, `/rsc`, `/serialize`, `/csr` and `/utils` entry points. Stable v3.0.0 is the compatibility baseline. Keep its test inputs, fixtures and snapshots intact. The maintainer approved updating export expectations for the unified `mod` result.
 - On `/rsc`, explicit `enableModuleResolution` selects MRF, `enableSourceComposition` selects SCF, and `enableSourceInstanceComposition` selects SICF; all feature flags default false. SCF and SICF are mutually exclusive. `modules` is namespace-only, `sources` is raw source strings. Registry presence is not activation. SCF or SICF takes dispatch priority over MRF; CAST requires one of those composition features and an effective wrapped registration. Omitted and empty enabled registries are equivalent. Inconsistent options and duplicate own keys across registries are configuration errors.
-- On `/csr`, `hydrate`, `hydrateLazy`, `MDXClient` and `MDXClientLazy` retain namespace-only runtime `modules`. On `/serialize`, only `options.enableModuleResolution === true` opts in. The async CSR APIs retain existing behavior.
-- The standard, MRF, SCF and SICF evaluators are independent; limited duplicate orchestration is intentional. Conditional dynamic imports isolate MRF, SCF and the CAST engine. MRF does not import raw preparation; SCF may reuse module-resolution utilities without enabling MRF. Raw preparation remains RSC-only. No second resolver or common evaluator framework.
-- Published beta.2 is the registry-only reference. The integrated implementation adds RSC native fallback on registry misses. CSR and serialization stay registry-only and the public entry points stay the same.
+- On `/csr`, `hydrate`, `hydrateLazy`, `MDXClient` and `MDXClientLazy` retain namespace-only runtime `modules`. On `/serialize`, `options.enableModuleResolution === true` selects MRF and `options.enableSourceComposition === true` selects SCF (see section 8). The async CSR APIs retain existing behavior.
+- The standard, MRF, SCF and SICF evaluators are independent; limited duplicate orchestration is intentional. Conditional dynamic imports isolate MRF, SCF and the CAST engine. MRF does not import raw preparation; SCF may reuse module-resolution utilities without enabling MRF. RSC and `serialize` prepare raw sources in separate implementations. No second resolver or common evaluator framework.
+- Published beta.2 is the registry-only reference. The integrated implementation adds RSC native fallback on registry misses. CSR execution and serialization never use native imports, and the public entry points stay the same.
 - CSR retains its synchronous and deferred-synchronous lazy lifecycle, and RSC `evaluate` remains async. Static lowering replaces only compiler-generated awaits. Authored awaits are preserved, including top-level await, which can produce a construction error on the sync path. Dynamic imports keep Promise-based lookup. RSC can resolve an absent key through the native loader when fallback is active. Import attributes and upstream ESM lowering limitations are outside this contract.
 - Keep trusted-MDX security model; no sandbox. Edge/Workers special compatibility out of scope (dynamic code evaluation is restricted; do not claim Reflect itself is universally absent). No new module cache, global registry or cached execution results.
 
@@ -118,8 +118,10 @@ SICF CAST separately captures occurrence snapshots and composes them with the ex
 
 See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for historical Core validation and outstanding consumer work.
 
-## 8. Accepted design, not implemented: composition in `serialize` and `hydrate`
+## 8. Composition in `serialize` and `hydrate`
 
-The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. `serialize` will compile the reached sources into one program, and the client API will not change. Until its MR31 stages land, the statements above that composition and raw preparation are RSC-only describe the actual behavior.
+The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. SCF is implemented (MR31A). CAST (MR31B) and SICF (MR31C) are accepted but not implemented, so they remain RSC-only.
+
+`serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. The contract is authoritative for the details.
 
 The contract also records the maintainer's policy for all opt-in features: developers who enable nothing can upgrade from stable 3.0.0 to 3.1.0 without code changes and with nearly the same performance, except for code that uses the whole `mod` object.
