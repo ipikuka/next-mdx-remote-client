@@ -50,6 +50,7 @@ export async function runWithSourceInstances(
       async resolveDynamic(value: unknown, baseUrl: RunMdxOptions["baseUrl"]) {
         const specifier = `${value}`;
         let key: string;
+
         try {
           key = canonicalizeSpecifier(specifier, baseUrl ?? undefined);
         } catch {
@@ -57,11 +58,13 @@ export async function runWithSourceInstances(
             `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
           );
         }
+
         if (Object.hasOwn(instances, key)) {
           throw new Error(
             `${instanceError} Internal instance key ${JSON.stringify(key)} is not importable.`,
           );
         }
+
         if (!nativeFallback || Object.hasOwn(modules, key)) return canonical.resolveStatic(key);
         return importNative(key);
       },

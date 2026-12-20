@@ -59,6 +59,7 @@ export function defaultBindings(
       }
     }
   }
+
   return defaults;
 }
 
@@ -97,6 +98,7 @@ function scopeNames(
     for (const field of Array.isArray(selection) ? selection : [selection])
       names.add(typeof field === "string" ? field : field.as);
   }
+
   return names;
 }
 
@@ -136,11 +138,13 @@ export function planInstances(
         }
       }
     }
+
     if ("children" in node) {
       for (let index = node.children.length - 1; index >= 0; index--)
         pending.push(node.children[index]);
     }
   }
+
   if (!sites.length) return plan;
 
   // Only repeated occurrences require hygiene checks for generated bindings.
@@ -152,6 +156,7 @@ export function planInstances(
       observe?.(node, sourceId, sourceId);
       continue;
     }
+
     if (!keys) {
       const usedKeys = new Set<string>();
       // The existing MRF walker includes authored ESTree expressions and ESM.
@@ -161,6 +166,7 @@ export function planInstances(
       });
       keys = usedKeys;
     }
+
     let key: string;
     let binding: string;
     do {
@@ -173,6 +179,7 @@ export function planInstances(
       Object.hasOwn(sources, key) ||
       Object.hasOwn(modules, key)
     );
+
     names.add(binding);
     keys.add(key);
     plan.set(key, { sourceId, binding });
@@ -180,6 +187,7 @@ export function planInstances(
     tree.children.push(aliasImport(binding, key));
     node.name = binding;
   }
+
   return plan;
 }
 

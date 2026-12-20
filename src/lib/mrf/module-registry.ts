@@ -18,17 +18,20 @@ export function createModuleResolution(modules: Modules) {
         "[module resolution in mdx] Expected a registry of preloaded namespaces",
       );
     }
+
     if (!Object.hasOwn(modules, key)) {
       throw new Error(
         `[module resolution in mdx] Module ${JSON.stringify(key)} is not registered`,
       );
     }
+
     const namespace = modules[key];
     if (!isNamespaceObject(namespace)) {
       throw new TypeError(
         `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}`,
       );
     }
+
     if (bindings) {
       for (const name of bindings) {
         if (!Object.hasOwn(namespace, name)) {
@@ -38,6 +41,7 @@ export function createModuleResolution(modules: Modules) {
         }
       }
     }
+
     return namespace;
   }
 
@@ -53,8 +57,10 @@ export function createModuleResolution(modules: Modules) {
           `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(key)}`,
         );
       }
+
       key = new URL(key, baseUrl).href;
     }
+
     // Promise resolution assimilates a callable then export, as import() does.
     return resolveStatic(key);
   }

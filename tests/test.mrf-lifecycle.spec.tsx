@@ -31,6 +31,7 @@ export { before, after };
       const code = Array.from(args).at(-1);
       return typeof code === "string" && code.includes("await pauseRegistry()");
     });
+
   try {
     const first = evaluate({
       source,
@@ -107,6 +108,7 @@ it("reuses a sync construction after a registry getter throws and evaluates each
     },
   };
   const spy = vi.spyOn(Reflect, "construct");
+
   try {
     const failed = hydrate({ ...artifact, modules });
     expect(failed.error).toBe(failure);
@@ -145,6 +147,7 @@ it("preserves eager client state on unrelated renders and reexecutes on a regist
       </button>
     );
   }
+
   const components = { Counter };
   const first = { pkg: heading };
   const second = { pkg: jsxRuntime };
@@ -204,6 +207,7 @@ it("uses the latest lazy registry at idle and handles registry errors and recove
   function ErrorMessage({ error }: { error: Error }) {
     return <div role="alert">{error.message}</div>;
   }
+
   try {
     const view = render(
       <MDXClientLazy {...serialized} modules={first} onError={ErrorMessage} />,

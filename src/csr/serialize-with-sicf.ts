@@ -145,8 +145,10 @@ export async function serializeWithSourceInstanceComposition<
             `${instanceError} Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.`,
           );
         }
+
         child = await compileSource(key, active);
       }
+
       links.push({ key, isPrivate: plan.get(key)?.binding !== undefined, source: child });
     }
 
@@ -163,27 +165,32 @@ export async function serializeWithSourceInstanceComposition<
         `${instanceError} A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(sourceId)}`,
       );
     }
+
     if (active.includes(sourceId)) {
       throw new Error(
         `${instanceError} Circular MDX dependency: ${[...active.slice(active.indexOf(sourceId)), sourceId].join(" -> ")}`,
       );
     }
+
     if (active.length > MAX_SOURCE_INSTANCE_DEPTH) {
       throw new Error(
         `${instanceError} Maximum source instance depth (${MAX_SOURCE_INSTANCE_DEPTH}) exceeded.`,
       );
     }
+
     if (compilations >= MAX_SOURCE_COMPILATIONS) {
       throw new Error(
         `${instanceError} Maximum source compilations (${MAX_SOURCE_COMPILATIONS}) exceeded.`,
       );
     }
+
     const isUrl = URL.canParse(sourceId);
     if (isUrl && new URL(sourceId).href !== sourceId) {
       throw new Error(
         `${instanceError} Expected a canonical URL for MDX source key ${JSON.stringify(sourceId)}`,
       );
     }
+
     let raw = rawSources.get(sourceId);
     if (raw === undefined) {
       raw = sources[sourceId];
@@ -192,8 +199,10 @@ export async function serializeWithSourceInstanceComposition<
           `${instanceError} Expected a raw MDX source string for ${JSON.stringify(sourceId)}`,
         );
       }
+
       rawSources.set(sourceId, raw);
     }
+
     compilations++;
     const child = prepare(raw, parseFrontmatter);
     const document = await compileDocument(

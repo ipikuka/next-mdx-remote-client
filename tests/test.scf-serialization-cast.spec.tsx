@@ -118,6 +118,7 @@ it("reports inactive CAST configuration without loading the engine", async () =>
       expect("error" in result && result.error.message).toBe(message);
     }
   }
+
   // A registration disabled with false is unwrapped for ordinary compilation.
   const plugin = vi.fn();
   for (const enableSourceComposition of [undefined, true]) {
@@ -133,6 +134,7 @@ it("reports inactive CAST configuration without loading the engine", async () =>
     });
     expect("error" in result).toBe(false);
   }
+
   expect(plugin).not.toHaveBeenCalled();
   expect(loaded).toEqual({ cast: 0, mdast: 0, hast: 0 });
 });
@@ -216,6 +218,7 @@ it.each([
   const matter: Plugin<[], Root> = () => (_tree, file) => {
     file.data.frontmatter = { title: "Composed" };
   };
+
   const input = 'import Note from "./note.mdx"\n\nroot({frontmatter.title})\n\n<Note />';
   const options = () => ({
     enableSourceComposition: true,

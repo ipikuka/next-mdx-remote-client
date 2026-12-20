@@ -45,6 +45,7 @@ function captureProvenance(tree: Root) {
           else (bindings ??= []).push(binding);
         }
       }
+
       const entry = {
         value: node.source.value,
         remaining: layout !== undefined && bindings ? 2 : 1,

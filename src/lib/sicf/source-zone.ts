@@ -18,11 +18,13 @@ export interface SourceZone {
 function zoneBase(sourceId: string): string {
   const path = URL.canParse(sourceId) ? new URL(sourceId).pathname : sourceId;
   let name = path.split("/").filter(Boolean).at(-1) ?? "";
+
   try {
     name = decodeURIComponent(name);
   } catch {
     // A bare registry key or URL path can contain a literal malformed escape.
   }
+
   return (
     name
       .replace(/\.mdx?$/i, "")

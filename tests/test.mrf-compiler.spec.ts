@@ -474,6 +474,7 @@ export const nested = () => import(import("inner"));
         },
       });
     };
+
     const inspect = recma((tree) => {
       events.push("recma");
       expect(
@@ -512,6 +513,7 @@ export const nested = () => import(import("inner"));
           )
         )
           return node;
+
         return {
           type: "VariableDeclaration",
           kind: "const",

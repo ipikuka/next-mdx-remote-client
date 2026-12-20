@@ -37,15 +37,18 @@ export async function evaluateWithSourceComposition<
   const sourceRegistry = options.sources;
   const sources = sourceRegistry === undefined ? {} : sourceRegistry;
   let composition: Composition | undefined;
+
   try {
     if (!isNamespaceObject(sources)) {
       throw new TypeError("[source composition in mdx] Expected a registry of raw MDX sources");
     }
+
     if (!isNamespaceObject(modules)) {
       throw new TypeError(
         "[module resolution in mdx] Expected a registry of preloaded namespaces",
       );
     }
+
     if (
       enableModuleResolution === true &&
       sourceRegistry !== undefined &&
@@ -63,6 +66,7 @@ export async function evaluateWithSourceComposition<
         }
       }
     }
+
     const remark = routeComposedPlugins(
       options.mdxOptions?.remarkPlugins,
       options.enableComposedAst,
@@ -87,6 +91,7 @@ export async function evaluateWithSourceComposition<
     }
   } catch (error) {
     const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+
     return {
       content: <div className="mdx-empty" />,
       mod: {},

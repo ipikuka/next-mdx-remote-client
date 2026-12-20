@@ -28,6 +28,7 @@ export function resolveStaticSpecifier(
     const error = new Error(
       `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
     );
+
     if (source.loc) {
       Object.assign(error, {
         position: {
@@ -36,6 +37,7 @@ export function resolveStaticSpecifier(
         },
       });
     }
+
     throw error;
   }
 }

@@ -142,26 +142,31 @@ export async function evaluateWithSourceInstanceComposition<
           `${instanceError} A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(sourceId)}`,
         );
       }
+
       if (active.includes(sourceId)) {
         throw new Error(
           `${instanceError} Circular MDX dependency: ${[...active.slice(active.indexOf(sourceId)), sourceId].join(" -> ")}`,
         );
       }
+
       if (active.length > MAX_SOURCE_INSTANCE_DEPTH) {
         throw new Error(
           `${instanceError} Maximum source instance depth (${MAX_SOURCE_INSTANCE_DEPTH}) exceeded.`,
         );
       }
+
       if (compilations >= MAX_SOURCE_COMPILATIONS) {
         throw new Error(
           `${instanceError} Maximum source compilations (${MAX_SOURCE_COMPILATIONS}) exceeded.`,
         );
       }
+
       if (URL.canParse(sourceId) && new URL(sourceId).href !== sourceId) {
         throw new Error(
           `${instanceError} Expected a canonical URL for MDX source key ${JSON.stringify(sourceId)}`,
         );
       }
+
       let raw = rawSources.get(sourceId);
       if (raw === undefined) {
         raw = sources[sourceId];
@@ -170,8 +175,10 @@ export async function evaluateWithSourceInstanceComposition<
             `${instanceError} Expected a raw MDX source string for ${JSON.stringify(sourceId)}`,
           );
         }
+
         rawSources.set(sourceId, raw);
       }
+
       compilations++;
       const child = prepare(raw, parseFrontmatter);
       return prepareDocument(
@@ -216,6 +223,7 @@ export async function evaluateWithSourceInstanceComposition<
           preloaded.set(key, entries[key]);
           continue;
         }
+
         const execute =
           instances.get(key) ??
           (Object.hasOwn(sources, sourceId) ? await prepareRaw(sourceId) : undefined);
@@ -242,11 +250,13 @@ export async function evaluateWithSourceInstanceComposition<
             preloaded.delete(key);
             return namespace;
           }
+
           if (Object.hasOwn(sources, key)) {
             throw new Error(
               `${instanceError} Module ${JSON.stringify(key)} is not registered in this document instance.`,
             );
           }
+
           return Reflect.get(entries, key) as unknown;
         },
       });
@@ -254,6 +264,7 @@ export async function evaluateWithSourceInstanceComposition<
         await composition.finish(file, localScope, selection);
         assertInstanceScope(plan, localScope);
       }
+
       return runWithSourceInstances(
         String(compiledSource),
         {
@@ -274,11 +285,13 @@ export async function evaluateWithSourceInstanceComposition<
     if (!isNamespaceObject(sources)) {
       throw new TypeError(`${instanceError} Expected a registry of raw MDX sources`);
     }
+
     if (!isNamespaceObject(entries)) {
       throw new TypeError(
         "[module resolution in mdx] Expected a registry of preloaded namespaces",
       );
     }
+
     if (
       options.sources !== undefined &&
       enableModuleResolution === true &&
@@ -312,6 +325,7 @@ export async function evaluateWithSourceInstanceComposition<
         );
       }
     }
+
     const active = rootBase && URL.canParse(rootBase) ? [new URL(rootBase).href] : [];
     const execute = await prepareDocument(vfile, frontmatter, scope, rootBase, active, true);
     const { Content, mod } = await execute();

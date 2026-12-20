@@ -23,6 +23,7 @@ import { evaluate } from "../src/rsc/evaluate.js";
 const walks = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../src/lib/mrf/plugins/mdx-module-ast.js", async (original) => {
   const module = await original<typeof import("../src/lib/mrf/plugins/mdx-module-ast.js")>();
+
   return {
     ...module,
     visit(...args: Parameters<typeof module.visit>) {
@@ -131,6 +132,7 @@ describe("module lowering provenance", () => {
     ) {
       throw new Error("Expected a lowered call with a literal specifier");
     }
+
     const layout = { type: "Identifier", name: "default" } as const;
     const name = { type: "Identifier", name: "value" } as const;
     const state: ModuleCompilation = { staticDependencies: new Set() };
@@ -170,6 +172,7 @@ describe("module lowering provenance", () => {
         "expected a late value import",
       );
     }
+
     const malformed: ImportDeclaration = {
       ...sourceImport,
       specifiers: ["left", "right"].map((name) => ({
@@ -189,6 +192,7 @@ describe("module lowering provenance", () => {
       await compile(new VFile(source), { mdxOptions: { recmaPlugins } });
       return walks.count;
     };
+
     expect(await walksOf("# Hello")).toBe(2);
     expect(await walksOf("# Hello", [])).toBe(2);
     expect(await walksOf("# Hello", [noop])).toBe(3);
@@ -212,6 +216,7 @@ describe("module lowering provenance", () => {
       expect(error).toBeUndefined();
       return walks.count;
     };
+
     expect(await walksOf()).toBe(2);
     expect(await walksOf([noop])).toBe(3);
   });

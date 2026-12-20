@@ -66,6 +66,7 @@ export async function evaluateWithModuleResolution<
       for (const key of staticDependencies) {
         if (Object.hasOwn(registry, key)) preloaded.set(key, registry[key]);
       }
+
       modules = new Proxy(Object.create(null) as Record<string, object>, {
         getOwnPropertyDescriptor(_target, key) {
           return Object.hasOwn(registry, key) ? { configurable: true } : undefined;
@@ -76,6 +77,7 @@ export async function evaluateWithModuleResolution<
             preloaded.delete(key);
             return value;
           }
+
           return Reflect.get(registry, key) as unknown;
         },
       });

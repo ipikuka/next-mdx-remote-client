@@ -128,6 +128,7 @@ it("loads only the selected serializer and reports conflicting options", async (
     const options = { enableSourceInstanceComposition: true, sources };
     expect(await serialize({ source, options })).toEqual(plain);
   }
+
   const remarkPlugins = [operateInComposedAst(mdastToc)];
   expect(await errorOf(source, { mdxOptions: { remarkPlugins } })).toBe(
     "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
@@ -336,9 +337,11 @@ it("matches evaluate() configuration errors", async () => {
       source: { type: "Literal", value: "nmrc-instance:1" },
     });
   };
+
   const composedBinding: Plugin<[], Root> = () => (_tree, file) => {
     file.data.SicfSourceInstance1 = 1;
   };
+
   const chain = Object.fromEntries(
     Array.from({ length: 102 }, (_, index) => [
       `chain-${index}`,
@@ -410,6 +413,7 @@ it("does not compile an occurrence whose import a recma plugin removed", async (
         node.declarations[0].init?.type !== "AwaitExpression",
     );
   };
+
   const source = 'import Note from "./note.mdx"\n\n<Note />';
   const options = {
     enableSourceInstanceComposition: true,

@@ -24,6 +24,7 @@ const compiledKeys = vi.hoisted(() => [] as string[]);
 vi.mock("../src/lib/mrf/compile-with-mrf.js", async (original) => {
   loaded.compiler++;
   const module = await original<typeof import("../src/lib/mrf/compile-with-mrf.js")>();
+
   return {
     ...module,
     compile(...args: Parameters<typeof module.compile>) {
@@ -79,6 +80,7 @@ it("loads only the selected serializer and reports sources without SCF", async (
     });
     expect(result).toEqual(plain);
   }
+
   expect(loaded).toEqual({ mrf: 0, scf: 1, compiler: 1 });
   expectTypeOf<SerializeOptions["sources"]>().toEqualTypeOf<Sources | undefined>();
 });
@@ -255,6 +257,7 @@ export const load = (key) => import(key)`;
       `[source composition in mdx] Module ${JSON.stringify(key)} is not registered`,
     );
   }
+
   await expect(load(Symbol("key"))).rejects.toThrow(TypeError);
 
   const namespace = {};

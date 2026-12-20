@@ -49,6 +49,7 @@ vi.mock("../src/lib/function-cache.js", async (original) => {
   ) as {
     importFromHost: (key: string) => Promise<unknown>;
   };
+
   return {
     ...module,
     getConstructedFunction(...args: Parameters<typeof module.getConstructedFunction>) {
@@ -89,6 +90,7 @@ function sicf(source: string | VFile, options: EvaluateOptions = {}) {
     },
   });
 }
+
 function html(result: Awaited<ReturnType<typeof evaluate>>) {
   expect(result.error?.message).toBeUndefined();
   return renderToStaticMarkup(result.content);
@@ -176,6 +178,7 @@ describe("SICF core activation", () => {
           .error?.message,
       ).toContain('both "modules" and "sources"');
     }
+
     expect(
       html(await sicf("# Root", { enableModuleResolution: true, modules: {}, sources })),
     ).toBe('<h1 id="root">Root</h1>');
@@ -195,10 +198,12 @@ describe("ordinary composition zones", () => {
       seen.push(zone);
       file.data.custom = "ordinary";
     };
+
     const inspectHast: Plugin<[], HastRoot> = () => (tree, file) => {
       expect(getSourceZone(tree)).toBe(seen.at(-1));
       expect(getSourceZone(file)).toBe(seen.at(-1));
     };
+
     const read = vi.fn(() => "## Note");
     const unused = vi.fn(() => {
       throw Error("unused");
@@ -233,6 +238,7 @@ describe("ordinary composition zones", () => {
       const zone = getSourceZone(file);
       if (zone) zones.push(zone);
     };
+
     const options = { mdxOptions: { remarkPlugins: [capture] } };
     const results = await Promise.all([sicf(twice, options), sicf(twice, options)]);
     expect(html(results[0])).toBe(html(results[1]));
@@ -253,6 +259,7 @@ describe("ordinary composition zones", () => {
       const zone = getSourceZone(file);
       if (zone) zones.push(zone);
     };
+
     const result = await sicf(
       'import Disclaimer from "./disclaimer.mdx"\nimport Intro from "./intro.mdx"\n\n<Intro />\n\n<Disclaimer />',
       {
@@ -279,6 +286,7 @@ describe("ordinary composition zones", () => {
       const zone = getSourceZone(file);
       if (zone) zones.push(zone);
     };
+
     const record = (name: string) => executed.push(name);
     const result = await sicf(
       'import Note from "./Note.mdx"\nimport Disclaimer from "./disclaimer.mdx"\nimport Intro from "./intro.mdx"\n\n<Intro />\n\n<Disclaimer />\n\n<Note />\n\n<Disclaimer />',
@@ -334,6 +342,7 @@ describe("ordinary composition zones", () => {
       const zone = getSourceZone(file);
       if (zone) seen.push(zone);
     };
+
     const imports = sources.map(
       (key, index) => `import Part${index} from ${JSON.stringify(key)}`,
     );
@@ -376,6 +385,7 @@ describe("ordinary composition zones", () => {
       expect(getSourceZone(generated)).toBeUndefined();
       tree.children.push(generated);
     };
+
     expect(html(await sicf(twice, { mdxOptions: { remarkPlugins: [plugin] } }))).toBe(
       '<h2 id="note-note">Note</h2>\n<h3 id="note-new">New</h3>\n<h2 id="note-1-note">Note</h2>\n<h3 id="note-1-new">New</h3>',
     );
@@ -386,6 +396,7 @@ describe("ordinary composition zones", () => {
     const capture: Plugin<[], Root> = () => (_tree, file) => {
       if (getSourceZone(file)) childFile = file;
     };
+
     expect(
       html(await sicf(importNote + "<Note />", { mdxOptions: { remarkPlugins: [capture] } })),
     ).toContain('id="note-note"');
@@ -396,6 +407,7 @@ describe("ordinary composition zones", () => {
       expect(getSourceZone(file)).toBeUndefined();
       expect(getSourceZone(tree)).toBeUndefined();
     };
+
     expect(html(await sicf(childFile, { mdxOptions: { remarkPlugins: [inspect] } }))).toBe(
       '<h1 id="root">Root</h1>',
     );
@@ -412,6 +424,7 @@ describe("ordinary composition zones", () => {
         expect(node.name).toBe("Note");
         tree.children.push(clone ? structuredClone(node) : node);
       };
+
     expect(
       html(
         await sicf(importNote + "<Note />", {
@@ -448,6 +461,7 @@ describe("SICF module semantics", () => {
 
   it("preserves root debug and ESM-removal options without changing child exports", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
     try {
       const result = await sicf(importNote + "export const root = 1\n\n<Note />", {
         disableExports: true,
@@ -481,6 +495,7 @@ describe("SICF module semantics", () => {
     const inspect: Plugin<[], Root> = () => (_tree, file) => {
       observed.push(getSourceZone(file));
     };
+
     const result = await sicf('import {value} from "./middle.mdx"\n\n{value}', {
       sources: {
         ...raw,
@@ -564,6 +579,7 @@ describe("SICF module semantics", () => {
     const late: Plugin<[], Program> = () => (_tree, file) => {
       file.data.SicfSourceInstance1 = 1;
     };
+
     expect(
       (await sicf(twice, { vfileDataIntoScope: true, mdxOptions: { recmaPlugins: [late] } }))
         .error?.message,
@@ -581,6 +597,7 @@ describe("SICF module semantics", () => {
         source: { type: "Literal", value: "nmrc-instance:2" },
       });
     };
+
     expect(
       (await sicf(source, { mdxOptions: { recmaPlugins: [late] } })).error?.message,
     ).toContain("late import conflicts");
@@ -637,6 +654,7 @@ describe("SICF module semantics", () => {
     const plugin: Plugin<[], Root> = () => (_tree, file) => {
       file.data.local = getSourceZone(file)?.occurrenceId ?? "root";
     };
+
     const result = await sicf(
       '---\ntitle: Parent\n---\nimport Child from "./nested/child.mdx"\n\n<Child />\n\n<Child />\n\n{frontmatter.title}:{local}',
       {
@@ -670,6 +688,7 @@ describe("SICF module semantics", () => {
     const emptyEsm: Plugin<[], HastRoot> = () => (tree) => {
       tree.children.unshift({ type: "mdxjsEsm", value: "" });
     };
+
     expect(
       html(await sicf(twice, { mdxOptions: { rehypePlugins: [emptyEsm, headingIds] } })),
     ).toContain('id="note-1-note"');
@@ -744,6 +763,7 @@ describe("SICF module semantics", () => {
         ),
       ).toContain('id="raw-1-raw"');
     }
+
     expect(
       html(await sicf('import Note from "./Note.mdx"\n\n# Root', { disableImports: true })),
     ).toBe('<h1 id="root">Root</h1>');

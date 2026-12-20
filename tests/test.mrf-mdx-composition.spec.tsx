@@ -28,6 +28,7 @@ vi.mock("../src/lib/function-cache.js", async (load) => {
       source: string,
     ) => (...values: unknown[]) => unknown;
   };
+
   return {
     ...original,
     getConstructedFunction(...args: Parameters<typeof original.getConstructedFunction>) {
@@ -38,6 +39,7 @@ vi.mock("../src/lib/function-cache.js", async (load) => {
       if (code.includes("getNameForComposition") && code.includes("await import(")) {
         return constructAsyncFromHost(keys, code);
       }
+
       return original.getConstructedFunction(...args);
     },
   };
@@ -705,7 +707,9 @@ describe("scope collisions and cache isolation", () => {
         if (mode === "standard") {
           return { source, options: { scope, mdxOptions: { baseUrl: rootUrl } } };
         }
+
         const injectScope = mode === "raw with injected scope";
+
         return {
           source: 'import Child from "../partials/Note.mdx";\n\n<Child />',
           options: {

@@ -34,6 +34,7 @@ export function loweredSpecifier(node: ImportExpression) {
   ) {
     unsupported("expected MDX's lowered import expression");
   }
+
   return { call, source: call.arguments[0], callee: call.callee };
 }
 
@@ -86,6 +87,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
     ) {
       unsupported("cannot prove a compiler-generated static await");
     }
+
     const direct = provenance.statics.get(source);
     const layout = !direct && source.loc ? provenance.layouts.get(source.loc) : undefined;
     const entry = direct ?? layout?.entry;
@@ -101,6 +103,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
     } else {
       unsupported("cannot match a static await to its source declaration");
     }
+
     if (generated.has(imported)) unsupported("shared lowered import node");
     generated.set(imported, {
       awaitNode,
@@ -125,6 +128,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
     if (imports.has(node) || (!staticImport && !provenance.dynamics.has(node))) {
       unsupported("unrecognized lowered import");
     }
+
     imports.set(node, { ...loweredSpecifier(node), staticImport });
   });
 
@@ -138,6 +142,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   if (helpers.length !== 1 || provenance.identifiers.has(specifierHelper)) {
     unsupported("ambiguous MDX specifier helper");
   }
+
   const [helper] = helpers;
 
   // MDX emits this adjacent declaration and guard for import.meta.url or when
@@ -190,6 +195,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
       unsupported("ambiguous MDX baseUrl guard");
     }
   }
+
   return {
     imports,
     helper,

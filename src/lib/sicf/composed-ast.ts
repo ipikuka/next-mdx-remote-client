@@ -46,6 +46,7 @@ function snapshotSites(original: SyntaxNode, copy: SyntaxNode) {
       parent.children = parent.children.filter((child) => child.type !== "mdxjsEsm");
     }
   }
+
   return sites;
 }
 
@@ -71,6 +72,7 @@ function createStage<T extends Root>(
   function capture(tree: T, file: VFile, zone: SourceZone | undefined) {
     let document: Snapshot<T>;
     let sites: WeakMap<object, FlowSite> | undefined;
+
     try {
       const copy = utility.clone(tree);
       sites = snapshotSites(tree, copy);
@@ -86,6 +88,7 @@ function createStage<T extends Root>(
         ),
       };
     }
+
     if (zone) documents.set(zone.occurrenceId, { snapshot: document, zone });
     else root = document;
     return sites;
@@ -107,6 +110,7 @@ function createStage<T extends Root>(
       else sources[id] = snapshot.tree;
       zones[id] = zone;
     }
+
     try {
       const tree = utility.compose(root.tree, {
         sources,
@@ -124,6 +128,7 @@ function createStage<T extends Root>(
         if (id !== undefined) registerSourceZone(node, zones[id]);
         if ("children" in node) for (const child of node.children) pending.push(child);
       }
+
       return tree;
     } catch (cause) {
       if (cause instanceof Error && cause.message.startsWith(`[${utility.name}]`))
@@ -141,6 +146,7 @@ function createStage<T extends Root>(
       const transformer = initialize(...options);
       if (typeof transformer === "function") transformers.push(transformer);
     }
+
     const { file } = await transform(tree, analysis, transformers);
     return file;
   }
@@ -232,6 +238,7 @@ export async function createInstanceComposition(
         lowered.set(output, { site, sourceId });
       return output;
     };
+
     const remarkRehypeOptions = remark
       ? { ...options, handlers: { ...options?.handlers, mdxJsxFlowElement: handleFlow } }
       : options;

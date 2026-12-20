@@ -37,11 +37,13 @@ function wrap<P extends Attacher>(
   if (typeof plugin !== "function" || registrations?.has(plugin)) {
     throw new TypeError("[composed ast in mdx] Expected an unwrapped remark or rehype plugin.");
   }
+
   function marker(): never {
     throw new Error(
       "[composed ast in mdx] Configure CAST wrappers in remarkPlugins or rehypePlugins.",
     );
   }
+
   (registrations ??= new WeakMap()).set(marker, { plugin, onlyComposed });
   return marker;
 }
@@ -86,12 +88,15 @@ export function routeComposedPlugins(
           if (options[0] === true) options[0] = undefined;
           composed.push([plugin, ...options]);
         }
+
         return onlyComposed ? [] : [routed];
       }
+
       if (typeof entry === "object" && "plugins" in entry && entry.plugins) {
         const plugins = ordinary(entry.plugins, composed);
         return [{ ...entry, plugins }];
       }
+
       return [entry];
     });
   }
@@ -104,5 +109,6 @@ export function routeComposedPlugins(
       "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
     );
   }
+
   return { ordinaryPlugins, composed };
 }

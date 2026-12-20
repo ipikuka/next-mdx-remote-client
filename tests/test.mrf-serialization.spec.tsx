@@ -43,6 +43,7 @@ it("preserves opted-in serialization of VFiles, copied scope and formatted error
     expect(result.scope).toEqual(expected);
     expect(result).toHaveProperty("compiledSource", String(file));
   }
+
   const fileOptions = await serialize({
     source: { value: "# Options" },
     options: { enableModuleResolution: true },
@@ -56,6 +57,7 @@ it("preserves opted-in serialization of VFiles, copied scope and formatted error
   const fail: Plugin = () => () => {
     throw new Error("Plugin failed without source coordinates");
   };
+
   const failed = await serialize({
     source: "# Input",
     options: { enableModuleResolution: true, mdxOptions: { recmaPlugins: [fail] } },
@@ -82,6 +84,7 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
   ).toContain(escapedError);
 
   const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+
   try {
     expect(
       (

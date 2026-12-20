@@ -75,15 +75,18 @@ describe("composed remark plugin configuration", () => {
           heading.children.unshift({ type: "text", value: config.label });
       };
     };
+
     const wrapped = operateInComposedAst(prefix);
     expectTypeOf(wrapped).toEqualTypeOf<typeof prefix>();
     const ordinary: Plugin<[], Root> = () => (tree) => {
       events.push(`ordinary ${content(tree)}`);
     };
+
     const inspect: Plugin<[], Root> = () => async (tree, file) => {
       await Promise.resolve();
       file.data.summary = content(tree);
     };
+
     const tuple: [typeof wrapped, typeof option] = [wrapped, option];
     const remarkPlugins = [
       { settings: { fragment: true }, plugins: [tuple] },
@@ -131,6 +134,7 @@ describe("composed remark plugin configuration", () => {
     ) => {
       calls.push(structuredClone(option));
     };
+
     const wrapped = operateInComposedAst(plugin);
     const another = operateOnlyInComposedAst(plugin);
     await evaluated({
@@ -178,6 +182,7 @@ describe("composed remark plugin configuration", () => {
     const plugin: Plugin<[{ first?: number; last?: number }], Root> = function (options) {
       calls.push([this ? "ordinary" : "composed", { ...options }]);
     };
+
     const first = { first: 1 };
     const last = { last: 2 };
     await evaluated({
@@ -205,12 +210,14 @@ describe("composed remark plugin configuration", () => {
     const replace: Plugin<[], Root> = () => (_tree, _file, next) => {
       next(undefined, { type: "root", children: [] }, replacement);
     };
+
     const step: Plugin<[string], Root> = (label) => async (tree, file) => {
       expect(file).toBe(replacement);
       seen.push(label);
       tree.children.push({ type: "paragraph", children: [{ type: "text", value: label }] });
       file.data.summary = content(tree);
     };
+
     const wrapped = operateOnlyInComposedAst(step);
     const result = await evaluated({
       source: "# Ordinary",
@@ -237,6 +244,7 @@ describe("composed remark plugin configuration", () => {
     const contextDependent: Plugin<[], Root> = function () {
       this.data("settings");
     };
+
     const result = await evaluate({
       source: "# Root",
       options: {
@@ -267,6 +275,7 @@ describe("composed remark plugin configuration", () => {
       expect(result.error?.message).toBe(message);
       expect(result.mod).toEqual({});
     }
+
     await expect(MDXRemote({ source: "# title", options })).rejects.toThrow(message);
     expect(ordinary).not.toHaveBeenCalled();
     expect(() => operateInComposedAst(wrapped)).toThrow(
@@ -298,6 +307,7 @@ describe("composed remark plugin configuration", () => {
 
   it("leaves inactive evaluation byte-identical even when the flag is true", async () => {
     const debug = vi.spyOn(console, "log").mockImplementation(() => {});
+
     try {
       for (const sources of [undefined, {}]) {
         const trees: Root[] = [];
@@ -316,6 +326,7 @@ describe("composed remark plugin configuration", () => {
           expect(renderToStaticMarkup(result.content)).toBe("<h1>Hello</h1>");
           expect(getSourceId(trees.at(-1)!)).toBeUndefined();
         }
+
         expect(debug.mock.calls.at(-1)).toEqual(debug.mock.calls.at(-2));
       }
     } finally {
@@ -328,6 +339,7 @@ describe("composed remark plugin configuration", () => {
       expect(tree.children.map(({ type }) => type)).toEqual(["heading", "mdxFlowExpression"]);
       file.data.summary = "Composed";
     };
+
     for (const sources of [undefined, {}]) {
       const result = await evaluated({
         source:
@@ -423,6 +435,7 @@ export const ready = mark("root");
       if (node.type === "heading") headings.push(node);
       if ("children" in node) node.children.forEach(visitContent);
     }
+
     visitContent(trees[0]);
     expect(headings.map(getSourceId)).toEqual([
       undefined,
@@ -497,6 +510,7 @@ import Opaque from "opaque";
         (node) => !(node.type === "mdxJsxFlowElement" && node.name === "Removed"),
       );
     };
+
     const rewrite: Plugin<[], Program> = () => (tree) => {
       visit(tree, (node) => {
         if (
@@ -508,6 +522,7 @@ import Opaque from "opaque";
         }
       });
     };
+
     const result = await evaluated({
       source:
         'import Removed from "./child.mdx";\nimport Changed from "./child.mdx";\nimport Kept from "./leaf.mdx";\n\n<Removed />\n\n<Changed />\n\n<Kept />',
@@ -547,6 +562,7 @@ import Opaque from "opaque";
         }
       });
     };
+
     const result = await evaluated({
       source:
         'import Child, * as Space from "./child.mdx";\nimport Changed from "./changed.mdx";\n\n<Child />\n\n<Changed />\n\n<Space.default />',
@@ -586,6 +602,7 @@ import Opaque from "opaque";
         }
       });
     };
+
     const redirected = await evaluated({
       source: 'import Child, * as Space from "./child.mdx";\n\n<Child />',
       options: {
@@ -629,16 +646,19 @@ import Opaque from "opaque";
               node.name = "renamedContent";
           });
         }
+
         if (mode === "lost-content-binding") fn.id.name = "dormantContent";
         if (mode === "no-return") {
           fn.body.body[fn.body.body.length - 1] = { type: "ReturnStatement", argument: null };
         }
+
         if (mode === "new-prelude") {
           fn.body.body.unshift({
             type: "ExpressionStatement",
             expression: { type: "Literal", value: 0 },
           });
         }
+
         visit(fn, (node) => {
           if (mode === "swapped" && node.type === "ArrayExpression") node.elements.reverse();
           if (
@@ -649,6 +669,7 @@ import Opaque from "opaque";
           ) {
             node.arguments[1] = { type: "Literal", value: null };
           }
+
           if (
             mode === "literal-children" &&
             node.type === "Property" &&
@@ -659,6 +680,7 @@ import Opaque from "opaque";
           }
         });
       };
+
       await evaluated({
         source,
         options: {
@@ -696,6 +718,7 @@ import Opaque from "opaque";
         });
       }
     };
+
     const result = await evaluated({
       source: 'import Child from "./child.mdx";\n\n<Child />',
       options: {
@@ -722,6 +745,7 @@ import Opaque from "opaque";
       const authored = tree.children.find((node) => node.type === "mdxJsxFlowElement");
       if (authored) tree.children.push(structuredClone(authored));
     };
+
     const original = 'import Child from "./child.mdx";\n\n<Child />';
     const sources = { [childId]: "# Child" };
     const collector = operateOnlyInComposedAst(collect(trees));
@@ -764,6 +788,7 @@ import Opaque from "opaque";
                 optional: false,
               };
       };
+
       const result = await evaluated({
         source: original,
         options: {
@@ -792,6 +817,7 @@ import Opaque from "opaque";
         children: [],
       });
     };
+
     const result = await evaluated({
       source:
         'import Child from "./child.mdx";\nimport Leaf from "./leaf.mdx";\n\n<Child />\n\n<Leaf />\n\n<Child />',
@@ -821,6 +847,7 @@ import Opaque from "opaque";
         (node) => node.type !== "mdxjsEsm" && node.type !== "mdxJsxFlowElement",
       );
     };
+
     const result = await evaluated({
       source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />',
       options: {
@@ -900,6 +927,7 @@ Text <Leaf /> end.
         children: [{ type: "heading" }],
       });
     }
+
     expect(paragraph).toMatchObject({
       type: "paragraph",
       children: [
@@ -916,6 +944,7 @@ Text <Leaf /> end.
     const addEmptyEsm: Plugin<[], Root> = () => (tree) => {
       tree.children.push({ type: "mdxjsEsm", value: "" });
     };
+
     const options = {
       enableSourceComposition: true,
       enableComposedAst: true,
@@ -942,9 +971,11 @@ describe("analysis isolation and source identities", () => {
         hProperties: { id: getSourceId(heading) === undefined ? "root" : "child" },
       };
     };
+
     const hast: Plugin<[], HastRoot> = () => (tree) => {
       observed.push(getSourceId(tree), getSourceId(tree.children[0]));
     };
+
     const change: Plugin<[], Root> = () => (tree) => {
       expect(tree.children.map(getSourceId)).toEqual([undefined, childId, childId]);
       const first = tree.children[1];
@@ -960,6 +991,7 @@ describe("analysis isolation and source identities", () => {
       };
       return { type: "root", children: [second, addition, first] };
     };
+
     const inspect: Plugin<[], Root> = () => (tree, file) => {
       expect(tree.children.map(getSourceId)).toEqual([childId, undefined, childId]);
       expect(tree.children.map((node) => node.data?.hProperties?.id)).toEqual([
@@ -969,6 +1001,7 @@ describe("analysis isolation and source identities", () => {
       ]);
       file.data.outline = content(tree);
     };
+
     const result = await evaluated({
       source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />\n\n<Child />',
       options: {
@@ -1022,6 +1055,7 @@ describe("analysis isolation and source identities", () => {
         },
       });
     }
+
     expect(trees.map(getSourceId)).toEqual([undefined, undefined]);
     expect(trees.map((tree) => getSourceId(tree.children[0]))).toEqual([undefined, undefined]);
   });
@@ -1031,6 +1065,7 @@ describe("analysis isolation and source identities", () => {
     const repeat: Plugin<[], Root> = () => (tree) => {
       if (getSourceId(tree) === childId) tree.children.push(tree.children[0]);
     };
+
     await evaluated({
       source: 'import Child from "./child.mdx";\n\n# Root\n\n<Child />',
       options: {
@@ -1068,6 +1103,7 @@ describe("analysis isolation and source identities", () => {
     const addData: Plugin<[], Root> = () => (tree) => {
       tree.data = { custom: map };
     };
+
     await evaluated({
       source: "# Test",
       options: {
@@ -1093,10 +1129,12 @@ describe("analysis isolation and source identities", () => {
       ordinary = tree;
       tree.data = { custom: original };
     };
+
     const later: Plugin<[], HastRoot> = () => () => {
       original.label = "rehype";
       if (ordinary) ordinary.children.length = 0;
     };
+
     await evaluated({
       source: "# Root",
       options: {
@@ -1132,6 +1170,7 @@ describe("analysis isolation and source identities", () => {
       const addData: Plugin<[], Root> = () => (tree) => {
         if (getSourceId(tree) === childId) tree.data = { custom: value };
       };
+
       const options = {
         enableSourceComposition: true,
         enableComposedAst: true,
@@ -1149,6 +1188,7 @@ describe("analysis isolation and source identities", () => {
       expect(result.error?.message).toContain("[mdast-util-compose]");
       await evaluated({ source: 'import Child from "./child.mdx";\n\n# Unused', options });
     }
+
     expect(trees.map(content)).toEqual(Array(values.length).fill("Unused"));
     expect(getter).not.toHaveBeenCalled();
   });
@@ -1159,6 +1199,7 @@ describe("analysis isolation and source identities", () => {
       for (let i = 0; i < 515; i++) value = { value };
       tree.data = { custom: value };
     };
+
     const empty = operateOnlyInComposedAst(collect([]));
     const invalid = await evaluate({
       source: "# Root",
@@ -1193,6 +1234,7 @@ describe("analysis isolation and source identities", () => {
         });
       }
     };
+
     const options = {
       sources: { [childId]: "# Raw" },
       enableSourceComposition: true,
@@ -1215,6 +1257,7 @@ describe("analysis isolation and source identities", () => {
     const unsafe: Plugin<[], Root> = () => (tree) => {
       tree.data = { custom: () => {} };
     };
+
     const failed = await evaluate({
       source: 'import Child from "./child.mdx";\n\n<Child />',
       options: {
@@ -1282,6 +1325,7 @@ describe("composition metadata and evaluation lifecycle", () => {
         actual.data.untouched = ordinaryValue;
       } else actual.data.toc = "child local";
     };
+
     const replace: Plugin<[], Root> = () => (tree, analysis, done) => {
       expect(analysis).not.toBe(file);
       expect(analysis.path).toBe(file.path);
@@ -1298,6 +1342,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       output.message("analysis note");
       done(undefined, tree, output);
     };
+
     const sources = {
       get [childId]() {
         scope.toc = "registry getter";
@@ -1352,12 +1397,15 @@ describe("composition metadata and evaluation lifecycle", () => {
     const ordinary: Plugin<[], Root> = () => (_tree, file) => {
       Object.defineProperty(file.data, "original", { enumerable: true, get: reads });
     };
+
     const produce: Plugin<[], Root> = () => (_tree, file) => {
       file.data.added = "new";
     };
+
     const fail: Plugin<[], Root> = () => (_tree, file) => {
       file.fail("failed composition");
     };
+
     const file = new VFile("export const result = added;\n\n{added}");
     const scope = Object.defineProperty({}, "original", { set: setter });
     const options = {
@@ -1391,6 +1439,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       analysis.data.first = 1;
       analysis.data.second = 2;
     };
+
     const options = {
       enableSourceComposition: true,
       enableComposedAst: true,
@@ -1425,10 +1474,12 @@ describe("composition metadata and evaluation lifecycle", () => {
       file.data.summary = [getSourceId(tree), file.path, content(tree)];
       tree.children = [];
     };
+
     const remarkPlugins = [operateOnlyInComposedAst(inspect)];
     const source =
       'import Child from "./child.mdx";\n\nexport const report = summary;\n\n<Child />';
     const debug = vi.spyOn(console, "log").mockImplementation(() => {});
+
     try {
       const labels = ["first", "second", "third"];
       const results = await Promise.all(

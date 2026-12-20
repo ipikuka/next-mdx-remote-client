@@ -71,6 +71,7 @@ describe("format selection with module resolution and source composition", () =>
     const ordinary: Plugin<[], Root> = () => (tree) => {
       ordinaryTrees.push(tree);
     };
+
     const inspect: Plugin<[], Root> = () => (tree, file) => {
       analysisTrees.push(tree);
       file.data.headings = tree.children.flatMap((node) =>
@@ -79,6 +80,7 @@ describe("format selection with module resolution and source composition", () =>
           : [],
       );
     };
+
     const source = compositionSource;
     const result = await evaluate({
       source,
@@ -183,6 +185,7 @@ describe("format selection with module resolution and source composition", () =>
     const plugin: Plugin<[], Root> = () => (tree) => {
       inspect(tree);
     };
+
     const source = `${moduleSource}\n\n${compositionSource}`;
     const result = await render({
       source,

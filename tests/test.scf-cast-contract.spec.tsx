@@ -47,6 +47,7 @@ describe("CAST stage contracts", () => {
         .filter((node) => node.type === "mdxJsxFlowElement")
         .map((node) => node.name);
     };
+
     const result = await evaluate({
       source,
       options: {
@@ -77,6 +78,7 @@ describe("CAST stage contracts", () => {
         .filter((node) => node.type === "mdxJsxFlowElement")
         .map((node) => node.name);
     };
+
     const result = await evaluate({
       source,
       options: {
@@ -102,10 +104,12 @@ describe("CAST stage contracts", () => {
       file.data.label = label;
       return tree;
     };
+
     const rehype: Plugin<[], HastRoot> = () => (tree) => tree;
     const mutation = () => (tree: MdastRoot) => {
       tree.children = [];
     };
+
     type Convert = Plugin<[], MdastRoot, HastRoot>;
     type Reverse = Plugin<[], HastRoot, MdastRoot>;
     type AsyncConvert = () => (tree: MdastRoot) => Promise<HastRoot>;

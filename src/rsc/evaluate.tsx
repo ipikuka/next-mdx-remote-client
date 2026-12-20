@@ -33,17 +33,20 @@ export async function evaluate<
     modules,
     sources,
   } = options;
+
   try {
     if (modules !== undefined && enableModuleResolution !== true) {
       throw new Error(
         '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
       );
     }
+
     if (enableSourceComposition === true && enableSourceInstanceComposition === true) {
       throw new Error(
         '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
       );
     }
+
     if (
       sources !== undefined &&
       enableSourceComposition !== true &&
@@ -53,6 +56,7 @@ export async function evaluate<
         '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
+
     if (
       enableComposedAst === true &&
       enableSourceComposition !== true &&
@@ -62,6 +66,7 @@ export async function evaluate<
         '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
+
     // Disabled registrations must still be unwrapped before ordinary compilation.
     // Active CAST routing is owned by the selected composition evaluator.
     if (enableSourceComposition !== true && enableSourceInstanceComposition !== true) {
@@ -80,6 +85,7 @@ export async function evaluate<
     }
   } catch (error) {
     const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+
     return {
       content: <div className="mdx-empty" />,
       mod: {},
@@ -97,10 +103,12 @@ export async function evaluate<
       components,
     });
   }
+
   if (enableSourceComposition === true) {
     const { evaluateWithSourceComposition } = await import("./evaluate-with-scf.js");
     return evaluateWithSourceComposition<TFrontmatter, TScope>({ source, options, components });
   }
+
   if (enableModuleResolution === true) {
     const { evaluateWithModuleResolution } = await import("./evaluate-with-mrf.js");
     return evaluateWithModuleResolution<TFrontmatter, TScope>(

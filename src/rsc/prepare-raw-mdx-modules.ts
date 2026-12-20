@@ -50,6 +50,7 @@ export function prepareRawMdxModules(
           `[source composition in mdx] Expected a raw MDX source string for ${JSON.stringify(key)}`,
         );
       }
+
       if (typeof entry === "string" && active.length === 0) {
         const baseUrl = mdxOptions?.baseUrl;
         if (!baseUrl || !URL.canParse(baseUrl)) {
@@ -57,13 +58,16 @@ export function prepareRawMdxModules(
             `[source composition in mdx] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
           );
         }
+
         active.push(new URL(baseUrl).href);
       }
+
       const cycleStart = active.indexOf(key);
       if (cycleStart !== -1) {
         const cycle = [...active.slice(cycleStart), key].join(" -> ");
         throw new Error(`[source composition in mdx] Circular MDX dependency: ${cycle}`);
       }
+
       if (typeof entry !== "string") continue;
       if (URL.canParse(key) && new URL(key).href !== key) {
         throw new Error(
@@ -72,6 +76,7 @@ export function prepareRawMdxModules(
       }
 
       active.push(key);
+
       try {
         const result = await evaluateDocument(
           {
@@ -114,11 +119,13 @@ export function prepareRawMdxModules(
           preloaded.delete(key);
           return namespace;
         }
+
         if (Object.hasOwn(sources, key)) {
           throw new Error(
             `[source composition in mdx] Module ${JSON.stringify(key)} is not registered`,
           );
         }
+
         return Reflect.get(entries, key) as unknown;
       },
     });

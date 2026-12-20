@@ -51,6 +51,7 @@ function documentImports(tree: Root | HastRoot, baseUrl: string | URL | undefine
           )
         )
           continue;
+
         try {
           defaults.set(
             specifier.local.name,
@@ -62,6 +63,7 @@ function documentImports(tree: Root | HastRoot, baseUrl: string | URL | undefine
       }
     }
   }
+
   return defaults;
 }
 
@@ -111,6 +113,7 @@ function createStage<T extends Root | HastRoot>(
       const document: Document<T> = { tree, defaults: new Map() };
       if (isRoot) root = document;
       else if (id !== undefined) documents.set(id, document);
+
       try {
         document.tree = utility.clone(tree);
         document.defaults = documentImports(document.tree, baseUrl ?? undefined);
@@ -135,6 +138,7 @@ function createStage<T extends Root | HastRoot>(
         document.tree,
       ]),
     );
+
     try {
       return utility.compose(root.tree, {
         sources,
@@ -155,6 +159,7 @@ function createStage<T extends Root | HastRoot>(
               }
             }
           }
+
           return undefined;
         },
       });
@@ -162,6 +167,7 @@ function createStage<T extends Root | HastRoot>(
       if (cause instanceof Error && cause.message.startsWith(`[${utility.name}]`)) {
         throw new Error(`${prefix} ${cause.message}`, { cause });
       }
+
       throw cause;
     }
   }
@@ -175,6 +181,7 @@ function createStage<T extends Root | HastRoot>(
       const transformer = initialize(...options);
       if (typeof transformer === "function") transformers.push(transformer);
     }
+
     const { file } = await transform(tree, analysis, transformers);
     return file;
   }
@@ -225,6 +232,7 @@ export async function createComposition(
   ): NonNullable<CompileOptions["observers"]> {
     const id = isRoot ? undefined : sourceKey;
     if (isRoot) rootSource = String(file);
+
     return {
       beforeRemark: () => (tree) => associate(tree, id),
       afterRemark: remark && (() => remark.capture(file, baseUrl, isRoot, id)),
@@ -254,5 +262,6 @@ export async function createComposition(
       );
     }
   }
+
   return { observe, finish };
 }

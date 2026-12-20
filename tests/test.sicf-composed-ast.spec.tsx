@@ -164,6 +164,7 @@ describe("SICF CAST", () => {
       const z = getSourceZone(file);
       if (z) zones.set(z.occurrenceId, z);
     };
+
     const mutate: Plugin<[], Root> = () => (tree, file) => {
       md.push(tree);
       for (const node of tree.children) {
@@ -171,6 +172,7 @@ describe("SICF CAST", () => {
         expect(getSourceId(node)).toBeUndefined();
         if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
       }
+
       expect(getSourceZone(tree)).toBeUndefined();
       expect(getSourceZone(file)).toBeUndefined();
       file.data.remarkDone = true;
@@ -180,6 +182,7 @@ describe("SICF CAST", () => {
         children: [{ type: "text", value: "Analysis only" }],
       });
     };
+
     const toc: Plugin<[], HastRoot> = () => (tree, file) => {
       hs.push(tree);
       expect(file.data.remarkDone).toBe(true);
@@ -193,8 +196,10 @@ describe("SICF CAST", () => {
         if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
         expect(getSourceId(node)).toBeUndefined();
       }
+
       file.data.ids = ids;
     };
+
     const source =
       'import Note from "./Note.mdx"\nimport Disclaimer from "./Disclaimer.mdx"\nimport Intro from "./Intro.mdx"\n\n# Root\n\n<Intro />\n\n<Disclaimer />\n\n<Note />\n\n<Disclaimer />';
     const result = await sicf(source, {
@@ -248,23 +253,27 @@ describe("SICF CAST", () => {
       calls.push(getSourceZone(tree)?.occurrenceId);
       file.data.ordinary = true;
     };
+
     const replace: Plugin<[], Root> = () => (_tree, file, next) => {
       expect(String(file)).toBe("# Root\n\n{summary}");
       expect(file.path).toBe("article.mdx");
       file.data.discard = true;
       next(undefined, { type: "root", children: [] }, replacement);
     };
+
     const read: Plugin<[string], Root> = (text) => async (tree, file) => {
       expect(file).toBe(replacement);
       tree.children.push({ type: "paragraph", children: [{ type: "text", value: text }] });
       file.data.summary = tree.children.length;
     };
+
     const readHast: Plugin<[], HastRoot> = () => (_tree, file) => {
       expect(file).toBe(replacement);
       expect(file.data.summary).toBe(2);
       file.data.summary = "Done";
       file.message("analysis message");
     };
+
     const wrapped = only(read);
     const noTransform: Plugin = () => {};
     const result = await sicf(source, {
@@ -289,10 +298,12 @@ describe("SICF CAST", () => {
     const ordinaryData: Plugin<[], HastRoot> = () => (_tree, file) => {
       file.data.summary = "inherited";
     };
+
     const collectData: Plugin<[], HastRoot> = () => (_tree, file) => {
       file.data.summary = "composed";
       file.data.unselected = "discard from scope";
     };
+
     for (const selection of ["summary", { name: "summary", as: "alias" }] as const) {
       const name = typeof selection === "string" ? selection : selection.as;
       const result = await sicf(importNote + `<Note />\n\n{${name}}`, {
@@ -330,6 +341,7 @@ describe("SICF CAST", () => {
           });
         if (action === "rebind") sites[0].name = "Other";
       };
+
       const result = await sicf('import Other from "./Other.mdx"\n' + twice, {
         sources: { ...raw, [key("Other.mdx")]: "## Other" },
         mdxOptions: {
@@ -375,6 +387,7 @@ describe("SICF CAST", () => {
       };
       tree.children.push(Object.freeze(site));
     };
+
     const check: Plugin<[], HastRoot> = () => (tree, file) => {
       if (getSourceZone(file)) return;
       for (const node of tree.children) {
@@ -382,6 +395,7 @@ describe("SICF CAST", () => {
           expect(Object.keys(node).sort()).toEqual(["attributes", "children", "name", "type"]);
       }
     };
+
     const result = await sicf(importNote + "# Root", {
       mdxOptions: { remarkPlugins: [add, only(collect(md))], rehypePlugins: [check] },
     });
@@ -401,6 +415,7 @@ describe("SICF CAST", () => {
       if (!site) throw Error("Expected site");
       tree.children.push(site);
     };
+
     const result = await sicf(importNote + "<Note />", {
       mdxOptions: {
         remarkPlugins: [share, only(collect(md))],
@@ -532,12 +547,14 @@ describe("SICF CAST", () => {
     const unsafe: Plugin<[], Root> = () => (tree) => {
       if (getSourceZone(tree)) Object.assign(tree, { data: { unsafe: () => {} } });
     };
+
     const opaque: Plugin<[], HastRoot> = () => (tree, file) => {
       if (getSourceZone(file)) return;
       tree.children = tree.children.map((node) =>
         node.type === "mdxJsxFlowElement" ? structuredClone(node) : node,
       );
     };
+
     const plugins = [unsafe, only(collect(md))];
     const failed = await sicf(twice, { mdxOptions: { remarkPlugins: plugins } });
     expect(failed.error?.message).toContain('Cannot capture "note"');
@@ -564,6 +581,7 @@ describe("SICF CAST", () => {
     const unsafe: Plugin<[], Root> = () => (tree) => {
       Object.assign(tree, { data: { unsafe: () => {} } });
     };
+
     for (const [source, label] of [
       ["# Root", "the root document"],
       [new VFile({ value: twice, path: "article.mdx" }), "article.mdx"],
@@ -582,6 +600,7 @@ describe("SICF CAST", () => {
           custom: Array<string>(180_000).fill("data"),
         });
     };
+
     const repeats = importNote + Array<string>(30).fill("<Note />").join("\n\n");
     const result = await sicf(repeats, {
       mdxOptions: { remarkPlugins: [wide, only(collect([] as Root[]))] },
@@ -594,6 +613,7 @@ describe("SICF CAST", () => {
     const collision: Plugin<[], HastRoot> = () => (_tree, file) => {
       file.data.SicfSourceInstance1 = "collision";
     };
+
     const result = await sicf(twice, {
       vfileDataIntoScope: true,
       mdxOptions: { rehypePlugins: [only(collision)] },
@@ -602,9 +622,11 @@ describe("SICF CAST", () => {
     const fail: Plugin<[], HastRoot> = () => () => {
       throw Error("analysis failed");
     };
+
     const data: Plugin<[], Root> = () => (_tree, file) => {
       file.data.summary = "not committed";
     };
+
     const file = new VFile(twice);
     const failed = await sicf(file, {
       vfileDataIntoScope: true,

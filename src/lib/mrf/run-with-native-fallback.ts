@@ -18,6 +18,7 @@ function resolveRegisteredModule(modules: Modules, key: string, bindings?: reado
       "[module resolution in mdx] Expected a registry of preloaded namespaces",
     );
   }
+
   if (!Object.hasOwn(modules, key)) return;
 
   const namespace = modules[key];
@@ -26,6 +27,7 @@ function resolveRegisteredModule(modules: Modules, key: string, bindings?: reado
       `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}`,
     );
   }
+
   if (bindings) {
     for (const name of bindings) {
       if (!Object.hasOwn(namespace, name)) {
@@ -35,6 +37,7 @@ function resolveRegisteredModule(modules: Modules, key: string, bindings?: reado
       }
     }
   }
+
   return namespace;
 }
 
@@ -72,6 +75,7 @@ export async function runWithNativeModuleResolution(
       async resolveDynamic(value: unknown, baseUrl: RunMdxOptions["baseUrl"]) {
         const specifier = `${value}`;
         let key: string;
+
         try {
           key = canonicalizeSpecifier(specifier, baseUrl ?? undefined);
         } catch {
@@ -79,6 +83,7 @@ export async function runWithNativeModuleResolution(
             `[module resolution in mdx] A valid mdxOptions.baseUrl is required for module specifier ${JSON.stringify(specifier)}`,
           );
         }
+
         return resolveRegisteredModule(modules, key) ?? importNative(key);
       },
       importNative,

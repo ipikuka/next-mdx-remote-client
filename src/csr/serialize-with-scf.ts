@@ -80,6 +80,7 @@ export async function serializeWithSourceComposition<
       const cycle = [...active.slice(cycleStart), key].join(" -> ");
       throw new Error(`[source composition in mdx] Circular MDX dependency: ${cycle}`);
     }
+
     if (!hasSource) {
       throw new Error(
         `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.`,
@@ -92,11 +93,13 @@ export async function serializeWithSourceComposition<
         `[source composition in mdx] Expected a raw MDX source string for ${JSON.stringify(key)}`,
       );
     }
+
     if (!rootBase || !URL.canParse(rootBase)) {
       throw new Error(
         `[source composition in mdx] A valid mdxOptions.baseUrl is required to prepare MDX source ${JSON.stringify(key)}`,
       );
     }
+
     const isUrl = URL.canParse(key);
     if (isUrl && new URL(key).href !== key) {
       throw new Error(

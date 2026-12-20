@@ -59,17 +59,21 @@ it("delegates composed identity lazily without duplicating registrations", async
   const remark: Plugin<[], Root> = () => (tree) => {
     ordinaryMdast.push(tree);
   };
+
   const rehype: Plugin<[], HastRoot> = () => (tree) => {
     ordinaryHast.push(tree);
   };
+
   const inspectMdast: Plugin<[], Root> = () => (tree) => {
     composedMdast.push(tree);
   };
+
   const inspectHast: Plugin<[], HastRoot> = () => (tree) => {
     composedHast.push(tree);
   };
 
   const registration = vi.spyOn(identity, "registerSourceId");
+
   try {
     const source = 'import Child from "./child.mdx"\n\n# Root\n\n<Child />\n\n<Child />';
     const options = {
@@ -125,6 +129,7 @@ it("delegates composed identity lazily without duplicating registrations", async
     for (const node of [...mdastHeadings, ...hastHeadings]) {
       expect(registered.has(node)).toBe(false);
     }
+
     const ordinary = {};
     identity.registerSourceId(ordinary, "");
     identity.registerSourceId(ordinary, "replacement");

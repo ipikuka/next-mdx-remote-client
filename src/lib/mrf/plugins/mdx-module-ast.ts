@@ -57,6 +57,7 @@ export function visit(
         walk(child, name, item);
       }
     }
+
     if ("type" in child && typeof child.type === "string") {
       visitor(child as Node, (replacement) => {
         if (!Reflect.set(parent, key, replacement))
@@ -100,6 +101,7 @@ export function topLevelAwaits(tree: Program) {
         },
       });
     }
+
     if (statement.type === "VariableDeclaration") {
       for (const declarator of statement.declarations) {
         if (declarator.init?.type === "AwaitExpression") {
@@ -114,5 +116,6 @@ export function topLevelAwaits(tree: Program) {
       }
     }
   }
+
   return slots;
 }

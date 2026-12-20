@@ -36,30 +36,36 @@ export async function serialize<
   options = {},
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
   const { enableSourceComposition, enableSourceInstanceComposition } = options;
+
   if (enableSourceInstanceComposition === true && enableSourceComposition !== true) {
     const { serializeWithSourceInstanceComposition } = await import("./serialize-with-sicf.js");
     return serializeWithSourceInstanceComposition<TFrontmatter, TScope>({ source, options });
   }
+
   if (enableSourceComposition === true && enableSourceInstanceComposition !== true) {
     const { serializeWithSourceComposition } = await import("./serialize-with-scf.js");
     return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options });
   }
+
   try {
     if (enableSourceComposition === true) {
       throw new Error(
         '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
       );
     }
+
     if (options.sources !== undefined) {
       throw new Error(
         '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
+
     if (options.enableComposedAst === true) {
       throw new Error(
         '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
       );
     }
+
     // Disabled registrations must still be unwrapped before ordinary compilation.
     const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
     const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
@@ -75,12 +81,14 @@ export async function serialize<
     }
   } catch (error: unknown) {
     const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
+
     return {
       error: serializeError(error) as Error,
       frontmatter,
       scope: options.scope ?? ({} as TScope),
     };
   }
+
   if (options.enableModuleResolution === true) {
     const { serializeWithModuleResolution } = await import("./serialize-with-mrf.js");
     return serializeWithModuleResolution<TFrontmatter, TScope>({ source, options });

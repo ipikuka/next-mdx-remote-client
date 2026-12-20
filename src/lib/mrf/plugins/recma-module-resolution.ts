@@ -91,7 +91,9 @@ function staticResolution(
   nativeFallback: boolean,
 ): Expression {
   const lookup = resolutionCall(binding, "resolveStatic", args);
+
   if (!nativeFallback) return lookup;
+
   return {
     type: "LogicalExpression",
     operator: "??",
@@ -128,6 +130,7 @@ function lowerLateImport(
       declarations.push({ type: "VariableDeclarator", id: local, init: lookup });
       continue;
     }
+
     const key =
       specifier.type === "ImportSpecifier" ? specifier.imported : identifier("default");
     properties.push({
@@ -140,6 +143,7 @@ function lowerLateImport(
       shorthand: key.type === "Identifier" && key.name === local.name,
     });
   }
+
   if (properties.length) {
     args.push({
       type: "ArrayExpression",
@@ -151,6 +155,7 @@ function lowerLateImport(
       init: namespace ? identifier(namespace.name) : lookup,
     });
   }
+
   return { type: "VariableDeclaration", kind: "const", declarations, loc, range };
 }
 
@@ -175,6 +180,7 @@ function resolveModules(
     if (node.type === "ReturnStatement") break;
     if (node.type === "ImportDeclaration") (lateImports ??= new Set()).add(node);
   }
+
   if (lateImports) {
     // Plugins can prepend ESM declarations. Retain MDX's directive prologue
     // when those declarations become executable statements.
@@ -196,12 +202,14 @@ function resolveModules(
     if (names && (node.type === "Identifier" || node.type === "JSXIdentifier")) {
       names.add(node.name);
     }
+
     if (node.type === "ImportDeclaration") {
       if (!lateImports?.delete(node)) {
         unsupported(
           "late imports must be unique top-level declarations before the function-body return",
         );
       }
+
       if (
         typeof node.source.value !== "string" ||
         node.attributes?.length ||
@@ -211,6 +219,7 @@ function resolveModules(
       ) {
         unsupported("expected a late value import with a string specifier and no attributes");
       }
+
       const key = resolveStaticSpecifier(node.source.value, baseUrl, node.source);
       edits.push((binding) => {
         replace(lowerLateImport(node, binding, key, nativeFallback));
@@ -218,6 +227,7 @@ function resolveModules(
       });
       return;
     }
+
     if (
       node.type === "ExportDefaultDeclaration" ||
       node.type === "ExportNamedDeclaration" ||
@@ -225,6 +235,7 @@ function resolveModules(
     ) {
       unsupported("a recma plugin introduced a raw module declaration");
     }
+
     if (node.type === "AwaitExpression") seenAwaits?.add(node);
     if (node.type !== "ImportExpression") return;
 
@@ -235,6 +246,7 @@ function resolveModules(
     if (call !== evidence.call || source !== evidence.source || callee !== evidence.callee) {
       unsupported("recma plugin replaced the lowered import source");
     }
+
     const original = evidence.staticImport;
     const { loc, range } = node;
     if (!original) {
@@ -273,6 +285,7 @@ function resolveModules(
       if (original.bindings) {
         args.push({ type: "ArrayExpression", elements: original.bindings.map(literal) });
       }
+
       slot.replace({ ...staticResolution(binding, args, nativeFallback), loc, range });
       staticDependencies.add(key);
     });
@@ -287,11 +300,13 @@ function resolveModules(
       unsupported("recma plugin left a partially replaced static import");
     }
   }
+
   for (const { node, snapshot } of proof?.owned ?? []) {
     if (!tree.body.includes(node) || !isDeepStrictEqual(node, snapshot)) {
       unsupported("recma plugin changed an MDX-owned helper");
     }
   }
+
   let binding = "_nmrcModules";
   for (let suffix = 1; names?.has(binding); suffix++) binding = `_nmrcModules${suffix}`;
   const discard = new Set<Node>();
@@ -317,6 +332,7 @@ function resolveModules(
       discard.add(proof.basePair[1]);
     }
   }
+
   for (const edit of edits) edit(binding);
   if (discard.size) tree.body = tree.body.filter((node) => !discard.has(node));
   visit(tree, (node) => {
@@ -334,6 +350,7 @@ function resolveModules(
     if (!isDirective(statement)) break;
     index++;
   }
+
   tree.body.splice(index, 0, {
     type: "VariableDeclaration",
     kind: "const",

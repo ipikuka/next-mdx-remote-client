@@ -37,6 +37,7 @@ function headings(tree: HastRoot): Element[] {
     if (node.type === "element" && /^h[1-6]$/.test(node.tagName)) found.push(node);
     if ("children" in node) for (const child of node.children) walk(child);
   }
+
   walk(tree);
   return found;
 }
@@ -55,6 +56,7 @@ describe("composed HAST", () => {
         heading.properties.id = id === childId ? "child" : id === leafId ? "leaf" : "root";
       }
     };
+
     const captured: HastRoot[] = [];
     const outline: Plugin<[], HastRoot> = () => (tree, file) => {
       captured.push(tree);
@@ -68,6 +70,7 @@ describe("composed HAST", () => {
       nodes[1].properties.id = "analysis-only";
       expect(nodes[3].properties.id).toBe("child");
     };
+
     const wrapped = operateOnlyInComposedAst(outline);
     expectTypeOf(wrapped).toEqualTypeOf<typeof outline>();
     const result = await evaluated({
@@ -97,9 +100,11 @@ describe("composed HAST", () => {
       tree.children = [];
       next(undefined, tree, file);
     };
+
     const ordinary: Plugin<[], HastRoot> = () => (tree) => {
       headings(tree)[0].properties.id = "ordinary";
     };
+
     const inspect: Plugin<[], HastRoot> = () => async (tree, analysis) => {
       events.push("rehype");
       expect(analysis).toBe(file);
@@ -109,6 +114,7 @@ describe("composed HAST", () => {
       analysis.data.headingCount = headings(tree).length;
       headings(tree)[0].properties.id = "composed";
     };
+
     const original = new VFile({ value: "# Root" });
     const result = await evaluated({
       source: original,
@@ -134,6 +140,7 @@ describe("composed HAST", () => {
       seen.push(label);
       headings(tree)[0].properties.id = label;
     };
+
     const dual = operateInComposedAst(plugin);
     const only = operateOnlyInComposedAst(plugin);
     const result = await evaluated({
@@ -164,9 +171,11 @@ describe("composed HAST", () => {
       tree.children = tree.children.filter((node) => node !== use);
       tree.children.push(structuredClone(use), structuredClone(use));
     };
+
     const inspect: Plugin<[], HastRoot> = () => (tree, file) => {
       file.data.count = headings(tree).length;
     };
+
     const result = await evaluated({
       source: 'import Child from "./child.mdx"\n\n<Child />',
       options: {
@@ -183,17 +192,21 @@ describe("composed HAST", () => {
     const badMdast: Plugin<[], MdastRoot> = () => (tree) => {
       Object.assign((tree.data ??= {}), { castTest: () => undefined });
     };
+
     const badHast: Plugin<[], HastRoot> = () => (tree) => {
       tree.data = { castTest: () => undefined };
     };
+
     const remark: Plugin<[], MdastRoot> = () => (tree, file) => {
       expect(tree.type).toBe("root");
       file.data.active = "remark";
     };
+
     const rehype: Plugin<[], HastRoot> = () => (tree, file) => {
       expect(tree.type).toBe("root");
       file.data.active = "rehype";
     };
+
     const first = await evaluated({
       source: "# Root",
       options: {
@@ -224,6 +237,7 @@ describe("composed HAST", () => {
     const bad: Plugin<[], HastRoot> = () => (tree) => {
       if (getSourceId(tree) === childId) tree.data = { castTest: () => undefined };
     };
+
     const inspect = vi.fn<(tree: HastRoot) => void>();
     const plugin: Plugin<[], HastRoot> = () => (tree) => inspect(tree);
     const options = {
@@ -255,6 +269,7 @@ describe("composed HAST", () => {
         options: { enableSourceComposition, mdxOptions: { rehypePlugins: [[wrapped, false]] } },
       });
     }
+
     expect(plugin).not.toHaveBeenCalled();
   });
 
@@ -264,9 +279,11 @@ describe("composed HAST", () => {
       expect(tree.type).toBe("root");
       file.data.staged = true;
     };
+
     const rehype: Plugin<[], HastRoot> = () => () => {
       throw new Error("HAST failure");
     };
+
     const result = await evaluate({
       source: original,
       options: {

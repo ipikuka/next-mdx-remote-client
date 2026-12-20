@@ -118,6 +118,7 @@ export const loadMissing = () => import("date-fns/locale");`;
   for (const key of ["date-fns", "side-effect", "star"]) {
     expect(serialized.compiledSource).toContain(`resolveStatic("${key}")`);
   }
+
   for (const result of [rsc, csr]) {
     expect(result.error).toBeUndefined();
     expect(result.mod.dateFns).toBe(dateFns);
@@ -142,6 +143,7 @@ it("passes late import names to the same resolver without exposing authored Erro
       ],
     });
   };
+
   const source = "export const selected = namespace;";
   const mdxOptions = { recmaPlugins: [addImport] };
   const missing = await executeBoth(source, { "date-fns": dateFns }, mdxOptions);
@@ -152,6 +154,7 @@ it("passes late import names to the same resolver without exposing authored Erro
       '[module resolution in mdx] "default" is not registered for module "date-fns"',
     );
   }
+
   for (const result of [present.rsc, present.csr]) {
     expect(result.error).toBeUndefined();
     expect(result.mod.selected).toBe(namespace);

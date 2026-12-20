@@ -164,6 +164,7 @@ it("validates registry and namespace values without executing loaders", async ()
       hydrate({ ...serialized, modules: { pkg: invalid as ModuleNamespace } }).error?.message,
     ).toContain('Expected a preloaded namespace for "pkg"');
   }
+
   expect(loader).not.toHaveBeenCalled();
   const rsc = await evaluate({
     source: 'import "pkg";',
@@ -330,6 +331,7 @@ it("renders eager and lazy CSR modules and reexecutes when the registry identity
   const beta: Modules = { pkg: { name: "second" } };
 
   vi.useFakeTimers();
+
   try {
     const mounted = render(
       <>
@@ -403,16 +405,19 @@ it("hydrates lazy SSR markup with a static registry import", async () => {
   const view = <MDXClientLazy {...compiled} modules={{ "@app/heading": heading }} />;
   const container = document.createElement("div");
   vi.stubGlobal("window", undefined);
+
   try {
     container.innerHTML = renderToString(view);
   } finally {
     vi.unstubAllGlobals();
   }
+
   expect(container).toHaveTextContent("Preloaded heading");
 
   const requestIdle = vi.fn<(callback: () => void) => number>(() => 1);
   vi.stubGlobal("requestIdleCallback", requestIdle);
   vi.stubGlobal("cancelIdleCallback", vi.fn());
+
   try {
     const onRecoverableError = vi.fn();
     render(view, { container, hydrate: true, onRecoverableError });
@@ -531,6 +536,7 @@ it("exposes the compiled default from eager and ready lazy hydration", async () 
   const requestIdle = vi.fn<(callback: IdleRequestCallback) => number>(() => 1);
   vi.stubGlobal("requestIdleCallback", requestIdle);
   vi.stubGlobal("cancelIdleCallback", vi.fn());
+
   try {
     const { result, unmount } = renderHook(() => hydrateLazy({ ...artifact, modules: {} }));
     expectTypeOf(result.current.mod.default).toEqualTypeOf<MDXContent | undefined>();

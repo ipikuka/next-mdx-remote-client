@@ -16,6 +16,7 @@ vi.mock("../src/lib/function-cache.js", async (original) => {
   ) as {
     importFromHost: (key: string) => Promise<unknown>;
   };
+
   return {
     ...module,
     getConstructedFunction(...args: Parameters<typeof module.getConstructedFunction>) {

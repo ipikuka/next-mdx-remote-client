@@ -68,6 +68,7 @@ export function prepareConstruction(options: RunOptions): {
   };
 
   const { modules, scope } = options;
+
   if (modules !== undefined) {
     assertRuntimeScope(scope);
     let moduleResolution: ReturnType<typeof createModuleResolution> | undefined;

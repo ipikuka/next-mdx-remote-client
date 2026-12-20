@@ -23,6 +23,7 @@ vi.mock("../src/lib/mrf/compile-with-mrf.js", async (original) => {
 
 vi.mock("../src/lib/mrf/module-registry.js", async (original) => {
   const module = await original<typeof import("../src/lib/mrf/module-registry.js")>();
+
   return {
     ...module,
     createModuleResolution(registry: Parameters<typeof module.createModuleResolution>[0]) {
@@ -118,6 +119,7 @@ it("emits the existing public export targets in one implementation tree", () => 
     });
     for (const file of Object.values(entry)) expect(existsSync(file), file).toBe(true);
   }
+
   expect(existsSync(resolve(dist, "experimental"))).toBe(false);
   for (const path of readdirSync(dist, { encoding: "utf8", recursive: true })) {
     if (!path.endsWith(".js") && !path.endsWith(".d.ts")) continue;
@@ -152,6 +154,7 @@ function walkImports(entry: string, browser: boolean) {
           ) {
             return [node.moduleSpecifier.text];
           }
+
           return [];
         });
     for (const specifier of imports) {
@@ -161,9 +164,11 @@ function walkImports(entry: string, browser: boolean) {
           /^(?:@mdx-js\/mdx|@babel\/code-frame|unified|vfile(?:-matter)?|mdast-util-compose|hast-util-compose|unified-ast-transform|remark-mdx-remove-esm|serialize-error)(?:\/|$)/,
         );
       }
+
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));
     }
   }
+
   return [...seen];
 }
 
@@ -207,6 +212,7 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
       );
     }
   }
+
   // Only the zone accessor of SICF is part of a standard or SCF serialization.
   for (const entry of ["serialize", "serialize-with-scf"]) {
     for (const file of walkImports(`dist/csr/${entry}.js`, false)) {
@@ -215,6 +221,7 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
       );
     }
   }
+
   const scf = walkImports("dist/rsc/evaluate-with-scf.js", false);
   expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
   expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
@@ -239,6 +246,7 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
       expect(imports, file).not.toContain("unified-ast-transform");
     }
   }
+
   const engine = readFileSync(resolve(dist, "lib/scf/composed-ast.js"), "utf8");
   expect(importsFrom(engine)).toContain("mdast-util-compose");
   expect(importsFrom(engine)).toContain("hast-util-compose");

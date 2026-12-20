@@ -54,6 +54,7 @@ vi.mock("../src/lib/function-cache.js", async (original) => {
   ) as {
     importFromHost: (key: string) => Promise<unknown>;
   };
+
   return {
     ...module,
     getConstructedFunction(...args: Parameters<typeof module.getConstructedFunction>) {
@@ -81,6 +82,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
     expect(result.error).toBeUndefined();
     expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
   }
+
   expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 });
 
   for (const sources of [undefined, {}]) {
@@ -98,11 +100,13 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
     }
   }
+
   expect(loaded).toEqual({ mrf: 1, scf: 1, prepare: 1, cast: 0, compose: 0, hast: 0 });
   const inspectHast: Plugin<[], HastRoot> = () => (tree, file) => {
     expect(getSourceId(tree)).toBeUndefined();
     file.data.summary = "hast analysis";
   };
+
   const hastAnalyzed = await evaluate({
     source,
     options: {
@@ -121,6 +125,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
     expect(getSourceId(tree)).toBeUndefined();
     file.data.summary = "analysis";
   };
+
   const analyzed = await evaluate({
     source,
     options: {
@@ -200,6 +205,7 @@ it.each(nonConflictingModules)(
     const sources: Sources = { [childUrl]: "# Child" };
     Object.defineProperty(sources, "unused", { get: read });
     const ownKeys = vi.spyOn(Object, "getOwnPropertyNames");
+
     try {
       const result = await evaluate({
         source: 'import Child from "./child.mdx";\n\n<Child />',
@@ -236,6 +242,7 @@ it("retains source-side key enumeration for proxy registries", async () => {
 it("does not enumerate modules when the sources registry is omitted", async () => {
   const modules: Modules = { unrelated: {} };
   const ownKeys = vi.spyOn(Object, "getOwnPropertyNames");
+
   try {
     const result = await evaluate({
       source: "# Root",
@@ -320,6 +327,7 @@ it("accepts exact bare and alias source keys with separate source identities", a
   const inspect: Plugin<[], Root> = () => (tree) => {
     ids.push(...tree.children.map(getSourceId));
   };
+
   const sources = {
     "shared-note": "# Note",
     "@/Intro": 'import Note from "shared-note";\n\n# Intro\n\n<Note />',
