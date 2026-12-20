@@ -108,7 +108,7 @@ The README introduces optional module resolution with a bare-package import on t
 
 ## 7. Source Instance Composition Feature (SICF)
 
-SICF is an independent opt-in RSC alternative to SCF, using `enableSourceInstanceComposition` and the same `sources` registry. The existing SCF cache, evaluator, and CAST behavior remain unchanged. SICF and SCF cannot both be enabled; either feature supports optional CAST through the existing wrappers.
+SICF is an independent opt-in alternative to SCF, using `enableSourceInstanceComposition` and the same `sources` registry. The existing SCF cache, evaluator, and CAST behavior remain unchanged. SICF and SCF cannot both be enabled; either feature supports optional CAST through the existing wrappers.
 
 The [SICF guide](../../source-instance-composition.md) specifies the static-use eligibility, per-parent namespace semantics, immutable ordinary node/VFile zones, private static-only instance bindings, limits (100 raw dependency levels and 256 raw compilations per evaluation), DX example and scope boundaries. SICF reuses the MRF compiler and neutral runtime helpers, without calling SCF preparation or SCF CAST. The final ordinary HAST determines eligible sites. Root/module-only sources are unzoned. It is not a runtime multiplicity or globally unique DOM-ID guarantee.
 
@@ -120,8 +120,8 @@ See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for historica
 
 ## 8. Composition in `serialize` and `hydrate`
 
-The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. SCF (MR31A) and CAST for SCF (MR31B) are implemented. SICF (MR31C) is accepted but not implemented, so it remains RSC-only.
+The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. SCF (MR31A), CAST for SCF (MR31B) and SICF with CAST (MR31C) are implemented.
 
-`serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. For names that CAST adds or changes, children keep the value from before CAST. `/serialize` exports the same `operateInComposedAst`, `operateOnlyInComposedAst` and `getSourceId` as `/rsc`. The contract is authoritative for the details.
+`serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. For names that CAST adds or changes, children keep the value from before CAST. `/serialize` exports the same `operateInComposedAst`, `operateOnlyInComposedAst`, `getSourceId` and `getSourceZone` as `/rsc`. SICF embeds every occurrence separately, and each document resolves only its own children. The contract is authoritative for the details.
 
 The contract also records the maintainer's policy for all opt-in features: developers who enable nothing can upgrade from stable 3.0.0 to 3.1.0 without code changes and with nearly the same performance, except for code that uses the whole `mod` object.

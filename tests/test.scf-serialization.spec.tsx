@@ -66,7 +66,7 @@ it("loads only the selected serializer and reports sources without SCF", async (
     options: { sources: {}, parseFrontmatter: true, enableModuleResolution: true },
   });
   expect("error" in error && error.error.message).toBe(
-    '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+    '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
   );
   expect(error).toMatchObject({ frontmatter: { title: "T" }, scope: {} });
   expect(await serialize({ source, options: { sources: {}, scope: { a: 1 } } })).toMatchObject({

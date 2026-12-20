@@ -16,6 +16,7 @@ test("should expose the public apis", async function () {
 
   assert.deepEqual(Object.keys(await import("../src/csr/serialize.js")).sort(), [
     "getSourceId",
+    "getSourceZone",
     "operateInComposedAst",
     "operateOnlyInComposedAst",
     "serialize",

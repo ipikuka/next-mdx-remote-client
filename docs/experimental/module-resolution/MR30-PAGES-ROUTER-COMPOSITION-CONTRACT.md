@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) is accepted; MR31B (CAST for SCF) is implemented and awaits review.** MR31C–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) and MR31B (CAST for SCF) are accepted; MR31C (SICF with CAST) is implemented and awaits review.** MR31D–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 
@@ -217,7 +217,7 @@ SICF payload grows with each repeated use. The guide should recommend SCF unless
 - No change to `src/csr/hydrate*`, `MDXClient*`, `src/lib/run.ts` or `src/lib/function-cache.ts`. If implementation shows that one is needed, stop and bring it back for a decision.
 - No new dependency.
 - `tests/test.mrf-isolation.spec.ts` forbids the composition engines in the `/serialize` graph. It allows the wrapper and source accessor files, because `/serialize` exports them.
-- `tests/test.core.spec.ts`, inherited from 3.0.0, lists the exact exports of every entry point. MR31B added the three new `/serialize` exports to that list, as earlier stages did for `/rsc`. This is the only change to an inherited test in this work.
+- `tests/test.core.spec.ts`, inherited from 3.0.0, lists the exact exports of every entry point. MR31B and MR31C added the four new `/serialize` exports to that list, as earlier stages did for `/rsc`. This is the only change to an inherited test in this work.
 
 ## 8. Acceptance gates
 

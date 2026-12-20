@@ -102,7 +102,7 @@ function render(props: Parameters<typeof hydrate>[0]) {
 it("reports inactive CAST configuration without loading the engine", async () => {
   const onlyFlag = await serialize({ source: "# a", options: { enableComposedAst: true } });
   expect("error" in onlyFlag && onlyFlag.error.message).toBe(
-    '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+    '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
   );
   const message =
     "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.";

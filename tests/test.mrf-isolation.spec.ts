@@ -210,6 +210,14 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
       );
     }
   }
+  // Only the zone accessor of SICF is part of a standard or SCF serialization.
+  for (const entry of ["serialize", "serialize-with-source-composition"]) {
+    for (const file of walkImports(`dist/csr/${entry}.js`, false)) {
+      expect(file.replaceAll("\\", "/")).not.toMatch(
+        /\/source-instance-composition\/(?!source-zone\.js$)|-with-source-instance-composition\.js$/,
+      );
+    }
+  }
   const scf = walkImports("dist/rsc/evaluate-with-source-composition.js", false);
   expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
   expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
@@ -225,6 +233,7 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
     "dist/csr/serialize.js",
     "dist/csr/serialize-with-module-resolution.js",
     "dist/csr/serialize-with-source-composition.js",
+    "dist/csr/serialize-with-source-instance-composition.js",
   ]) {
     for (const file of walkImports(entry, false)) {
       const imports = importsFrom(readFileSync(file, "utf8"));
