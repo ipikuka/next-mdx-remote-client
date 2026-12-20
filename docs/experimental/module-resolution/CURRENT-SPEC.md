@@ -117,3 +117,9 @@ SICF uses invocation-local, globally unique basename-derived occurrence IDs (for
 SICF CAST separately captures occurrence snapshots and composes them with the existing utilities, retaining the exact immutable zones. The final HAST plan determines reached instances; composed mdast expands only verified earlier sites mapped to those instances through the MDX lowering boundary. No content reconciliation or mutation projection. Same-type transformers run via unified-ast-transform; final analysis data/messages are committed after child execution and before root execution. See the public guide for the stage contracts and SCF/SICF CAST comparison.
 
 See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for historical Core validation and outstanding consumer work.
+
+## 8. Accepted design, not implemented: composition in `serialize` and `hydrate`
+
+The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. `serialize` will compile the reached sources into one program, and the client API will not change. Until its MR31 stages land, the statements above that composition and raw preparation are RSC-only describe the actual behavior.
+
+The contract also records the maintainer's policy for all opt-in features: developers who enable nothing can upgrade from stable 3.0.0 to 3.1.0 without code changes and with nearly the same performance, except for code that uses the whole `mod` object.

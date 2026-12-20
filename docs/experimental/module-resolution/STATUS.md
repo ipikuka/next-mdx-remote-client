@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: MR28 source identity rename, implemented and unreleased.** MR27 traversal and composition optimizations are complete and unreleased; see the [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md). SICF-Audit C native fallback documentation is complete. The maintainer published `v3.1.0-beta.6` and supplied successful standard and isolated standalone Next.js consumer audit summaries. No NMRC runtime defect was reported. SICF performance auditing remains deferred.
+**Current milestone: MR30 Pages Router composition contract, complete.** The [contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) records the accepted design for SCF, SICF and CAST in `serialize` and `hydrate`. Next is MR31A, which needs maintainer approval. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -551,3 +551,17 @@ Passing means the probe returned its expected value **or expected error**, not t
 - Behavior is unchanged. `getSourceId` still returns `undefined` for root-origin and SICF nodes; `getSourceZone` remains the SICF accessor. Names that refer to an MDX document or a composed AST snapshot keep "document".
 - The README, SCF and SICF guides and CURRENT-SPEC use the new name. Earlier milestone reports and entries keep the old name as history.
 - Build, TypeScript and ESLint passed, with 566/566 tests and 100% type and V8 coverage.
+
+## MR29 — beta.7 release and performance audit
+
+- The maintainer published `v3.1.0-beta.7`. It contains MR27, the updated composition utilities and MR28. The "unreleased" notes in the MR27 entry and report describe the state before this release.
+- The published beta.6 and beta.7 packages were compared on the same night with the beta.6 audit method. beta.7 was faster in all 120 SCF and SICF cases, with median gains of 8–13% per configuration. Standard `evaluate()` was unchanged. No memory regression was confirmed.
+- This supersedes the MR27 note that performance gains were not measured, and completes the deferred SICF performance audit.
+- See the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md) for results, limits and open candidates. This stage changed documentation only, so no build or test was run.
+
+## MR30 — Pages Router composition contract
+
+- Completed a contract for SCF, SICF and CAST in `serialize` and `hydrate`, governed by the maintainer's policy that developers who enable nothing can upgrade from 3.0.0 without changes or noticeable cost.
+- The contract uses one bundled `compiledSource`, which leaves the client API and bundle unchanged. A prototype outside the repository matched `evaluate()` output; a real browser and a real Next.js application were not tested.
+- With all features off, beta.7 output matched 3.0.0 in the tested document and median `serialize`, `evaluate` and `hydrate` with render times stayed within 2%. The client bundle is 596 B gzip larger because of MRF, and `mod` now includes `default`.
+- No production code, tests or dependencies changed. The maintainer decided D1–D7 and wants the feature in 3.1.0. Implementation is planned as MR31A–E; no stage is approved yet. Next: MR31A, the SCF serializer.

@@ -92,3 +92,11 @@ The [current specification](CURRENT-SPEC.md) supersedes contradictory historical
 ## MR27 — AST traversal optimizations
 
 - [MR27 report](MR27-AST-TRAVERSAL-OPTIMIZATION.md) — MRF walk inventory, walker and final walk optimizations, linked composition utility change, and rejected candidates.
+
+## MR29 — beta.7 performance audit
+
+- [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md) — beta.7 release contents, SCF/SICF comparison with beta.6, limits and open optimization candidates.
+
+## MR30 — Pages Router composition
+
+- [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) — cost policy, 3.0.0 upgrade baseline, API, bundled program versus document graph, and maintainer decisions.

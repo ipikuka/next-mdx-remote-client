@@ -98,24 +98,31 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 
 ## MR20–MR26 — CAST consolidation and release
 
-| Stage   | Deliverable                                                           | Status / gate                                  |
-| ------- | --------------------------------------------------------------------- | ---------------------------------------------- |
-| MR20    | Standalone mdast composition and root identity                        | Integrated; superseded by MR21–22              |
-| MR21    | Delegate snapshot cloning and safeguards                              | Maintainer reported all local checks passed    |
-| MR22    | Final mdast authority, remove cross-stage reconciliation              | Maintainer accepted; formatting fixes local    |
-| MR23A   | Source architecture audit                                             | Complete                                       |
-| MR23B–C | Remove container whitelist and layout exclusion                       | Implemented in MR23 candidate                  |
-| MR23D   | Processor-free transformer execution                                  | Maintainer confirmed local checks              |
-| MR23E   | Current documentation and contract consolidation                      | Complete                                       |
-| MR23F   | Full regression and dependency isolation                              | Maintainer confirmed all checks passed         |
-| MR24    | Composed HAST with `hast-util-compose`                                | Maintainer confirmed local checks              |
-| MR25A.1 | Findings A/B and dependency review                                    | Implemented                                    |
-| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes | Maintainer confirmed local checks              |
-| MR25A.4 | Remove Unified peer dependency via published type re-exports          | Implemented; maintainer validation pending     |
-| MR25B   | Performance/memory audit and Next.js consumer integration             | Pending; packed Turbopack and Webpack tests    |
-| MR26    | Release preparation                                                   | Maintainer approval, versioning and publishing |
-| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)     | Complete; unreleased                           |
-| MR28    | Rename `getNodeDocumentId` to `getSourceId`                           | Implemented; unreleased                        |
+| Stage   | Deliverable                                                                    | Status / gate                                  |
+| ------- | ------------------------------------------------------------------------------ | ---------------------------------------------- |
+| MR20    | Standalone mdast composition and root identity                                 | Integrated; superseded by MR21–22              |
+| MR21    | Delegate snapshot cloning and safeguards                                       | Maintainer reported all local checks passed    |
+| MR22    | Final mdast authority, remove cross-stage reconciliation                       | Maintainer accepted; formatting fixes local    |
+| MR23A   | Source architecture audit                                                      | Complete                                       |
+| MR23B–C | Remove container whitelist and layout exclusion                                | Implemented in MR23 candidate                  |
+| MR23D   | Processor-free transformer execution                                           | Maintainer confirmed local checks              |
+| MR23E   | Current documentation and contract consolidation                               | Complete                                       |
+| MR23F   | Full regression and dependency isolation                                       | Maintainer confirmed all checks passed         |
+| MR24    | Composed HAST with `hast-util-compose`                                         | Maintainer confirmed local checks              |
+| MR25A.1 | Findings A/B and dependency review                                             | Implemented                                    |
+| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes          | Maintainer confirmed local checks              |
+| MR25A.4 | Remove Unified peer dependency via published type re-exports                   | Implemented; maintainer validation pending     |
+| MR25B   | Performance/memory audit and Next.js consumer integration                      | Pending; packed Turbopack and Webpack tests    |
+| MR26    | Release preparation                                                            | Maintainer approval, versioning and publishing |
+| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)              | Released in beta.7                             |
+| MR28    | Rename `getNodeDocumentId` to `getSourceId`                                    | Released in beta.7                             |
+| MR29    | [beta.7 performance audit](MR29-BETA7-PERFORMANCE-AUDIT.md)                    | Complete                                       |
+| MR30    | [Pages Router composition contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) | Complete                                       |
+| MR31A   | SCF in `serialize`, bundled program                                            | Awaiting approval                              |
+| MR31B   | CAST for SCF in `serialize`                                                    | Planned                                        |
+| MR31C   | SICF in `serialize`, with CAST                                                 | Planned                                        |
+| MR31D   | Public guides and Next.js Pages Router audit                                   | Planned                                        |
+| MR31E   | Upgrade gates against published 3.0.0                                          | Planned; before stable 3.1.0                   |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
@@ -133,7 +140,7 @@ No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMEN
 | SICF-Audit A             | SCF/SICF guide corrections and production validation notes                                    | Documentation delivered     |
 | SICF-Audit B             | Additional consumer edge-case UI cards (existing regressions cover semantics)                 | Optional; no gate           |
 | SICF-Audit C             | Native fallback in isolated standalone output, with ordinary production comparison            | Audit passed; docs updated  |
-| SICF performance audit   | Practical performance and memory evaluation                                                   | Deferred                    |
+| SICF performance audit   | Practical performance and memory evaluation                                                   | Complete; see MR29          |
 
 All standard production consumer checks are accepted on the maintainer-supplied beta.6 audit report. Additional SICF edge-case browser cards are optional: existing package regressions and Node SSR checks remain the reference for those semantics. The separate isolated standalone native fallback audit has also passed on the supplied consumer report, including expected loader failures and the tested deployment configuration. It does not establish universal standalone compatibility.
 
