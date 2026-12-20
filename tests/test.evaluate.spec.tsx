@@ -19,7 +19,7 @@ describe("evaluate", () => {
       source: "foo **bar**",
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -37,7 +37,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -59,7 +59,7 @@ describe("evaluate", () => {
       options,
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -81,7 +81,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope.bar).toBe("ipikuka");
     expect(error).toBeUndefined();
@@ -104,7 +104,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope.bar).toBe("ipikuka");
     expect(error).toBeUndefined();
@@ -134,7 +134,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope.props.bar).toBe("barbar");
     expect(scope.props.foo).toBe("foofoo");
@@ -169,7 +169,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope.props.bar).toBe("barbar");
     expect(scope.props.foo).toBe("foofoo");
@@ -197,7 +197,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter.title).toEqual("My Article");
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -226,7 +226,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter.title).toEqual("My Article");
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -256,7 +256,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter.title).toEqual("My Article");
     expect(scope.name).toBe("Talat Kuyuk");
     expect(error).toBeUndefined();
@@ -282,7 +282,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter.title).toEqual("My Article");
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -300,7 +300,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -318,7 +318,7 @@ describe("evaluate", () => {
       },
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -333,7 +333,7 @@ describe("evaluate", () => {
       source: new VFile("foo **bar**"),
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -348,7 +348,7 @@ describe("evaluate", () => {
       source: Buffer.from("foo **bar**"),
     });
 
-    expect(mod).toEqual({ default: content.type });
+    expect(mod).toEqual({});
     expect(frontmatter).toEqual({});
     expect(scope).toEqual({});
     expect(error).toBeUndefined();
@@ -597,7 +597,7 @@ describe("error handling in evaluate", () => {
 
     expect(frontmatter).toStrictEqual({});
     expect(scope).toStrictEqual({});
-    expect(mod).toStrictEqual({ default: content.type });
+    expect(mod).toStrictEqual({});
     expect(error).toBeUndefined();
 
     expect(() => {
@@ -634,7 +634,7 @@ describe("error handling in evaluate", () => {
 
     expect(frontmatter).toStrictEqual({});
     expect(scope).toStrictEqual({});
-    expect(mod).toStrictEqual({ default: content.type });
+    expect(mod).toStrictEqual({});
     expect(error).toBeUndefined();
 
     expect(() => {
@@ -656,7 +656,7 @@ describe("error handling in evaluate", () => {
 
     expect(frontmatter).toStrictEqual({});
     expect(scope).toStrictEqual({});
-    expect(mod).toStrictEqual({ default: content.type });
+    expect(mod).toStrictEqual({});
     expect(error).toBeUndefined();
 
     expect(ReactDOMServer.renderToStaticMarkup(content)).toMatchInlineSnapshot(`"<p>hi </p>"`);

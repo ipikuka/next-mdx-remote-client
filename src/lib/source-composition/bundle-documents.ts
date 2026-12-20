@@ -56,6 +56,8 @@ const createRunner = (
       return namespaces.has(key) ? namespaces.get(key) : registry.resolveDynamic(specifier, baseUrl);
     },
   });
+  // Like the runner of the root document, keep the component out of enumeration.
+  const hideDefault = (mod) => Object.defineProperty(mod, "default", { enumerable: false });
   for (const [key] of sources) {
     try {
       registry.resolveStatic(key);
@@ -77,7 +79,7 @@ const SOURCE_RUNNER = createRunner(
   `  const namespaces = new Map();
   const moduleResolution = createResolution(namespaces);
   for (const [key, run, frontmatter] of sources) {
-    namespaces.set(key, run({ ...host, moduleResolution }, ...earlier, JSON.parse(frontmatter)));
+    namespaces.set(key, hideDefault(run({ ...host, moduleResolution }, ...earlier, JSON.parse(frontmatter))));
   }
   return root({ ...host, moduleResolution });`,
 );
@@ -104,7 +106,7 @@ const INSTANCE_RUNNER = createRunner(
     };
   };
   for (const [, run, frontmatter, links] of sources) {
-    instances.push(run({ ...host, moduleResolution: link(links) }, ...earlier, JSON.parse(frontmatter)));
+    instances.push(hideDefault(run({ ...host, moduleResolution: link(links) }, ...earlier, JSON.parse(frontmatter))));
   }
   return root({ ...host, moduleResolution: link(links) });`,
 );

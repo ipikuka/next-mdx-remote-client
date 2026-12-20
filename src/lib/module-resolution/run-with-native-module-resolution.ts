@@ -5,7 +5,7 @@
 
 import { getConstructedFunction } from "../function-cache.js";
 import type { MDXModule } from "../mdx-types.js";
-import { assertRuntimeScope, prepareConstruction } from "../run.js";
+import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 
 import { isNamespaceObject, type Modules } from "./module-registry.js";
@@ -87,5 +87,5 @@ export async function runWithNativeModuleResolution(
 
   const execute = getConstructedFunction("async", keys, compiledSource, disableRuntimeCache);
   const mod = await (execute(...values) as Promise<MDXModule>);
-  return { Content: mod.default, mod };
+  return toRunResult(mod);
 }

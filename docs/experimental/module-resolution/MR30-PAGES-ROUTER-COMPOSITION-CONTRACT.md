@@ -12,7 +12,7 @@ Out of scope: native module imports, authored top-level await, new behavior for 
 
 This is the maintainer's policy for all opt-in features, and it takes priority over the rest of this contract.
 
-1. **No upgrade work.** A developer on stable 3.0.0 can upgrade to stable 3.1.0 without changing code, and gets the same output with nearly the same performance. The one accepted exception is code that uses the whole `mod` object (D6).
+1. **No upgrade work.** A developer on stable 3.0.0 can upgrade to stable 3.1.0 without changing code, and gets the same output with nearly the same performance.
 2. **Pay only for what is enabled.** A feature that is off adds no compile work, no compiler or composition module load, and no client code. A developer using MRF does not pay for SCF, and a developer using SCF does not pay for CAST or SICF.
 3. **Separate paths over shared ones.** As with `evaluate-with-*` and `serialize-with-module-resolution`, each feature has its own file behind a dynamic import. Duplicated orchestration is accepted to keep the standard path simple. The standard path is not refactored to serve a feature.
 4. **One way to use it.** Options have the same names, defaults and meaning as in RSC. Client code does not change when a composition feature is enabled. The only client rule is the existing one: pass `modules` when MRF is enabled.
@@ -34,13 +34,7 @@ Measured on 2026-12-20 on one laptop. The `v3.0.0` commit was built locally and 
 
 `serialize` was slightly slower in all four comparisons, so a small real cost cannot be excluded; gate U2 checks it against the published package. Installing 3.1.0 also adds three packages (`mdast-util-compose`, `hast-util-compose`, `unified-ast-transform`), which the standard path does not load. Two behavior differences exist:
 
-- **`mod` now contains `default`.** In 3.0.0 it held only the named exports. Code that enumerates or spreads `mod` sees an extra key. In the App Router, passing the whole `mod` object from a server component to a client component would now include a function, which React does not allow as a client prop. That last case follows from React's rules and was not run. This is accepted (D6) and needs an upgrade note in the README and release notes:
-
-  ```tsx
-  const { default: _, ...namedExports } = mod;
-
-  <Toc mod={namedExports} />;
-  ```
+- **`mod` now contains `default`.** In 3.0.0 it held only the named exports. An enumerable `default`, as in beta.7, broke pages that pass the whole `mod` to a Client Component ([MR31E](MR31E-UPGRADE-GATES.md)). MR33 made it non-enumerable, so code that enumerates, spreads, compares or serializes `mod` behaves as in 3.0.0.
 
 - **Exported components in RSC can use `components`.** `export const Foo = () => <Bar />` failed in 3.0.0 when `Bar` came from `components`, and renders in beta.7. This only turns an error into a result.
 
@@ -225,7 +219,7 @@ SICF payload grows with each repeated use. The guide should recommend SCF unless
 
 | Gate | Requirement                                                                                                                                                                            |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| U1   | `serialize` JSON and rendered HTML identical to published 3.0.0 across a fixture set, except the accepted `mod` change                                                                 |
+| U1   | `serialize` JSON and rendered HTML identical to published 3.0.0 across a fixture set                                                                                                   |
 | U2   | `serialize`, `hydrate` and `evaluate` medians within 3% of 3.0.0 in interleaved runs; investigate anything above                                                                       |
 | U3   | Emitted `/csr` JavaScript unchanged by this work                                                                                                                                       |
 | U4   | Isolation tests prove that no composition engine or compose package is loaded with features off, or by a feature that does not need it                                                 |
@@ -250,7 +244,7 @@ Decided on 2026-12-20 and applied throughout this contract.
 | D3  | Is MRF required to use `modules` with SCF/SICF? | Yes. Without MRF, a static import missing from `sources` is a `serialize` error that names `enableModuleResolution`. With MRF, it is looked up in the client `modules` |
 | D4  | Same key in `modules` and `sources`?            | Error with the RSC message, raised by the bundled program. It checks reached sources only and is emitted only when MRF is enabled together with SCF or SICF.           |
 | D5  | Does client `scope` reach children?             | Yes, see section 5                                                                                                                                                     |
-| D6  | Is `mod.default` an accepted exception?         | Yes, `mod` always contains `default`. Add an upgrade note that shows how to separate it                                                                                |
+| D6  | Is `mod.default` an accepted exception?         | `mod` always contains `default`, non-enumerable since MR33, so existing code is unaffected                                                                             |
 | D7  | Must this ship in 3.1.0?                        | Yes                                                                                                                                                                    |
 
 ## 10. Stages

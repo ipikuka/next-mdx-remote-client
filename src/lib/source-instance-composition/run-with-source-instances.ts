@@ -8,7 +8,7 @@ import type { MDXModule } from "../mdx-types.js";
 import { createModuleResolution, type Modules } from "../module-resolution/module-registry.js";
 import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
 import { explainNativeImportError } from "../module-resolution/native-import-error.js";
-import { assertRuntimeScope, prepareConstruction } from "../run.js";
+import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 import { instanceError } from "./instance-plan.js";
 
@@ -78,5 +78,5 @@ export async function runWithSourceInstances(
   const mod = disableImports
     ? (execute(...values) as MDXModule)
     : await (execute(...values) as Promise<MDXModule>);
-  return { Content: mod.default, mod };
+  return toRunResult(mod);
 }

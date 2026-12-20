@@ -54,10 +54,7 @@ describe.each([{ disableImports: false }, { disableImports: true }])(
             options: { parseFrontmatter: true, scope, disableImports, ...setting.options },
           });
           expect(result.error).toBeUndefined();
-          expect(result.mod).toEqual({
-            default: result.content.type,
-            payload: { value: "Alice", title: "example" },
-          });
+          expect(result.mod).toEqual({ payload: { value: "Alice", title: "example" } });
           expect(result.frontmatter).toEqual({ title: "example" });
           expect(result.scope).toEqual(scope);
           expect(ReactDOMServer.renderToStaticMarkup(result.content)).toBe(

@@ -665,7 +665,7 @@ If you used `compileMDX` to render `content`, you can render `evaluate().content
 
 `evaluate` also returns `scope` and `frontmatter`. On failure it returns an `error` and an empty `mod`.
 
-When upgrading from v3.0.0, update exact comparisons of successful `mod` results to include `default`. If you only need named exports, destructure `default` out of the result.
+`mod.default` is not enumerable. `Object.keys(mod)`, `{ ...mod }` and comparisons of the whole object see only the named exports, as in v3.0.0. See [Complete MDX module exports](migration_guide_v1_v2_to_v3.md#complete-mdx-module-exports) for the details.
 
 ```typescript
 const { content, mod, frontmatter, scope, error } = await evaluate<Frontmatter, Scope>({source, options, components});
@@ -851,7 +851,7 @@ type HydrateResult = {
 };
 ```
 
-Starting in 3.1.0, after successful hydration `mod.default` is the compiled MDX component and `mod` also contains the named exports. `hydrateLazy` exposes the same exports when ready. Pending and error results have an empty `mod`.
+Starting in 3.1.0, after successful hydration `mod.default` is the compiled MDX component and `mod` also contains the named exports. `mod.default` is not enumerable, so `{ ...mod }` copies only the named exports. `hydrateLazy` exposes the same exports when ready. Pending and error results have an empty `mod`.
 
 ### Use `MDXClient` instead of `MDXRemote` in "pages" router
 

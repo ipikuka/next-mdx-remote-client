@@ -109,7 +109,7 @@ export function Named() { return <Badge>Named JSX</Badge>; }
     const Named = result.mod.Named as ComponentType;
 
     expect(Object.keys(result).sort()).toEqual(["content", "frontmatter", "mod", "scope"]);
-    expect(Object.keys(result.mod).sort()).toEqual([
+    expect(Object.getOwnPropertyNames(result.mod).sort()).toEqual([
       "Named",
       "calculate",
       "default",
@@ -203,7 +203,7 @@ export function Badge({ children }) { return <small>{children}</small>; }
     const { result, Content } = await evaluated({ source, options, components: { Badge } });
     expect(renderToStaticMarkup(result.content)).toBe("<b>Path</b>");
     expect(renderToStaticMarkup(<Content />)).toBe("<b>Path</b>");
-    expect(Object.keys(result.mod)).toEqual(["default"]);
+    expect(Object.getOwnPropertyNames(result.mod)).toEqual(["default"]);
   });
 });
 

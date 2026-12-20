@@ -92,7 +92,6 @@ describe("cached MDX function execution", () => {
       const results = await Promise.all(pending);
       for (const [i, value] of ["Alice", "Bob", "Carol"].entries()) {
         expect(results[i].mod).toEqual({
-          default: results[i].Content,
           payload: { result: value, value, title: `title ${value}` },
           baseUrl: `https://example.com/${value}/`,
           components: { h1: "h2" },
@@ -133,11 +132,9 @@ describe("cached MDX function execution", () => {
       const bad = { frontmatter: {}, scope: { fail: true, value: 0 } };
       const good = { frontmatter: {}, scope: { fail: false, value: 42 } };
       expect(() => runSync(code, bad)).toThrow("execution failed");
-      const sync = runSync(code, good);
-      expect(sync.mod).toEqual({ default: sync.Content, value: 42 });
+      expect(runSync(code, good).mod).toEqual({ value: 42 });
       await expect(runAsync(code, bad)).rejects.toThrow("execution failed");
-      const asyncResult = await runAsync(code, good);
-      expect(asyncResult.mod).toEqual({ default: asyncResult.Content, value: 42 });
+      expect((await runAsync(code, good)).mod).toEqual({ value: 42 });
       expect(constructionsFor(spy.mock.calls, code)).toHaveLength(2);
     } finally {
       spy.mockRestore();

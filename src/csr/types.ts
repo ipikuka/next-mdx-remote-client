@@ -151,6 +151,7 @@ export type HydrateResult = {
   content: React.JSX.Element;
   /**
    * The compiled component under `default` and named MDX exports. Empty while pending or on error.
+   * `default` is not enumerable: read it as `mod.default`; `{ ...mod }` copies only the named exports.
    */
   mod: MDXExports;
   /**

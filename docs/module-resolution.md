@@ -729,6 +729,18 @@ The first `evaluate` call uses an empty registry. The next two calls reuse the e
 
 Each partial has its own compilation and execution. `mod` contains the default component and any named exports. Register the namespace, not `result.content` or the source string. Unlike automatic source composition, this example evaluates all three partials explicitly, even if the article uses only one. The application controls dependency ordering and when evaluated namespaces are reused.
 
+#### Register an evaluated document
+
+Register `mod` itself, as above. Its `default` is readable but not enumerable, so a copy made with `{ ...mod }` or `Object.assign` does not contain it:
+
+```ts
+modules[baseUrl] = mod; // correct
+modules[baseUrl] = { ...mod, label: "Note" }; // error: "default" is not registered for module "…"
+modules[baseUrl] = { ...mod, default: mod.default, label: "Note" }; // correct
+```
+
+Add `default: mod.default` whenever you register a copy that documents import as a component. The same applies to the `mod` returned by `hydrate` and `hydrateLazy`.
+
 ### Compare the two ways
 
 Both ways register ready-to-use namespaces in `modules` and require `enableModuleResolution: true` for the importing article. Neither enables SCF.
@@ -975,7 +987,7 @@ if (result.error) throw result.error;
 return result.content;
 ```
 
-Use `evaluate` to inspect the result or handle errors yourself. On success, `content` is a ready-to-render element, and `mod.default` is the compiled MDX component alongside any named exports. Render that component directly to pass props or a different `components` mapping. It is available with or without a registry.
+Use `evaluate` to inspect the result or handle errors yourself. On success, `content` is a ready-to-render element, and `mod.default` is the compiled MDX component alongside any named exports. It is not enumerable, so `Object.keys(mod)` and `{ ...mod }` see only the named exports. Render that component directly to pass props or a different `components` mapping. It is available with or without a registry.
 
 `frontmatter` holds parsed frontmatter when `parseFrontmatter` is enabled, and `scope` contains the values exposed to the root document. On failure, `evaluate` returns an error and an empty module. `MDXRemote` throws the error unless you supply an `onError` component.
 
@@ -1121,7 +1133,7 @@ export function ClientArticle(
 
 The same top-level `modules` prop works with `MDXClientLazy`. For the direct APIs, pass `hydrate({ compiledSource, frontmatter, scope, modules })` or `hydrateLazy({ compiledSource, frontmatter, scope, modules })`. The lazy APIs still render immediately on the server and defer browser execution until the scheduled callback. That execution remains synchronous.
 
-`hydrate` and `hydrateLazy` expose the compiled component in `mod.default` once execution succeeds, with or without a registry. Pending `hydrateLazy` results and error results have an empty `mod`.
+`hydrate` and `hydrateLazy` expose the compiled component in `mod.default` once execution succeeds, with or without a registry. As in RSC, it is not enumerable. Pending `hydrateLazy` results and error results have an empty `mod`.
 
 ## Render serialized MDX in the browser (in Pages Router)
 

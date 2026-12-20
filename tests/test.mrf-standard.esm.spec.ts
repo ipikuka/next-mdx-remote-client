@@ -37,7 +37,8 @@ it("keeps native RSC imports for omitted and undefined modules", async () => {
   for (const options of [{ mdxOptions }, { mdxOptions, modules: undefined }]) {
     const result = await evaluate({ source, options });
     expect(result.error).toBeUndefined();
-    expect(result.mod).toEqual({ default: result.content.type, result: "y" });
+    expect(result.mod).toEqual({ result: "y" });
+    expect(result.mod.default).toBe(result.content.type);
   }
 });
 

@@ -166,12 +166,7 @@ describe("hydrateLazy execution lifecycle", () => {
       act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
 
       expect(trackExecution).toHaveBeenCalledTimes(1);
-      expect(result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: 1,
-        title: "two",
-        value: "second",
-      });
+      expect(result.current.mod).toEqual({ execution: 1, title: "two", value: "second" });
       expect(result.current.error).toBeUndefined();
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
         "<div><p>My second two</p></div>",
@@ -183,12 +178,7 @@ describe("hydrateLazy execution lifecycle", () => {
       expect(trackExecution).toHaveBeenCalledTimes(executions);
 
       rerender({ ...nextProps, frontmatter: { title: "three" } });
-      expect(result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: 1,
-        title: "three",
-        value: "second",
-      });
+      expect(result.current.mod).toEqual({ execution: 1, title: "three", value: "second" });
       expect(trackExecution).toHaveBeenCalledTimes(executions + 1);
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
         "<div><p>My second three</p></div>",
@@ -311,10 +301,7 @@ describe("hydrateLazy execution lifecycle", () => {
       act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
 
       expect(trackExecution.mock.calls).toEqual([["second"]]);
-      expect(result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: "second",
-      });
+      expect(result.current.mod).toEqual({ execution: "second" });
       expect(result.current.error).toBeUndefined();
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
         "<div><p>Second source</p></div>",
@@ -357,10 +344,7 @@ describe("hydrateLazy execution lifecycle", () => {
       act(() => callbacks[0]({ didTimeout: false, timeRemaining: () => 50 }));
 
       expect(trackExecution.mock.calls).toEqual([["first"]]);
-      expect(first.result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: "first",
-      });
+      expect(first.result.current.mod).toEqual({ execution: "first" });
       expect(second.result.current.mod).toEqual({});
       expect(ReactDOMServer.renderToStaticMarkup(second.result.current.content)).toBe(
         "<div></div>",
@@ -369,14 +353,8 @@ describe("hydrateLazy execution lifecycle", () => {
       act(() => callbacks[1]({ didTimeout: false, timeRemaining: () => 50 }));
 
       expect(trackExecution.mock.calls).toEqual([["first"], ["second"]]);
-      expect(first.result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: "first",
-      });
-      expect(second.result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: "second",
-      });
+      expect(first.result.current.mod).toEqual({ execution: "first" });
+      expect(second.result.current.mod).toEqual({ execution: "second" });
       expect(ReactDOMServer.renderToStaticMarkup(first.result.current.content)).toBe(
         "<div><p>My first</p></div>",
       );
@@ -417,7 +395,7 @@ describe("lazy hydration scheduling", () => {
 
       // StrictMode may invoke the memo calculation more than once in development.
       expect(trackExecution).toHaveBeenCalled();
-      expect(result.current.mod).toEqual({ default: expect.any(Function), execution: 1 });
+      expect(result.current.mod).toEqual({ execution: 1 });
       expect(ReactDOMServer.renderToStaticMarkup(result.current.content)).toBe(
         "<div><p>Strict content</p></div>",
       );
@@ -458,10 +436,7 @@ describe("lazy hydration scheduling", () => {
       });
 
       expect(trackExecution).toHaveBeenCalledTimes(1);
-      expect(second.result.current.mod).toEqual({
-        default: expect.any(Function),
-        execution: 1,
-      });
+      expect(second.result.current.mod).toEqual({ execution: 1 });
       expect(ReactDOMServer.renderToStaticMarkup(second.result.current.content)).toBe(
         "<div><p>Fallback content</p></div>",
       );

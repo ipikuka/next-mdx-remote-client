@@ -105,6 +105,15 @@ export function prepareConstruction(options: RunOptions): {
 }
 
 /**
+ * Keeps `mod.default` readable but not enumerable, so spreading, listing, comparing or
+ * serializing `mod` sees only the named exports, as in version 3.0.0.
+ */
+export function toRunResult(mod: MDXModule): RunResult {
+  Object.defineProperty(mod, "default", { enumerable: false });
+  return { Content: mod.default, mod };
+}
+
+/**
  * parses and runs the javascript code syncronously in the compiled MDX source.
  */
 export function runSync(compiledSource: string, options: RunOptions): RunResult {
@@ -118,7 +127,7 @@ export function runSync(compiledSource: string, options: RunOptions): RunResult 
   );
 
   const mod = hydrateFn(...values) as MDXModule;
-  return { Content: mod.default, mod };
+  return toRunResult(mod);
 }
 
 /**
@@ -138,5 +147,5 @@ export async function runAsync(
   );
 
   const mod = await (hydrateFn(...values) as Promise<MDXModule>);
-  return { Content: mod.default, mod };
+  return toRunResult(mod);
 }

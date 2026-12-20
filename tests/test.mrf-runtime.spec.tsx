@@ -45,8 +45,10 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
     }),
   ]);
 
-  expect(off.mod).toEqual({ default: off.content.type, value: 7 });
-  expect(explicitOff.mod).toEqual({ ...off.mod, default: explicitOff.content.type });
+  expect(off.mod).toEqual({ value: 7 });
+  expect(off.mod.default).toBe(off.content.type);
+  expect(explicitOff.mod).toEqual(off.mod);
+  expect(explicitOff.mod.default).toBe(explicitOff.content.type);
   expect(on.mod.default).toBe(on.content.type);
   expectTypeOf(on.mod.default).toEqualTypeOf<MDXContent | undefined>();
   expect(renderToStaticMarkup(on.content)).toBe(renderToStaticMarkup(off.content));
@@ -110,10 +112,12 @@ it("keeps serialize and runtime opt-in independent", async () => {
   expect(compiled).toEqual(await serialize({ source }));
   expect(Object.keys(compiled).sort()).toEqual(["compiledSource", "frontmatter", "scope"]);
   const standard = hydrate(compiled);
-  expect(standard.mod).toEqual({ default: standard.content.type, value: 7 });
+  expect(standard.mod).toEqual({ value: 7 });
+  expect(standard.mod.default).toBe(standard.content.type);
   expect(renderToStaticMarkup(standard.content)).toBe("<h1>Heading</h1>");
   const explicitOff = hydrate({ ...compiled, modules: undefined });
-  expect(explicitOff.mod).toEqual({ default: explicitOff.content.type, value: 7 });
+  expect(explicitOff.mod).toEqual({ value: 7 });
+  expect(explicitOff.mod.default).toBe(explicitOff.content.type);
   expect(hydrate({ ...compiled, modules: {} }).mod.default).toBeTypeOf("function");
 });
 
@@ -437,8 +441,8 @@ it("uses canonical URL keys without alternate raw root or relative lookups", asy
     local: heading,
     root: jsxRuntime,
     cdn: heading,
-    default: result.content.type,
   });
+  expect(result.mod.default).toBe(result.content.type);
   const wrongRoot = hydrate({
     ...artifact,
     modules: { "https://example.test/docs/heading": heading, "/heading": jsxRuntime },

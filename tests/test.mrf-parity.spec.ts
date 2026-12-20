@@ -31,12 +31,11 @@ it("preserves imports-free serialization, hydration and component output", async
   const stableHydrated = hydrate(stable);
   const optedInHydrated = hydrate({ ...optedIn, modules: {} });
   expect(stableHydrated.error).toBeUndefined();
-  expect(stableHydrated.mod).toEqual({ default: stableHydrated.content.type, answer: 42 });
+  expect(stableHydrated.mod).toEqual({ answer: 42 });
+  expect(stableHydrated.mod.default).toBe(stableHydrated.content.type);
   expect(optedInHydrated.error).toBeUndefined();
-  expect(optedInHydrated.mod).toEqual({
-    ...stableHydrated.mod,
-    default: optedInHydrated.content.type,
-  });
+  expect(optedInHydrated.mod).toEqual(stableHydrated.mod);
+  expect(optedInHydrated.mod.default).toBe(optedInHydrated.content.type);
   expect(optedInHydrated.mod.answer).toBe(42);
   const html = renderToStaticMarkup(optedInHydrated.content);
   expect(html).toContain("Hello World");
@@ -58,8 +57,10 @@ it("preserves imports-free RSC evaluation", async () => {
   });
   expect(stable.error).toBeUndefined();
   expect(optedIn.error).toBeUndefined();
-  expect(stable.mod).toEqual({ default: stable.content.type, answer: 42 });
-  expect(optedIn.mod).toEqual({ ...stable.mod, default: optedIn.content.type });
+  expect(stable.mod).toEqual({ answer: 42 });
+  expect(stable.mod.default).toBe(stable.content.type);
+  expect(optedIn.mod).toEqual(stable.mod);
+  expect(optedIn.mod.default).toBe(optedIn.content.type);
   expect(optedIn.frontmatter).toEqual(stable.frontmatter);
   expect(renderToStaticMarkup(optedIn.content)).toBe(renderToStaticMarkup(stable.content));
 });

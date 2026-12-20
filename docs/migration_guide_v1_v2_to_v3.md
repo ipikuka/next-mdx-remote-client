@@ -19,7 +19,6 @@ If you need to stay on Node.js 20, v1 and v2 support Node.js 20.9 and later. Use
 - **Client re-renders.** Keep `scope` and `frontmatter` references stable while their values stay the same. Pass new objects when values change. If a parent re-render previously triggered MDX initialization that your app depended on, make that work explicit.
 - **Lazy browser execution.** Move work that needs to run before the scheduled callback out of lazy MDX. Read `hydrateLazy().mod` after execution. Server rendering remains immediate. See the [timing comparison](#lazy-hydration-timing).
 - **Global idle APIs.** If your code relied on NMRC's old polyfill for `requestIdleCallback` and `cancelIdleCallback`, supply a fallback in your application.
-- **Exact `mod` comparisons in 3.1.0.** Update whole-object assertions and snapshots to account for [the compiled component at `mod.default`](#complete-mdx-module-exports).
 - **Reserved scope name in 3.1.0.** Rename any `scope.runMdxOptions` entry. NMRC reserves that name for the runtime.
 
 ### Optional adoption
@@ -90,16 +89,36 @@ Resolver work starts with the first lookup. Imports-free MDX and dynamic imports
 
 ### Complete MDX module exports
 
-> [!IMPORTANT]
-> **Update exact `mod` comparisons.** Successful evaluation and hydration include the compiled MDX component in `mod.default` alongside named exports, with or without module resolution. Account for `default` in whole-object comparisons, assertions, and snapshots. Lazy hydration exposes exports after successful execution. Pending and error results have an empty `mod`.
+After successful evaluation or hydration, `mod.default` is the compiled MDX component, with or without module resolution. Render it directly when you need your own props or a different `components` mapping:
 
-If your code iterates over `mod` or passes it on as a whole, separate the component first:
+```tsx
+const { mod } = await evaluate({ source });
+const Article = mod.default;
 
-```ts
-const { default: _, ...namedExports } = mod;
+return Article ? <Article components={components} /> : null;
 ```
 
-Reading individual named exports, such as `mod.title`, needs no change.
+Code written for v3.0.0 needs no change. `mod.default` is **not enumerable**, so operations on the whole `mod` object still see only the named exports:
+
+| Code | Result |
+| ---- | ------ |
+| `mod.default`, `const { default: Content } = mod` | The compiled component |
+| `Object.keys(mod)`, `Object.entries(mod)`, `for...in` | Named exports only |
+| `{ ...mod }`, `Object.assign({}, mod)` | A copy with the named exports only |
+| `JSON.stringify(mod)` | Named exports only |
+| `expect(mod).toEqual({ title: "Hello" })` | Passes, as in v3.0.0 |
+
+Two situations are worth knowing:
+
+- **Passing `mod` to a Client Component.** This keeps working in the App Router if the named exports are serializable. In development, React logs "Only plain objects can be passed to Client Components" because of the hidden property. Pass a copy to avoid the message:
+
+  ```tsx
+  <Toc mod={{ ...mod }} />
+  ```
+
+- **Registering a copy in `modules`.** Register `mod` itself when possible. A copy needs an explicit `default`, as explained in [Register an evaluated document](module-resolution.md#register-an-evaluated-document).
+
+Lazy hydration exposes exports after successful execution. Pending and error results have an empty `mod`.
 
 ## Benchmark Results
 
@@ -438,7 +457,7 @@ The important result is not a further runtime speed improvement in v3.1.0, but t
 
 The lifecycle and lazy execution checkpoints also remain unchanged.
 
-Successful v3.1.0 executions additionally expose the compiled MDX component through `mod.default`, including when module resolution is disabled.
+Successful v3.1.0 executions additionally expose the compiled MDX component through the non-enumerable `mod.default`, including when module resolution is disabled.
 
 ## Module Resolution Performance
 

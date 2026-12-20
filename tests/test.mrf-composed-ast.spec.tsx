@@ -342,7 +342,7 @@ describe("composed remark plugin configuration", () => {
           mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(summary)] },
         },
       });
-      expect(Object.keys(result.mod)).toEqual(["default"]);
+      expect(Object.getOwnPropertyNames(result.mod)).toEqual(["default"]);
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>\nComposed");
     }
   });
