@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: MR34, feature abbreviations in source file names, implemented and awaiting maintainer review.** MR31A–E, MR32 and MR33 are accepted. The README is unchanged at the maintainer's request and still describes SCF, SICF and CAST as RSC-only. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
+**Current milestone: MR35, README update for MRF, SCF and SICF, done and awaiting maintainer review.** MR31A–E and MR32–MR34 are accepted. The next step is a new beta release. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -648,3 +648,10 @@ Files and folders that carry a whole feature now use its abbreviation. Files nam
 - The public API, options, error messages and behavior are unchanged. Apart from import paths and six trailing commas in import and export lists, the emitted JavaScript and declarations are identical.
 - The file patterns in `test.mrf-isolation.spec.ts` use the new names, and each was confirmed to match emitted files. Otherwise these negative checks would pass without checking anything.
 - Node 24.22.3 / React 19.3.1: build, strict TypeScript and ESLint passed; 50 files, 634/634 tests; 100% V8 and type coverage (7688/7688).
+
+## MR35 — README update
+
+- The README introduces MRF, SCF and SICF with a short description, a simple example for both routers and a link to the guide. SICF shows only the App Router example, with one sentence for the Pages Router. Details stay in the guides.
+- Option lists, the `hydrate` and `MDXClient` props and the Types section no longer describe SCF, SICF and CAST as RSC-only. The `serialize` options now include them. `mod.default` is described as non-enumerable.
+- By maintainer decision, the section headings carry the feature names and abbreviations. External links to the old `#module-resolution`, `#source-composition` and `#source-instance-composition` anchors no longer reach the sections. Internal links were updated and checked.
+- The TSX examples of the three sections and the new `serialize` and type examples pass a strict type check, with a stub for `date-fns`. The SICF heading IDs come from a run with `rehype-flexible-slug`. No production code changed.

@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–D are accepted; the README update from MR31D is still open.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–E are accepted; the README was updated in MR35.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 

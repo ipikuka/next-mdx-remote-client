@@ -52,14 +52,10 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 - **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
 - **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](https://github.com/ipikuka/next-mdx-remote-client#disableruntimecache).
 - **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
-- **Opt-in module resolution (v3.1.0):** remote MDX can import npm packages, local modules, application components, assets, and reusable MDX documents through the namespace-only `modules` option, enabled with `enableModuleResolution: true`. The feature supports static imports, dynamic imports, re-exports, application aliases, and relative module specifiers resolved against `baseUrl`, while preserving the standard execution pipeline when not enabled.
-- **Source Composition Feature (SCF, v3.1.0):** MDX documents can import other MDX documents supplied as raw strings in `sources`, with `enableSourceComposition: true`. Nested dependencies are resolved using their own document URLs, with shared module identity and circular dependency detection.
-- **Source Instance Composition Feature (SICF):** an independent RSC alternative to SCF, with per-static-occurrence compilation, Composition Zones exposed by `getSourceZone`, and optional occurrence-aware CAST.
-- **Composed AST (CAST):** opt-in static analysis across composed sources, with `enableComposedAst` and the RSC wrappers `operateInComposedAst` and `operateOnlyInComposedAst`.
-- **Selective module registration and binding validation (v3.1.0):** applications can register only the exports needed by their MDX documents, allowing bundlers to benefit from tree shaking. Explicitly imported named and default bindings are validated against the registered namespace, with clear diagnostics for missing modules and exports.
-- **Native module import fallback in RSC (v3.1.0):** when module resolution is enabled with `enableModuleResolution: true`, `evaluate` and `MDXRemote` use registry-first resolution and fall back to native module imports when a module is not registered. Static fallback preserves execution order, while dynamic fallback loads modules only when invoked. Registry-only resolution can be selected with `nativeModuleImportFallback: false`. Native fallback is disabled when `disableImports` is enabled. CSR continues to use registry-only resolution, preserving its synchronous execution contracts.
-- **Lazy module resolution (v3.1.0):** module resolution is initialized only when needed during an opted-in MDX execution. Imports-free documents and uninvoked dynamic imports avoid unnecessary resolver initialization, while registered static lookups remain synchronous without additional `await` boundaries. RSC-specific native fallback introduces no additional cost to the measured CSR production bundles.
-- **Complete MDX module exports (v3.1.0):** the `mod` result includes the default MDX component alongside named exports, providing a consistent module representation across server and client execution paths.
+- **Module Resolution Feature (MRF, v3.1.0):** remote MDX can import npm packages, local modules, components and assets from your application. See [MRF](#module-resolution-feature-mrf).
+- **Source Composition Feature (SCF, v3.1.0):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
+- **Source Instance Composition Feature (SICF, v3.1.0):** an alternative to SCF that compiles each use of a document separately, so plugins can tell the uses apart. See [SICF](#source-instance-composition-feature-sicf).
+- **Complete MDX module exports (v3.1.0):** `mod.default` is the compiled MDX component, next to the named exports. It is not enumerable, so existing code that lists, copies or compares `mod` is not affected.
 
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
 
@@ -71,9 +67,9 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | support _export-from-MDX_ in `app` router | ❌ | ✅ |
 | support _export-from-MDX_ in `pages` router | ❌ | ✅ |
 | support _import-into-MDX_ in `app` router | ❌ | ✅ |
-| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [module resolution](#module-resolution) in 3.1.0+ |
+| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [MRF](#module-resolution-feature-mrf) in 3.1.0+ |
 | support application-supplied module registry in RSC and CSR | ❌ | ✅ |
-| support importing reusable raw MDX documents in RSC | ❌ | ✅ |
+| support importing reusable raw MDX documents in RSC and CSR | ❌ | ✅ |
 | support selective registration of named and default exports | ❌ | ✅ |
 | support registry-first resolution with native module import fallback in RSC | ❌ | ✅ |
 | get frontmatter and mutated scope in `app` router | ❌ | ✅ |
@@ -120,7 +116,7 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 - Starting in 3.1.0, imports in remote MDX can use an application-supplied registry in both the App Router and the Pages Router.
 
 > [!IMPORTANT]
-> The standard RSC compiler uses native imports, so the target must be loadable by the server runtime. With [module resolution](#module-resolution) enabled, the application can supply bundled JSX, TypeScript modules and assets. RSC can also prepare reusable MDX directly from source strings.
+> The standard RSC compiler uses native imports, so the target must be loadable by the server runtime. With [module resolution](#module-resolution-feature-mrf) enabled, the application can supply bundled JSX, TypeScript modules and assets. Reusable MDX documents can also be supplied as source strings with [SCF](#source-composition-feature-scf).
 
 ## Installation
 
@@ -135,16 +131,9 @@ npm install next-mdx-remote-client
 - [Migrate from `next-mdx-remote`](docs/migration_guide_nmr_to_nmrc.md)
 - [Upgrade `next-mdx-remote-client` from v1 or v2 to v3](docs/migration_guide_v1_v2_to_v3.md)
 
-## Module Resolution
+## Module Resolution Feature (MRF)
 
-Starting in 3.1.0, opt in to resolving imports in remote MDX by supplying modules from your application. The registry contains preloaded namespaces for npm packages, local modules, assets, and precompiled or evaluated MDX modules.
-
-Module resolution is supported in both RSC and CSR:
-
-- **RSC:** set `enableModuleResolution: true` and supply `modules` in the options of `evaluate` or `MDXRemote`. Unregistered modules fall back to native imports by default.
-- **CSR:** set `enableModuleResolution: true` when calling `serialize` and supply `modules` when executing or rendering the compiled MDX. Module resolution is registry-only.
-
-### Example-1: import a module
+Starting in 3.1.0, remote MDX can import npm packages, local modules, components and assets from your application. Enable the feature and register the modules under the names that the MDX uses.
 
 ```mdx
 import { format } from "date-fns";
@@ -152,60 +141,191 @@ import { format } from "date-fns";
 Today is {format(new Date(), "yyyy-MM-dd")}.
 ```
 
-Pass the MDX above as `source` in a Server Component.
+**In the `app` router**, pass the registry in the options:
 
 ```tsx
 import * as DateFns from "date-fns";
 import { MDXRemote } from "next-mdx-remote-client/rsc";
 
 export function Article({ source }: { source: string }) {
-  return <MDXRemote source={source} options={{ enableModuleResolution: true, modules: { "date-fns": DateFns } }} />;
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        enableModuleResolution: true,
+        modules: { "date-fns": DateFns },
+      }}
+    />
+  );
 }
 ```
 
-Start with the **[module resolution feature guide](docs/module-resolution.md)** for setup and usage with the existing entry points. For Webpack, see the [bundler supplement](docs/module-resolution-webpack.md).
+**In the `pages` router**, enable the feature in `serialize` and pass the registry to the client component:
 
-## Source Composition
+```tsx
+import * as DateFns from "date-fns";
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
 
-The Source Composition Feature (SCF) is available in RSC. Set `enableSourceComposition: true` and supply raw MDX strings through `sources`. SCF is independent of MRF; enable both when you also need preloaded module namespaces.
+// keep the registry outside the component, so its reference stays stable
+const modules = { "date-fns": DateFns };
 
-Suppose `article.mdx` imports a reusable MDX partial:
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return (
+    <MDXClient
+      {...mdxSource}
+      modules={modules}
+    />
+  );
+}
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({
+    source,
+    options: { enableModuleResolution: true },
+  });
+
+  return { props: { mdxSource } };
+}
+```
+
+An import that is not registered falls back to a native import on the server in the `app` router, and is an error in the `pages` router.
+
+See the **[module resolution guide](docs/module-resolution.md)** for relative imports, automatic file discovery and reusable MDX documents, and the [bundler supplement](docs/module-resolution-webpack.md) for Webpack.
+
+## Source Composition Feature (SCF)
+
+Starting in 3.1.0, an MDX document can import other MDX documents that you supply as raw strings. Enable the feature and register each document in `sources` under its URL.
 
 ```mdx
-import Intro from "../partials/intro.mdx";
+import Note from "./note.mdx";
 
 # My Article
 
-<Intro />
-
-This is the main content of the article.
+<Note />
 ```
+
+`baseUrl` is the URL of the article. The relative import `./note.mdx` is resolved against it, and the result must match a key in `sources`. The URLs are only identifiers; nothing is fetched.
+
+**In the `app` router**, pass the sources in the options:
 
 ```tsx
 import { MDXRemote } from "next-mdx-remote-client/rsc";
 
-const baseUrl = "https://example.com/content/articles/article.mdx";
-const sources = {
-  [new URL("../partials/intro.mdx", baseUrl).href]: "Welcome to my article!",
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        enableSourceComposition: true,
+        sources: {
+          "https://example.com/note.mdx": "This is a **reusable note**.",
+        },
+        mdxOptions: {
+          baseUrl: "https://example.com/article.mdx",
+        },
+      }}
+    />
+  );
+}
+```
+
+**In the `pages` router**, pass the same options to `serialize`. The client component needs nothing extra:
+
+```tsx
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return <MDXClient {...mdxSource} />;
+}
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({
+    source,
+    options: {
+      enableSourceComposition: true,
+      sources: {
+        "https://example.com/note.mdx": "This is a **reusable note**.",
+      },
+      mdxOptions: {
+        baseUrl: "https://example.com/article.mdx",
+      },
+    },
+  });
+
+  return { props: { mdxSource } };
+}
+```
+
+SCF does not require MRF. Enable both if your documents also import packages or components from `modules`.
+
+With `enableComposedAst: true`, remark and rehype plugins can also analyze the article together with its partials, for example to build a single table of contents.
+
+See the **[source composition guide](docs/source-composition.md)** for nested documents, automatic file discovery, Composed AST (CAST) and the Pages Router.
+
+## Source Instance Composition Feature (SICF)
+
+SICF is an alternative to SCF for articles that use the same document more than once.
+
+```mdx
+import Note from "./note.mdx";
+
+# My Article
+
+<Note />
+
+<Note />
+```
+
+Suppose `note.mdx` contains the heading `## Usage`. SCF compiles the note once and shares it, so both headings get the same ID. **The advantage of SICF over SCF is that it compiles each `<Note />` separately, so a plugin can find out which `<Note />` a heading belongs to.**
+
+`getSourceZone` provides this information. The `prefix` option of [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) can use it to give each heading a different ID:
+
+```tsx
+import { MDXRemote, getSourceZone } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const zone = getSourceZone(node);
+    return zone ? `${zone.occurrenceId}-` : "";
+  },
 };
 
 export function Article({ source }: { source: string }) {
   return (
     <MDXRemote
       source={source}
-      options={{ enableSourceComposition: true, sources, mdxOptions: { baseUrl } }}
+      options={{
+        enableSourceInstanceComposition: true,
+        sources: {
+          "https://example.com/note.mdx": "## Usage\n\nThis is a **reusable note**.",
+        },
+        mdxOptions: {
+          baseUrl: "https://example.com/article.mdx",
+          rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
+        },
+      }}
     />
   );
 }
 ```
 
-SCF prepares statically reached raw documents once per evaluation. With SCF enabled, optional **Composed AST (CAST)** processing can collect static content metadata across those documents without changing their executable ASTs. See the **[source composition feature guide](docs/source-composition.md)** for raw sources, combined MRF/SCF usage, and composed AST analysis.
+| | `zone.occurrenceId` | Heading ID with SICF | Heading ID with SCF |
+| --- | --- | --- | --- |
+| First `<Note />` | `note` | `note-usage` | `usage` |
+| Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
 
-## Source Instance Composition
+**In the `pages` router**, pass the same options to `serialize`, and import `getSourceZone` from `next-mdx-remote-client/serialize`.
 
-Use `enableSourceInstanceComposition: true` instead of `enableSourceComposition` to compile eligible static raw source occurrences independently. Ordinary remark and rehype plugins can use `getSourceZone(node)` or `getSourceZone(file)` to access the instance's source and occurrence identity. SICF and SCF are mutually exclusive. With `enableComposedAst: true`, SICF supports the same CAST plugin wrappers, and composed nodes retain their actual source occurrence zones.
+SICF and SCF cannot be enabled together. If you do not need to tell the uses apart, prefer SCF: SICF compiles more and, in the `pages` router, sends a larger payload.
 
-See the **[source instance composition feature guide](docs/source-instance-composition.md)** for the SCF–SICF comparison, semantics, limits and a zone-aware heading ID example.
+See the **[source instance composition guide](docs/source-instance-composition.md)** for a detailed comparison with SCF, nested documents, Composed AST (CAST) and limits.
 
 ## Initial Security Concerns
 
@@ -536,7 +656,7 @@ type EvaluateResult<TFrontmatter, TScope> = {
 };
 ```
 
-On success, `mod.default` is the compiled MDX component. Use `content` as a ready-to-render element, or render the component from `mod.default` to pass your own props. The result includes `mod.default` with or without a module registry.
+On success, `mod.default` is the compiled MDX component. Use `content` as a ready-to-render element, or render the component from `mod.default` to pass your own props. The result includes `mod.default` with or without a module registry. It is not enumerable, so `{ ...mod }` copies only the named exports.
 
 The `evaluate` has **internal error handling mechanism** as much as it can, in order to do so, it returns an **`error`** object if it is catched.
 
@@ -623,7 +743,7 @@ type EvaluateOptions<TScope> = {
 };
 ```
 
-Set `enableModuleResolution: true` to opt in to [module resolution](#module-resolution) and `enableSourceComposition: true` to opt in to [source composition](#source-composition). Use `enableSourceInstanceComposition: true` for [SICF](#source-instance-composition) instead of SCF. All four feature flags default to `false`. Omitted and empty registries are equivalent when the corresponding feature is enabled. CAST requires SCF or SICF and an effective wrapped remark or rehype plugin. Registry presence alone does not enable a feature.
+The four `enable...` options are `false` by default. Supplying `modules` or `sources` alone does not enable a feature.
 
 #### `mdxOptions`
 
@@ -668,7 +788,7 @@ For more information see [the MDX documentation](https://github.com/mdx-js/mdx/b
 
 #### `enableModuleResolution`
 
-It is a **boolean** option that enables MRF. By default it is **false**.
+It is a **boolean** option that enables the [Module Resolution Feature](#module-resolution-feature-mrf), so that MDX can import the modules registered in `modules`. By default it is **false**.
 
 #### `modules`
 
@@ -687,11 +807,11 @@ See the [module resolution feature guide](docs/module-resolution.md).
 
 #### `enableSourceComposition`
 
-It is a **boolean** option that enables SCF in RSC. By default it is **false**.
+It is a **boolean** option that enables the [Source Composition Feature](#source-composition-feature-scf), so that MDX can import the raw MDX documents registered in `sources`. By default it is **false**.
 
 #### `enableSourceInstanceComposition`
 
-Enables independent static raw source instances in RSC, with Composition Zones accessible through `getSourceZone`. Defaults to `false`. It is mutually exclusive with SCF. See the [SICF guide](docs/source-instance-composition.md).
+It is a **boolean** option that enables the [Source Instance Composition Feature](#source-instance-composition-feature-sicf), which compiles each use of a document in `sources` separately. By default it is **false**. It cannot be enabled together with `enableSourceComposition`.
 
 #### `sources`
 
@@ -711,11 +831,9 @@ The same specifier cannot appear in both `modules` and `sources`.
 
 #### `enableComposedAst`
 
-It is a **boolean** option that enables CAST within SCF. By default it is **false**. Use `operateInComposedAst(plugin)` to run a remark or rehype plugin in ordinary and composed trees, or `operateOnlyInComposedAst(plugin)` to run it only in the composed analysis tree. `getSourceId(node)` exposes the source identity during effective CAST processing. Root-origin nodes have no source identity. Without enabled wrapped registrations, the engine is not loaded.
+It is a **boolean** option that lets remark and rehype plugins analyze the article together with its imported documents, for example to build a single table of contents. By default it is **false**. It requires SCF or SICF.
 
-CAST executes same-type remark and rehype transformers without a Unified processor. Each stage uses its own final ordinary AST snapshots and is activated independently. If both are active, composed remark runs before composed rehype, forwarding the resulting VFile (not the tree). Wrapped plugins must be processor-independent in the composed phase; settings and Unified registration merging apply only to ordinary compilation.
-
-See the [source composition feature guide](docs/source-composition.md#composed-ast-cast).
+Wrap the plugins with `operateInComposedAst` or `operateOnlyInComposedAst`. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast).
 
 #### `nativeModuleImportFallback`
 
@@ -729,7 +847,7 @@ const options: EvaluateOptions = {
 };
 ```
 
-This option is effective when MRF is enabled and `disableImports` is not enabled. SCF and SICF without MRF use normal native imports for unregistered external specifiers even if this option is set to `false`. Registered modules and prepared sources are authoritative.
+It has an effect only when MRF is enabled and `disableImports` is not. With SCF or SICF alone, unregistered imports use native imports regardless of this option.
 
 For native imports in production, especially Next.js standalone output, the application must deploy the required files and dependencies and use a valid runtime document URL. See [native imports in production](docs/module-resolution.md#native-imports-in-production) for registry-based alternatives, file tracing and `baseUrl` examples.
 
@@ -1353,6 +1471,10 @@ All options are optional.
 type SerializeOptions<TScope> = {
   mdxOptions?: SerializeMdxOptions;
   enableModuleResolution?: boolean;
+  enableSourceComposition?: boolean;
+  enableSourceInstanceComposition?: boolean;
+  sources?: Sources;
+  enableComposedAst?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   parseFrontmatter?: boolean;
@@ -1361,7 +1483,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Set `enableModuleResolution: true` to compile registry lookups. Supply `modules` when running the compiled MDX. Serialization shares the `disableExports`, `disableImports`, `parseFrontmatter`, `scope`, and `vfileDataIntoScope` options with [evaluate](#the-evaluate-options-evaluateoptions).
+Serialization shares the `disableExports`, `disableImports`, `parseFrontmatter`, `scope`, and `vfileDataIntoScope` options with [evaluate](#the-evaluate-options-evaluateoptions).
 
 #### `mdxOptions`
 
@@ -1398,9 +1520,7 @@ When using relative imports in MDX, **`baseUrl`** should represent the location 
 
 #### `enableModuleResolution`
 
-It is a **boolean** option that enables module resolution when compiling MDX for client-side execution.
-
-By default it is **false**.
+It is a **boolean** option that enables the [Module Resolution Feature](#module-resolution-feature-mrf). By default it is **false**.
 
 ```typescript
 const options: SerializeOptions = {
@@ -1408,11 +1528,29 @@ const options: SerializeOptions = {
 };
 ```
 
-The module registry itself is not passed to `serialize` or included in the serialized result. Instead, supply `modules` directly to `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy`.
+`serialize` does not take `modules`. Pass the registry to `hydrate`, `hydrateLazy`, `MDXClient`, or `MDXClientLazy` instead. An import that is not registered is an error; there is no native import in the browser.
 
-Unlike RSC, CSR uses registry-only module resolution without native module import fallback.
+#### `enableSourceComposition`, `enableSourceInstanceComposition` and `sources`
 
-See the [module resolution tutorial](docs/module-resolution.md) for more details.
+They enable [SCF](#source-composition-feature-scf) or [SICF](#source-instance-composition-feature-sicf) and work as in the [evaluate options](#enablesourcecomposition). The imported documents are compiled on the server and included in the result, so the client side needs nothing extra.
+
+```typescript
+const options: SerializeOptions = {
+  enableSourceComposition: true,
+  sources: {
+    "https://example.com/content/Intro.mdx": introSource,
+  },
+  mdxOptions: { baseUrl: "https://example.com/content/Article.mdx" },
+};
+```
+
+An import that is not in `sources` is an error, unless MRF is also enabled and the module is in `modules`.
+
+#### `enableComposedAst`
+
+It is a **boolean** option that lets remark and rehype plugins analyze the article together with its imported documents, for example to build a single table of contents. By default it is **false**. It requires SCF or SICF.
+
+Wrap the plugins with `operateInComposedAst` or `operateOnlyInComposedAst`, imported from `next-mdx-remote-client/serialize`. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast).
 
 > [!WARNING]
 > Here I need to mention about the `scope` option again for the `serialize`.\
@@ -1454,7 +1592,7 @@ type HydrateProps = {
 };
 ```
 
-The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize. SCF and native module import fallback are available only in RSC. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
+The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize; otherwise leave it out. Documents composed with SCF or SICF are already part of `compiledSource`. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
 
 The prop `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
@@ -1556,7 +1694,7 @@ type MDXClientProps = {
 };
 ```
 
-The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize. SCF and native module import fallback are available only in RSC. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
+The `modules` prop is an optional module registry containing preloaded module namespaces. It is used with MDX compiled using `enableModuleResolution: true` during serialize; otherwise leave it out. Documents composed with SCF or SICF are already part of `compiledSource`. For `MDXClient` and `MDXClientLazy`, keep the `modules` reference stable across renders to avoid unnecessary MDX re-execution. See the [module resolution tutorial](docs/module-resolution.md) for more details.
 
 The prop `disableParentContext` is a feature of **`@mdx-js/mdx`**. If it is `true`, the mdx components provided by parent `MDXProvider`s are going to be disregarded.
 
@@ -1644,7 +1782,7 @@ The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when 
 
 These APIs were originally introduced to explore asynchronous MDX execution and module imports in the browser.
 
-With the introduction of [module resolution](#module-resolution), registry-backed imports can now be handled synchronously using `hydrate`, `hydrateLazy`, `MDXClient`, and `MDXClientLazy`.
+With the introduction of [module resolution](#module-resolution-feature-mrf), registry-backed imports can now be handled synchronously using `hydrate`, `hydrateLazy`, `MDXClient`, and `MDXClientLazy`.
 
 Asynchronous module loading and user-authored top-level `await` in CSR are separate concerns and may be explored in future versions.
 
@@ -1821,23 +1959,16 @@ In addition, the package exports the types from `mdx/types` so that developers d
 - `MDXProps`
 - `MDXModule`
 
-The package also provides the `Modules` type for module resolution:
+The package also provides the `Modules` type for `modules`, and the `Sources` type for `sources`:
 
 ```typescript
-import type { Modules } from "next-mdx-remote-client/rsc";
-```
+// app router
+import type { Modules, Sources } from "next-mdx-remote-client/rsc";
 
-Both RSC and CSR use the namespace-only `Modules` type. Raw MDX source strings use the RSC-only `Sources` type:
-
-```typescript
-import type { Sources } from "next-mdx-remote-client/rsc";
-```
-
-```typescript
+// pages router
 import type { Modules } from "next-mdx-remote-client/csr";
+import type { Sources } from "next-mdx-remote-client/serialize";
 ```
-
-SCF and CAST are RSC-only; the CSR API remains unchanged.
 
 ## Compatibility
 
@@ -1893,7 +2024,7 @@ import remarkMdxRemoveExpressions from "remark-mdx-remove-expressions";
 
 Allowing **`import` declarations** and **`export` declarations** inside MDX can introduce serious risks if the content is not strictly controlled. **`next-mdx-remote-client`** provides options to disable ESM blocks (`mdxjsEsm`) for this reason.
 
-Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution) enabled and `disableImports: true`, NMRC resolves surviving lookups through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
+Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution-feature-mrf) enabled and `disableImports: true`, NMRC resolves surviving lookups through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
 
 ### Runtime Evaluation (`eval` / `new Function`)
 

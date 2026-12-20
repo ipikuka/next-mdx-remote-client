@@ -121,11 +121,12 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR31A   | SCF in `serialize`, bundled program                                            | Complete                                       |
 | MR31B   | CAST for SCF in `serialize`                                                    | Complete                                       |
 | MR31C   | SICF in `serialize`, with CAST                                                 | Complete                                       |
-| MR31D   | Public guides and Next.js Pages Router audit                                   | Complete; README open                          |
+| MR31D   | Public guides and Next.js Pages Router audit                                   | Complete; README done in MR35                  |
 | MR31E   | [Upgrade gates against published 3.0.0](MR31E-UPGRADE-GATES.md)                | Complete; break fixed in MR33                  |
 | MR32    | Clear errors for imports missing from `sources`                                | Complete                                       |
 | MR33    | Non-enumerable `mod.default`                                                   | Complete                                       |
-| MR34    | Feature abbreviations in source file names                                     | Implemented; in review                         |
+| MR34    | Feature abbreviations in source file names                                     | Complete                                       |
+| MR35    | README update for MRF, SCF and SICF                                            | Done; in review                                |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
