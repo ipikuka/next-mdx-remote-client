@@ -319,7 +319,16 @@ SICF preserves the SCF source-key/base-URL rules, raw registry format policy, in
 
 The [SCF raw-source discovery examples](source-composition.md#discover-reusable-sources-automatically) also apply to SICF: use the same raw `sources` registry and enable `enableSourceInstanceComposition` instead of `enableSourceComposition`.
 
-The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary zones without CAST and static occurrence semantics were additionally checked through Node SSR. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) verified the expected successful and failed standalone imports under both bundlers, with and without explicit file tracing includes. Deployment files and runtime-relative URLs remain application responsibilities. SICF performance measurements are still deferred.
+The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary zones without CAST and static occurrence semantics were additionally checked through Node SSR. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) verified the expected successful and failed standalone imports under both bundlers, with and without explicit file tracing includes. Deployment files and runtime-relative URLs remain application responsibilities.
+
+### Compilation cost
+
+SICF compiles the article plus every zoned occurrence. SCF compiles the article plus every distinct document. The difference therefore depends on how often the same document is repeated:
+
+- **Each document used once:** both compile the same number of documents. SICF was 4–16% slower.
+- **The same document repeated:** each extra use of a document of about 2 KB added about 4 ms with SICF and almost nothing with SCF. With ten uses, SICF took about 9 times as long as SCF.
+
+These are medians of `evaluate` without CAST, measured with beta.7 on one Intel laptop with Node.js 24. Treat them as relative guidance, because the actual times depend on your documents, plugins and server.
 
 ## Limits and compatibility
 
