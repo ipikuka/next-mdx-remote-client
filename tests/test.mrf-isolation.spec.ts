@@ -203,7 +203,10 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
     const files = walkImports(entry, false);
     for (const file of files) {
       expect(file.replaceAll("\\", "/")).not.toMatch(
-        /\/source-composition\/|\/evaluate-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/,
+        // "/serialize" exports the lightweight CAST wrappers and source accessor.
+        entry === "dist/csr/serialize.js"
+          ? /\/source-composition\/(?!(?:operate-in-composed-ast|source-id)\.js$)|-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/
+          : /\/source-composition\/|\/evaluate-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/,
       );
     }
   }

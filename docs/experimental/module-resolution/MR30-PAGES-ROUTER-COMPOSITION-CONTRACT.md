@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) is implemented and awaits review.** MR31B–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A (SCF) is accepted; MR31B (CAST for SCF) is implemented and awaits review.** MR31C–E each need separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 
@@ -216,19 +216,20 @@ SICF payload grows with each repeated use. The guide should recommend SCF unless
 - RSC evaluators and `prepareRawMdxModules` are not refactored. The new serializers duplicate the orchestration they need and reuse the neutral compiler, planning and CAST modules.
 - No change to `src/csr/hydrate*`, `MDXClient*`, `src/lib/run.ts` or `src/lib/function-cache.ts`. If implementation shows that one is needed, stop and bring it back for a decision.
 - No new dependency.
-- `tests/test.mrf-isolation.spec.ts` currently forbids any `source-composition` file in the `/serialize` graph. MR31B must narrow that 3.1.0 test to the engines, because `/serialize` will export the wrappers. The 3.0.0 tests stay untouched.
+- `tests/test.mrf-isolation.spec.ts` forbids the composition engines in the `/serialize` graph. It allows the wrapper and source accessor files, because `/serialize` exports them.
+- `tests/test.core.spec.ts`, inherited from 3.0.0, lists the exact exports of every entry point. MR31B added the three new `/serialize` exports to that list, as earlier stages did for `/rsc`. This is the only change to an inherited test in this work.
 
 ## 8. Acceptance gates
 
 ### Cost for developers who enable nothing
 
-| Gate | Requirement                                                                                                                             |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| U1   | `serialize` JSON and rendered HTML identical to published 3.0.0 across a fixture set, except the accepted `mod` change                  |
-| U2   | `serialize`, `hydrate` and `evaluate` medians within 3% of 3.0.0 in interleaved runs; investigate anything above                        |
-| U3   | Emitted `/csr` JavaScript unchanged by this work                                                                                        |
-| U4   | Isolation tests prove that no composition engine or compose package is loaded with features off, or by a feature that does not need it  |
-| U5   | Tests, fixtures and snapshots inherited from 3.0.0 not modified further; code typed against 3.0.0 still compiles, including on React 18 |
+| Gate | Requirement                                                                                                                                                                            |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U1   | `serialize` JSON and rendered HTML identical to published 3.0.0 across a fixture set, except the accepted `mod` change                                                                 |
+| U2   | `serialize`, `hydrate` and `evaluate` medians within 3% of 3.0.0 in interleaved runs; investigate anything above                                                                       |
+| U3   | Emitted `/csr` JavaScript unchanged by this work                                                                                                                                       |
+| U4   | Isolation tests prove that no composition engine or compose package is loaded with features off, or by a feature that does not need it                                                 |
+| U5   | Tests, fixtures and snapshots inherited from 3.0.0 not modified further, except the export list in `test.core.spec.ts`; code typed against 3.0.0 still compiles, including on React 18 |
 
 ### Feature behavior
 

@@ -9,10 +9,17 @@ import type { CompileMdxOptions } from "../lib/types.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { compile } from "../lib/compile.js";
+import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
 export type { SerializeResult, SerializeProps, SerializeOptions, Sources };
+
+export {
+  operateInComposedAst,
+  operateOnlyInComposedAst,
+} from "../lib/source-composition/operate-in-composed-ast.js";
+export { getSourceId } from "../lib/source-composition/source-id.js";
 
 /**
  * compiles the MDX source.
@@ -32,14 +39,34 @@ export async function serialize<
       await import("./serialize-with-source-composition.js");
     return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options });
   }
-  if (options.sources !== undefined) {
+  try {
+    if (options.sources !== undefined) {
+      throw new Error(
+        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
+      );
+    }
+    if (options.enableComposedAst === true) {
+      throw new Error(
+        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled.',
+      );
+    }
+    // Disabled registrations must still be unwrapped before ordinary compilation.
+    const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
+    const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
+    if (remark || rehype) {
+      options = {
+        ...options,
+        mdxOptions: {
+          ...options.mdxOptions,
+          ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+          ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+        },
+      };
+    }
+  } catch (error: unknown) {
     const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
     return {
-      error: serializeError(
-        new Error(
-          '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled.',
-        ),
-      ) as Error,
+      error: serializeError(error) as Error,
       frontmatter,
       scope: options.scope ?? ({} as TScope),
     };

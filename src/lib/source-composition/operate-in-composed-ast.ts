@@ -39,7 +39,7 @@ function wrap<P extends Attacher>(
   }
   function marker(): never {
     throw new Error(
-      "[composed ast in mdx] Configure CAST wrappers in RSC remarkPlugins or rehypePlugins.",
+      "[composed ast in mdx] Configure CAST wrappers in remarkPlugins or rehypePlugins.",
     );
   }
   (registrations ??= new WeakMap()).set(marker, { plugin, onlyComposed });

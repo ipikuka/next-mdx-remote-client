@@ -120,8 +120,8 @@ See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for historica
 
 ## 8. Composition in `serialize` and `hydrate`
 
-The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. SCF is implemented (MR31A). CAST (MR31B) and SICF (MR31C) are accepted but not implemented, so they remain RSC-only.
+The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF and CAST to the Pages Router flow. SCF (MR31A) and CAST for SCF (MR31B) are implemented. SICF (MR31C) is accepted but not implemented, so it remains RSC-only.
 
-`serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. The contract is authoritative for the details.
+`serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. For names that CAST adds or changes, children keep the value from before CAST. `/serialize` exports the same `operateInComposedAst`, `operateOnlyInComposedAst` and `getSourceId` as `/rsc`. The contract is authoritative for the details.
 
 The contract also records the maintainer's policy for all opt-in features: developers who enable nothing can upgrade from stable 3.0.0 to 3.1.0 without code changes and with nearly the same performance, except for code that uses the whole `mod` object.

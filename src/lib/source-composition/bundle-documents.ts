@@ -15,11 +15,13 @@ export type BundleOptions = {
   useModules: boolean;
   /** Scope has its own "frontmatter" value, which takes precedence in every document. */
   inheritFrontmatter: boolean;
+  /** Names changed by CAST, with the earlier values that raw sources keep. */
+  shadowedScope: readonly (readonly [name: string, value: unknown])[];
 };
 
 // The program runs inside the root function, where scope names are parameters. The runner
 // keeps its own names private and reads globals that a scope name could otherwise shadow.
-const RUNNER = String.raw`((host, registry, sources, root) => {
+const RUNNER = String.raw`((host, registry, sources, shadowed, root) => {
   const { Error, JSON, Map, Object, URL } = globalThis;
   const namespaces = new Map();
   const moduleResolution = {
@@ -47,8 +49,9 @@ const RUNNER = String.raw`((host, registry, sources, root) => {
     }
     throw new Error("[source composition in mdx] The specifier " + JSON.stringify(key) + " cannot be defined in both \"modules\" and \"sources\".");
   }
+  const earlier = shadowed.map((value) => value && JSON.parse(value));
   for (const [key, run, frontmatter] of sources) {
-    namespaces.set(key, run({ ...host, moduleResolution }, JSON.parse(frontmatter)));
+    namespaces.set(key, run({ ...host, moduleResolution }, ...earlier, JSON.parse(frontmatter)));
   }
   return root({ ...host, moduleResolution });
 })`;
@@ -72,16 +75,26 @@ const NO_MODULES = `{
 export function bundleDocuments(
   root: string,
   sources: readonly CompiledDocument[],
-  { useModules, inheritFrontmatter }: BundleOptions,
+  { useModules, inheritFrontmatter, shadowedScope }: BundleOptions,
 ): string {
-  const parameters = inheritFrontmatter ? "runMdxOptions" : "runMdxOptions, frontmatter";
+  const earlier = inheritFrontmatter
+    ? shadowedScope
+    : shadowedScope.filter(([name]) => name !== "frontmatter");
+  const parameters = ["runMdxOptions", ...earlier.map(([name]) => name)];
+  // Without the last parameter, sources read the "frontmatter" of the scope.
+  if (!inheritFrontmatter) parameters.push("frontmatter");
   const entries = sources.map(
     ({ key, compiledSource, frontmatter }) =>
-      `[${JSON.stringify(key)}, function (${parameters}) {\n${compiledSource}\n}, ${JSON.stringify(JSON.stringify(frontmatter))}]`,
+      `[${JSON.stringify(key)}, function (${parameters.join(", ")}) {\n${compiledSource}\n}, ${JSON.stringify(JSON.stringify(frontmatter))}]`,
   );
 
+  const shadowed = earlier.map(([, value]) => {
+    const json = JSON.stringify(value) as string | undefined;
+    return json === undefined ? "void 0" : JSON.stringify(json);
+  });
+
   return `"use strict";
-return ${RUNNER}(arguments[0], ${useModules ? MODULES : NO_MODULES}, [${entries.join(", ")}], function (runMdxOptions) {
+return ${RUNNER}(arguments[0], ${useModules ? MODULES : NO_MODULES}, [${entries.join(", ")}], [${shadowed.join(", ")}], function (runMdxOptions) {
 ${root}
 });`;
 }

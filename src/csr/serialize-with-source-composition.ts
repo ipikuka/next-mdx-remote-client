@@ -14,11 +14,13 @@ import {
   bundleDocuments,
   type CompiledDocument,
 } from "../lib/source-composition/bundle-documents.js";
+import type { Composition } from "../lib/source-composition/composed-ast.js";
+import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
 
-/** Compiles the root and its reached raw sources into one program. */
+/** Compiles the root and its reached raw sources into one program, with optional CAST. */
 export async function serializeWithSourceComposition<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
@@ -29,7 +31,6 @@ export async function serializeWithSourceComposition<
   SerializeResult<TFrontmatter, TScope>
 > {
   const {
-    mdxOptions = {},
     disableExports,
     disableImports,
     parseFrontmatter,
@@ -38,6 +39,8 @@ export async function serializeWithSourceComposition<
     vfileDataIntoScope,
   } = options;
 
+  let mdxOptions = options.mdxOptions ?? {};
+  let composition: Composition | undefined;
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
 
   const useModules = options.enableModuleResolution === true;
@@ -49,12 +52,14 @@ export async function serializeWithSourceComposition<
     file: VFile,
     baseUrl: typeof rootBase,
     active: readonly string[],
-    isRoot: boolean,
+    sourceKey?: string,
   ): Promise<string> {
+    const isRoot = sourceKey === undefined;
     const { compiledSource, staticDependencies } = await compile(file, {
       mdxOptions: { ...mdxOptions, baseUrl, providerImportSource: "#" },
       disableExports: isRoot ? disableExports : undefined,
       disableImports: isRoot ? disableImports : undefined,
+      observers: composition?.observe(file, baseUrl, isRoot, sourceKey),
     });
 
     if (isRoot && vfileDataIntoScope)
@@ -108,7 +113,7 @@ export async function serializeWithSourceComposition<
       // Bare/alias keys have no document URL; use the configured root base.
       isUrl ? key : rootBase,
       [...active, key],
-      false,
+      key,
     );
     compiled.add(key);
     documents.push({ key, compiledSource, frontmatter: child.frontmatter });
@@ -119,15 +124,39 @@ export async function serializeWithSourceComposition<
       throw new TypeError("[source composition in mdx] Expected a registry of raw MDX sources");
     }
 
+    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, options.enableComposedAst);
+    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, options.enableComposedAst);
+    if (remark || rehype) {
+      mdxOptions = {
+        ...mdxOptions,
+        ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+        ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+      };
+      if (remark?.composed || rehype?.composed) {
+        const { createComposition } = await import("../lib/source-composition/composed-ast.js");
+        composition = await createComposition(remark?.composed, rehype?.composed);
+      }
+    }
+
     const active = rootBase && URL.canParse(rootBase) ? [new URL(rootBase).href] : [];
-    const compiledRoot = await compileDocument(vfile, rootBase, active, true);
+    const compiledRoot = await compileDocument(vfile, rootBase, active);
+
+    // Children keep the values from before CAST, as they do in RSC.
+    const ordinaryScope: Record<string, unknown> = { ...scope };
+    await composition?.finish(vfile, scope, vfileDataIntoScope);
+
+    // A document without module lookups needs no runner.
+    const needsRunner = compiledRoot.includes(".moduleResolution");
+    if (needsRunner) assertRuntimeScope(scope);
 
     return {
-      // A document without module lookups needs no runner.
-      compiledSource: compiledRoot.includes(".moduleResolution")
+      compiledSource: needsRunner
         ? bundleDocuments(compiledRoot, documents, {
             useModules,
-            inheritFrontmatter: Object.hasOwn(scope, "frontmatter"),
+            inheritFrontmatter: Object.hasOwn(ordinaryScope, "frontmatter"),
+            shadowedScope: Object.keys(scope)
+              .filter((name) => !Object.is(scope[name], ordinaryScope[name]))
+              .map((name) => [name, ordinaryScope[name]]),
           })
         : compiledRoot,
       frontmatter,

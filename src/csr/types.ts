@@ -41,6 +41,8 @@ export type SerializeOptions<TScope extends Record<string, unknown> = Record<str
     enableSourceComposition?: boolean;
     /** Raw MDX source registry. Requires enableSourceComposition. */
     sources?: Sources;
+    /** Enables static composed AST processing within SCF. Defaults to false. */
+    enableComposedAst?: boolean;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */

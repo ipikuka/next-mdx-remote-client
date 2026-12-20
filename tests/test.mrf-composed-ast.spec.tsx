@@ -284,9 +284,7 @@ describe("composed remark plugin configuration", () => {
     expectTypeOf<Parameters<typeof operateInComposedAst>["length"]>().toEqualTypeOf<1>();
     expectTypeOf<Parameters<typeof operateOnlyInComposedAst>["length"]>().toEqualTypeOf<1>();
     const serialized = await serialize({ source: "# title", options });
-    expect("error" in serialized && serialized.error?.message).toContain(
-      "Configure CAST wrappers in RSC remarkPlugins",
-    );
+    expect("error" in serialized && serialized.error?.message).toBe(message);
     const unsupported = await evaluate({
       source: "# title",
       options: {
@@ -295,9 +293,7 @@ describe("composed remark plugin configuration", () => {
         mdxOptions: { recmaPlugins: [wrapped] },
       },
     });
-    expect(unsupported.error?.message).toContain(
-      "Configure CAST wrappers in RSC remarkPlugins",
-    );
+    expect(unsupported.error?.message).toContain("Configure CAST wrappers in remarkPlugins");
   });
 
   it("leaves inactive evaluation byte-identical even when the flag is true", async () => {
