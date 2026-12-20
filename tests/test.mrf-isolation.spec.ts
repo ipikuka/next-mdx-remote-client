@@ -16,14 +16,13 @@ import { evaluate } from "../src/rsc/index.js";
 const calls = vi.hoisted(() => ({ compilerLoads: 0, resolvers: 0 }));
 const dist = resolve("dist");
 
-vi.mock("../src/lib/module-resolution/compile-with-module-resolution.js", async (original) => {
+vi.mock("../src/lib/mrf/compile-with-mrf.js", async (original) => {
   calls.compilerLoads++;
   return original();
 });
 
-vi.mock("../src/lib/module-resolution/module-registry.js", async (original) => {
-  const module =
-    await original<typeof import("../src/lib/module-resolution/module-registry.js")>();
+vi.mock("../src/lib/mrf/module-registry.js", async (original) => {
+  const module = await original<typeof import("../src/lib/mrf/module-registry.js")>();
   return {
     ...module,
     createModuleResolution(registry: Parameters<typeof module.createModuleResolution>[0]) {
@@ -170,12 +169,10 @@ function walkImports(entry: string, browser: boolean) {
 
 it("keeps compiler code, the native runner and Node builtins out of the emitted CSR graph", () => {
   const files = walkImports("dist/csr/index.js", true);
-  expect(files.some((file) => file.endsWith("/module-resolution/module-registry.js"))).toBe(
-    true,
-  );
+  expect(files.some((file) => file.endsWith("/mrf/module-registry.js"))).toBe(true);
   for (const file of files) {
     expect(file.replaceAll("\\", "/")).not.toMatch(
-      /\/dist\/(?:.*(?:compile|prepare|serialize)[^/]*\.js$|.*\/plugins\/|.*\/run-with-native-module-resolution\.js$)/,
+      /\/dist\/(?:.*(?:compile|prepare|serialize)[^/]*\.js$|.*\/plugins\/|.*\/run-with-native-fallback\.js$)/,
     );
   }
 });
@@ -185,7 +182,7 @@ it("keeps the MRF compiler and RSC-only modules behind the public async import b
     const files = walkImports(entry, false);
     expect(
       files.some((file) =>
-        /module-resolution\/plugins\/|(?:-with-module-resolution|-with-source-composition|prepare-raw-mdx-modules|run-with-native-module-resolution|\/composed-ast)\.js$/.test(
+        /mrf\/plugins\/|(?:-with-mrf|-with-scf|prepare-raw-mdx-modules|run-with-native-fallback|\/composed-ast)\.js$/.test(
           file.replaceAll("\\", "/"),
         ),
       ),
@@ -195,45 +192,45 @@ it("keeps the MRF compiler and RSC-only modules behind the public async import b
 
 it("isolates SCF and CAST implementation from MRF, CSR and serialization", () => {
   for (const entry of [
-    "dist/rsc/evaluate-with-module-resolution.js",
+    "dist/rsc/evaluate-with-mrf.js",
     "dist/csr/index.js",
     "dist/csr/serialize.js",
-    "dist/csr/serialize-with-module-resolution.js",
+    "dist/csr/serialize-with-mrf.js",
   ]) {
     const files = walkImports(entry, false);
     for (const file of files) {
       expect(file.replaceAll("\\", "/")).not.toMatch(
         // "/serialize" exports the lightweight CAST wrappers and source accessor.
         entry === "dist/csr/serialize.js"
-          ? /\/source-composition\/(?!(?:operate-in-composed-ast|source-id)\.js$)|-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/
-          : /\/source-composition\/|\/evaluate-with-source-composition\.js$|\/prepare-raw-mdx-modules\.js$/,
+          ? /\/scf\/(?!(?:operate-in-composed-ast|source-id)\.js$)|-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/
+          : /\/scf\/|\/evaluate-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/,
       );
     }
   }
   // Only the zone accessor of SICF is part of a standard or SCF serialization.
-  for (const entry of ["serialize", "serialize-with-source-composition"]) {
+  for (const entry of ["serialize", "serialize-with-scf"]) {
     for (const file of walkImports(`dist/csr/${entry}.js`, false)) {
       expect(file.replaceAll("\\", "/")).not.toMatch(
-        /\/source-instance-composition\/(?!source-zone\.js$)|-with-source-instance-composition\.js$/,
+        /\/sicf\/(?!source-zone\.js$)|-with-sicf\.js$/,
       );
     }
   }
-  const scf = walkImports("dist/rsc/evaluate-with-source-composition.js", false);
+  const scf = walkImports("dist/rsc/evaluate-with-scf.js", false);
   expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
   expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
-  expect(scf.some((file) => file.endsWith("/evaluate-with-module-resolution.js"))).toBe(false);
+  expect(scf.some((file) => file.endsWith("/evaluate-with-mrf.js"))).toBe(false);
 });
 
 it("keeps standalone composition and transformer utilities behind the CAST loading boundary", () => {
   for (const entry of [
     "dist/rsc/index.js",
-    "dist/rsc/evaluate-with-module-resolution.js",
-    "dist/rsc/evaluate-with-source-composition.js",
+    "dist/rsc/evaluate-with-mrf.js",
+    "dist/rsc/evaluate-with-scf.js",
     "dist/csr/index.js",
     "dist/csr/serialize.js",
-    "dist/csr/serialize-with-module-resolution.js",
-    "dist/csr/serialize-with-source-composition.js",
-    "dist/csr/serialize-with-source-instance-composition.js",
+    "dist/csr/serialize-with-mrf.js",
+    "dist/csr/serialize-with-scf.js",
+    "dist/csr/serialize-with-sicf.js",
   ]) {
     for (const file of walkImports(entry, false)) {
       const imports = importsFrom(readFileSync(file, "utf8"));
@@ -242,7 +239,7 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
       expect(imports, file).not.toContain("unified-ast-transform");
     }
   }
-  const engine = readFileSync(resolve(dist, "lib/source-composition/composed-ast.js"), "utf8");
+  const engine = readFileSync(resolve(dist, "lib/scf/composed-ast.js"), "utf8");
   expect(importsFrom(engine)).toContain("mdast-util-compose");
   expect(importsFrom(engine)).toContain("hast-util-compose");
   const staticImports = ts

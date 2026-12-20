@@ -4,7 +4,7 @@
  */
 
 import type { Node } from "mdast-util-compose";
-import { getSourceZone } from "../source-instance-composition/source-zone.js";
+import { getSourceZone } from "../sicf/source-zone.js";
 
 type SourceLookup = (node: Node) => string | undefined;
 

@@ -13,7 +13,7 @@ import { composeMdast, getSourceId as getMdastSourceId, type Root } from "mdast-
 import type { Plugin } from "unified-ast-transform";
 import { expect, it, vi } from "vitest";
 
-import * as identity from "../src/lib/source-composition/source-id.js";
+import * as identity from "../src/lib/scf/source-id.js";
 import { evaluate, getSourceId, operateOnlyInComposedAst } from "../src/rsc/index.js";
 
 const baseUrl = "https://content.example/root.mdx";

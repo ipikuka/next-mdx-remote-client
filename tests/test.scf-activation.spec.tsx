@@ -23,11 +23,11 @@ import {
 } from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 }));
-vi.mock("../src/rsc/evaluate-with-module-resolution.js", async (original) => {
+vi.mock("../src/rsc/evaluate-with-mrf.js", async (original) => {
   loaded.mrf++;
   return original();
 });
-vi.mock("../src/rsc/evaluate-with-source-composition.js", async (original) => {
+vi.mock("../src/rsc/evaluate-with-scf.js", async (original) => {
   loaded.scf++;
   return original();
 });
@@ -35,7 +35,7 @@ vi.mock("../src/rsc/prepare-raw-mdx-modules.js", async (original) => {
   loaded.prepare++;
   return original();
 });
-vi.mock("../src/lib/source-composition/composed-ast.js", async (original) => {
+vi.mock("../src/lib/scf/composed-ast.js", async (original) => {
   loaded.cast++;
   return original();
 });

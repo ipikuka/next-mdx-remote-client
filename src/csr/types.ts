@@ -10,7 +10,7 @@ import type {
 import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
-import type { Modules } from "../lib/module-resolution/module-registry.js";
+import type { Modules } from "../lib/mrf/module-registry.js";
 import type { MDXExports, Sources } from "../lib/types.js";
 export type { Sources } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";

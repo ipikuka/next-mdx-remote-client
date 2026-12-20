@@ -9,7 +9,7 @@ import type { CompileMdxOptions } from "../lib/types.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { compile } from "../lib/compile.js";
-import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
+import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
@@ -18,12 +18,9 @@ export type { SerializeResult, SerializeProps, SerializeOptions, Sources };
 export {
   operateInComposedAst,
   operateOnlyInComposedAst,
-} from "../lib/source-composition/operate-in-composed-ast.js";
-export { getSourceId } from "../lib/source-composition/source-id.js";
-export {
-  getSourceZone,
-  type SourceZone,
-} from "../lib/source-instance-composition/source-zone.js";
+} from "../lib/scf/operate-in-composed-ast.js";
+export { getSourceId } from "../lib/scf/source-id.js";
+export { getSourceZone, type SourceZone } from "../lib/sicf/source-zone.js";
 
 /**
  * compiles the MDX source.
@@ -40,13 +37,11 @@ export async function serialize<
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
   const { enableSourceComposition, enableSourceInstanceComposition } = options;
   if (enableSourceInstanceComposition === true && enableSourceComposition !== true) {
-    const { serializeWithSourceInstanceComposition } =
-      await import("./serialize-with-source-instance-composition.js");
+    const { serializeWithSourceInstanceComposition } = await import("./serialize-with-sicf.js");
     return serializeWithSourceInstanceComposition<TFrontmatter, TScope>({ source, options });
   }
   if (enableSourceComposition === true && enableSourceInstanceComposition !== true) {
-    const { serializeWithSourceComposition } =
-      await import("./serialize-with-source-composition.js");
+    const { serializeWithSourceComposition } = await import("./serialize-with-scf.js");
     return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options });
   }
   try {
@@ -87,8 +82,7 @@ export async function serialize<
     };
   }
   if (options.enableModuleResolution === true) {
-    const { serializeWithModuleResolution } =
-      await import("./serialize-with-module-resolution.js");
+    const { serializeWithModuleResolution } = await import("./serialize-with-mrf.js");
     return serializeWithModuleResolution<TFrontmatter, TScope>({ source, options });
   }
 

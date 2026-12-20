@@ -12,21 +12,18 @@ import { serialize, type SerializeOptions, type Sources } from "../src/csr/seria
 import { evaluate } from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ mrf: 0, scf: 0, compiler: 0 }));
-vi.mock("../src/csr/serialize-with-module-resolution.js", async (original) => {
+vi.mock("../src/csr/serialize-with-mrf.js", async (original) => {
   loaded.mrf++;
   return original();
 });
-vi.mock("../src/csr/serialize-with-source-composition.js", async (original) => {
+vi.mock("../src/csr/serialize-with-scf.js", async (original) => {
   loaded.scf++;
   return original();
 });
 const compiledKeys = vi.hoisted(() => [] as string[]);
-vi.mock("../src/lib/module-resolution/compile-with-module-resolution.js", async (original) => {
+vi.mock("../src/lib/mrf/compile-with-mrf.js", async (original) => {
   loaded.compiler++;
-  const module =
-    await original<
-      typeof import("../src/lib/module-resolution/compile-with-module-resolution.js")
-    >();
+  const module = await original<typeof import("../src/lib/mrf/compile-with-mrf.js")>();
   return {
     ...module,
     compile(...args: Parameters<typeof module.compile>) {

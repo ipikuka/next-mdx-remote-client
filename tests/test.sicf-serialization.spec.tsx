@@ -23,15 +23,15 @@ import {
 import * as rsc from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ scf: 0, sicf: 0, cast: 0, mdast: 0, hast: 0 }));
-vi.mock("../src/csr/serialize-with-source-composition.js", async (original) => {
+vi.mock("../src/csr/serialize-with-scf.js", async (original) => {
   loaded.scf++;
   return original();
 });
-vi.mock("../src/csr/serialize-with-source-instance-composition.js", async (original) => {
+vi.mock("../src/csr/serialize-with-sicf.js", async (original) => {
   loaded.sicf++;
   return original();
 });
-vi.mock("../src/lib/source-instance-composition/composed-ast.js", async (original) => {
+vi.mock("../src/lib/sicf/composed-ast.js", async (original) => {
   loaded.cast++;
   return original();
 });

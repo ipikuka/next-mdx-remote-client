@@ -7,7 +7,7 @@ import type { Literal, Node, SourceLocation } from "estree-jsx";
 import type { Root } from "hast-util-compose";
 import type { Transformer } from "unified-ast-transform";
 
-import type { ModuleCompilation } from "../compile-with-module-resolution.js";
+import type { ModuleCompilation } from "../compile-with-mrf.js";
 import { exportName, unsupported, visit } from "./mdx-module-ast.js";
 
 type StaticSource = { value: Literal["value"]; remaining: number; bindings?: string[] };

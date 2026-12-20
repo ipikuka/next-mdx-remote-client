@@ -9,8 +9,8 @@ import type {} from "mdast-util-mdx";
 import { transform, type Transformer } from "unified-ast-transform";
 import { VFile } from "vfile";
 
-import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
-import { exportName } from "../module-resolution/plugins/mdx-module-ast.js";
+import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
+import { exportName } from "../mrf/plugins/mdx-module-ast.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import { registerComposedSourceLookup, registerSourceId } from "./source-id.js";

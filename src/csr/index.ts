@@ -21,7 +21,7 @@ export type {
   MDXClientAsyncProps,
   MDXClientAsyncOptions,
 } from "./types.js";
-export type { Modules, ModuleNamespace } from "../lib/module-resolution/module-registry.js";
+export type { Modules, ModuleNamespace } from "../lib/mrf/module-registry.js";
 
 // for who needs to use them without installing the "@mdx-js/react"
 export { MDXProvider, useMDXComponents } from "@mdx-js/react";

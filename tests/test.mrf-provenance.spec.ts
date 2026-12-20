@@ -14,19 +14,15 @@ import type { Root } from "hast";
 import { VFile } from "vfile";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  compile,
-  type ModuleCompilation,
-} from "../src/lib/module-resolution/compile-with-module-resolution.js";
-import { recmaModuleProvenance } from "../src/lib/module-resolution/plugins/recma-module-provenance.js";
-import { recmaModuleResolution } from "../src/lib/module-resolution/plugins/recma-module-resolution.js";
-import { rehypeModuleProvenance } from "../src/lib/module-resolution/plugins/rehype-module-provenance.js";
+import { compile, type ModuleCompilation } from "../src/lib/mrf/compile-with-mrf.js";
+import { recmaModuleProvenance } from "../src/lib/mrf/plugins/recma-module-provenance.js";
+import { recmaModuleResolution } from "../src/lib/mrf/plugins/recma-module-resolution.js";
+import { rehypeModuleProvenance } from "../src/lib/mrf/plugins/rehype-module-provenance.js";
 import { evaluate } from "../src/rsc/evaluate.js";
 
 const walks = vi.hoisted(() => ({ count: 0 }));
-vi.mock("../src/lib/module-resolution/plugins/mdx-module-ast.js", async (original) => {
-  const module =
-    await original<typeof import("../src/lib/module-resolution/plugins/mdx-module-ast.js")>();
+vi.mock("../src/lib/mrf/plugins/mdx-module-ast.js", async (original) => {
+  const module = await original<typeof import("../src/lib/mrf/plugins/mdx-module-ast.js")>();
   return {
     ...module,
     visit(...args: Parameters<typeof module.visit>) {

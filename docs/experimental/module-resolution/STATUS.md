@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**Current milestone: MR33, non-enumerable `mod.default`, implemented and awaiting maintainer review.** The [MR31E upgrade gates](MR31E-UPGRADE-GATES.md) found that an unchanged 3.0.0 page could fail because of `mod.default`; MR33 fixes it. MR31A–D and MR32 are accepted. The README is unchanged at the maintainer's request and still describes SCF, SICF and CAST as RSC-only. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
+**Current milestone: MR34, feature abbreviations in source file names, implemented and awaiting maintainer review.** MR31A–E, MR32 and MR33 are accepted. The README is unchanged at the maintainer's request and still describes SCF, SICF and CAST as RSC-only. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -351,9 +351,9 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 
 ### Audit findings
 
-- **Medium, resolved in MR10C.1.** The generated missing-registry fallback resolved `Error` in the MDX document's lexical scope. With MRF serialization enabled, `import Error from "ui"` followed by `<Error />` failed during hydration without modules with `Cannot access 'Error' before initialization`. Using the supplied namespace succeeded. A shadowed `Error` also replaced the deferred dynamic rejection diagnostic. [Generated fallback access](../../../src/lib/module-resolution/plugins/recma-module-resolution.ts#L303)
+- **Medium, resolved in MR10C.1.** The generated missing-registry fallback resolved `Error` in the MDX document's lexical scope. With MRF serialization enabled, `import Error from "ui"` followed by `<Error />` failed during hydration without modules with `Cannot access 'Error' before initialization`. Using the supplied namespace succeeded. A shadowed `Error` also replaced the deferred dynamic rejection diagnostic. [Generated fallback access](../../../src/lib/mrf/plugins/recma-module-resolution.ts#L303)
 - **Medium, resolved in MR10C.1.** With no runtime registry, a conflicting scope entry could replace the first argument. Hydration of MRF output with `scope: { runMdxOptions: undefined }` reported `Cannot read properties of undefined (reading 'moduleResolution')` before the missing-registry diagnostic. [Runtime argument protection](../../../src/lib/run.ts#L79)
-- **Low, non-blocking.** `HydrateProps.scope` describes frontmatter parsing and the internal `PrepareProps` type has no references. The audit also found a legacy diagnostic prefix, since updated to `[module resolution]`. [HydrateProps](../../../src/csr/types.ts#L115), [PrepareProps](../../../src/lib/types.ts#L15), [registry messages](../../../src/lib/module-resolution/module-registry.ts#L14)
+- **Low, non-blocking.** `HydrateProps.scope` describes frontmatter parsing and the internal `PrepareProps` type has no references. The audit also found a legacy diagnostic prefix, since updated to `[module resolution]`. [HydrateProps](../../../src/csr/types.ts#L115), [PrepareProps](../../../src/lib/types.ts#L15), [registry messages](../../../src/lib/mrf/module-registry.ts#L14)
 - **Low, non-blocking.** Protected project instructions still refer to the retired source tree and handoff document paths. Align them with the integrated source and current documents when the maintainer updates those files. [Project instructions](../../../AGENTS.md#stable-isolation-and-engineering-rules), [Project skill](../../../.agents/skills/nmrc-module-resolution/SKILL.md)
 
 ## MR10C.1 audit findings resolution
@@ -396,7 +396,7 @@ Suggested commit `docs(experimental): turn module resolution guide into a Next.j
 - Build, TypeScript, ESLint, all five isolation checks, `git diff --check`, and 412/412 tests passed. Type and V8 coverage are 100%. Original stable test paths match beta.2.
 - Plain Node.js and Chrome with Next.js 16.5.1 Turbopack and Webpack passed the ordered fixture in development and production. Targeted CSR chunks and standard, CSR, registry-only RSC, and imports-free compiler fixtures matched published beta.2 byte for byte. The [MR13B validation report](MR13B-HYBRID-VALIDATION.md) records timings and production tracing limits.
 - The compiler now takes the effective fallback policy through its private options and passes it to the final recma plugin through compilation-local state. Six imports-free, authored import, and late import cases matched the preceding compiled JavaScript and static dependency lists byte for byte. All quality gates remained green.
-- Raw MDX graph preparation remains in RSC as [`prepare-raw-mdx-modules.ts`](../../../src/rsc/prepare-raw-mdx-modules.ts). The [native runner](../../../src/lib/module-resolution/run-with-native-module-resolution.ts) lives in the module-resolution runtime library and is reached through the opted-in RSC path. The isolation checks cover both locations.
+- Raw MDX graph preparation remains in RSC as [`prepare-raw-mdx-modules.ts`](../../../src/rsc/prepare-raw-mdx-modules.ts). The [native runner](../../../src/lib/mrf/run-with-native-fallback.ts) lives in the module-resolution runtime library and is reached through the opted-in RSC path. The isolation checks cover both locations.
 - The opt-in compiler, evaluator, and serializer use the `*-with-module-resolution` filename convention. The shared compiler AST helpers live in `mdx-module-ast.ts`. A clean build emitted only the renamed files, and emitted RSC evaluation and serialized CSR hydration passed.
 - The maintainer accepted the implementation and subsequent refactoring as the MR13C audit baseline.
 
@@ -623,3 +623,28 @@ Passing means the probe returned its expected value **or expected error**, not t
 - Cost: 0.2 to 0.55 µs per `hydrate` call. A cached `hydrate` alone takes 2.2 to 2.7 µs, so it is 9% to 23% slower than 3.0.0 and exceeds the 3% limit of U2 on its own. With rendering, the difference is mostly within noise (−2.2% to +2.9% in isolated runs). The client bundle grows by 22 B gzip.
 - Known limit: in development, React logs "Only plain objects can be passed to Client Components" when `mod` itself is passed. A copy, `{ ...mod }`, avoids it. The migration guide describes this.
 - The README is unchanged. Its statements about `mod.default` remain correct but do not mention enumerability.
+
+## MR34 — Feature abbreviations in source file names
+
+Files and folders that carry a whole feature now use its abbreviation. Files named after a specific job keep their names. Earlier sections and MR documents use the old names; this table maps them.
+
+| Old path in `src/`                                             | New path in `src/`                    |
+| -------------------------------------------------------------- | ------------------------------------- |
+| `lib/module-resolution/`                                       | `lib/mrf/`                            |
+| `lib/source-composition/`                                      | `lib/scf/`                            |
+| `lib/source-instance-composition/`                             | `lib/sicf/`                           |
+| `lib/module-resolution/compile-with-module-resolution.ts`      | `lib/mrf/compile-with-mrf.ts`         |
+| `lib/module-resolution/run-with-native-module-resolution.ts`   | `lib/mrf/run-with-native-fallback.ts` |
+| `lib/source-instance-composition/run-with-source-instances.ts` | `lib/sicf/run-with-sicf.ts`           |
+| `rsc/evaluate-with-module-resolution.tsx`                      | `rsc/evaluate-with-mrf.tsx`           |
+| `rsc/evaluate-with-source-composition.tsx`                     | `rsc/evaluate-with-scf.tsx`           |
+| `rsc/evaluate-with-source-instance-composition.tsx`            | `rsc/evaluate-with-sicf.tsx`          |
+| `csr/serialize-with-module-resolution.ts`                      | `csr/serialize-with-mrf.ts`           |
+| `csr/serialize-with-source-composition.ts`                     | `csr/serialize-with-scf.ts`           |
+| `csr/serialize-with-source-instance-composition.ts`            | `csr/serialize-with-sicf.ts`          |
+
+- `run-with-native-fallback.ts` is not named after MRF because SCF also uses it without MRF.
+- By maintainer decision, `recma-module-resolution.ts`, both `composed-ast.ts` files and all function names are unchanged.
+- The public API, options, error messages and behavior are unchanged. Apart from import paths and six trailing commas in import and export lists, the emitted JavaScript and declarations are identical.
+- The file patterns in `test.mrf-isolation.spec.ts` use the new names, and each was confirmed to match emitted files. Otherwise these negative checks would pass without checking anything.
+- Node 24.22.3 / React 19.3.1: build, strict TypeScript and ESLint passed; 50 files, 634/634 tests; 100% V8 and type coverage (7688/7688).

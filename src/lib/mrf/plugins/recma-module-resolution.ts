@@ -22,7 +22,7 @@ import type {
 } from "estree-jsx";
 import type { Transformer } from "unified-ast-transform";
 
-import type { ModuleCompilation } from "../compile-with-module-resolution.js";
+import type { ModuleCompilation } from "../compile-with-mrf.js";
 import { resolveStaticSpecifier } from "../module-specifier.js";
 import {
   exportName,

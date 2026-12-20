@@ -4,16 +4,16 @@
  */
 
 import { types } from "node:util";
-import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
-import { explainNativeImportError } from "../lib/module-resolution/native-import-error.js";
-import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
+import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { explainNativeImportError } from "../lib/mrf/native-import-error.js";
+import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import type { Composition } from "../lib/source-composition/composed-ast.js";
-import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
-import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import type { Composition } from "../lib/scf/composed-ast.js";
+import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
 
@@ -81,7 +81,7 @@ export async function evaluateWithSourceComposition<
         },
       };
       if (remark?.composed || rehype?.composed) {
-        const { createComposition } = await import("../lib/source-composition/composed-ast.js");
+        const { createComposition } = await import("../lib/scf/composed-ast.js");
         composition = await createComposition(remark?.composed, rehype?.composed);
       }
     }

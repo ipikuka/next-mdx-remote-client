@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
-import { runWithNativeModuleResolution } from "../lib/module-resolution/run-with-native-module-resolution.js";
+import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Modules } from "./types.js";
 
 /** Evaluates MDX with preloaded module namespaces, without source composition. */

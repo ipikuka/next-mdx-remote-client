@@ -9,9 +9,9 @@ import type { Program } from "estree-jsx";
 import type {} from "mdast-util-mdx";
 import type { VFile } from "vfile";
 
-import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
-import { exportName, visit } from "../module-resolution/plugins/mdx-module-ast.js";
-import type { Modules } from "../module-resolution/module-registry.js";
+import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
+import { exportName, visit } from "../mrf/plugins/mdx-module-ast.js";
+import type { Modules } from "../mrf/module-registry.js";
 import type { VfileDataIntoScope } from "../util.js";
 import type { Sources } from "../../rsc/types.js";
 

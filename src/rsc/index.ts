@@ -8,12 +8,9 @@ export { evaluate } from "./evaluate.js";
 export {
   operateInComposedAst,
   operateOnlyInComposedAst,
-} from "../lib/source-composition/operate-in-composed-ast.js";
-export { getSourceId } from "../lib/source-composition/source-id.js";
-export {
-  getSourceZone,
-  type SourceZone,
-} from "../lib/source-instance-composition/source-zone.js";
+} from "../lib/scf/operate-in-composed-ast.js";
+export { getSourceId } from "../lib/scf/source-id.js";
+export { getSourceZone, type SourceZone } from "../lib/sicf/source-zone.js";
 
 export type {
   MDXRemoteProps,
@@ -24,7 +21,7 @@ export type {
   Modules,
   Sources,
 } from "./types.js";
-export type { ModuleNamespace } from "../lib/module-resolution/module-registry.js";
+export type { ModuleNamespace } from "../lib/mrf/module-registry.js";
 
 // for who needs to use them without installing the "mdx/types"
 export type { MDXComponents, MDXContent, MDXProps, MDXModule } from "../lib/mdx-types.js";

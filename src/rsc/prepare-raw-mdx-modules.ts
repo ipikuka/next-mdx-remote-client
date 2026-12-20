@@ -6,7 +6,7 @@
 import {
   type ModuleNamespace,
   type Modules as RuntimeModules,
-} from "../lib/module-resolution/module-registry.js";
+} from "../lib/mrf/module-registry.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
 
 // Keep the registry nested so Promise resolution cannot read an entry named "then".

@@ -11,7 +11,7 @@ import { expect, it, vi } from "vitest";
 import { MDXClient } from "../src/csr/index.js";
 import { serialize } from "../src/csr/serialize.js";
 import { evaluate, MDXRemote, type Modules } from "../src/rsc/index.js";
-import { createModuleResolution } from "../src/lib/module-resolution/module-registry.js";
+import { createModuleResolution } from "../src/lib/mrf/module-registry.js";
 
 const source = "---\ntitle: Example\n---\n# Hello";
 const addData: Plugin = () => (_tree, file) => {

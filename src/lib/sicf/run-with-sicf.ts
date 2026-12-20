@@ -5,9 +5,9 @@
 
 import { getConstructedFunction } from "../function-cache.js";
 import type { MDXModule } from "../mdx-types.js";
-import { createModuleResolution, type Modules } from "../module-resolution/module-registry.js";
-import { canonicalizeSpecifier } from "../module-resolution/module-specifier.js";
-import { explainNativeImportError } from "../module-resolution/native-import-error.js";
+import { createModuleResolution, type Modules } from "../mrf/module-registry.js";
+import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
+import { explainNativeImportError } from "../mrf/native-import-error.js";
 import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 import { instanceError } from "./instance-plan.js";

@@ -13,7 +13,7 @@ import type { Root as MdastRoot } from "mdast-util-compose";
 import type { Plugin } from "unified-ast-transform";
 
 import type { MDXContent } from "./mdx-types.js";
-import type { Modules } from "./module-resolution/module-registry.js";
+import type { Modules } from "./mrf/module-registry.js";
 
 export type PrepareProps = {
   /**

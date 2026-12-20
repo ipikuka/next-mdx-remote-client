@@ -11,7 +11,7 @@ import { transform, type Transformer } from "unified-ast-transform";
 
 import { defaultBindings, type ObserveInstance } from "./instance-plan.js";
 import { registerSourceZone, type SourceZone } from "./source-zone.js";
-import type { ComposedRegistration } from "../source-composition/operate-in-composed-ast.js";
+import type { ComposedRegistration } from "../scf/operate-in-composed-ast.js";
 import type { CompileMdxOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import type { Sources } from "../../rsc/types.js";

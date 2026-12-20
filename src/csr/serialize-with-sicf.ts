@@ -8,29 +8,29 @@ import { serializeError } from "serialize-error";
 import type { Plugin } from "unified-ast-transform";
 import type { VFile } from "vfile";
 
-import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
-import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import {
   bundleInstances,
   type InstanceDocument,
   type InstanceLink,
-} from "../lib/source-composition/bundle-documents.js";
-import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
-import type { InstanceComposition } from "../lib/source-instance-composition/composed-ast.js";
+} from "../lib/scf/bundle-documents.js";
+import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import type { InstanceComposition } from "../lib/sicf/composed-ast.js";
 import {
   assertInstanceScope,
   assertLateImports,
   instanceError,
   planInstances,
   type InstancePlan,
-} from "../lib/source-instance-composition/instance-plan.js";
+} from "../lib/sicf/instance-plan.js";
 import {
   associateSourceZone,
   createSourceZoneAllocator,
   type SourceZone,
-} from "../lib/source-instance-composition/source-zone.js";
+} from "../lib/sicf/source-zone.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
@@ -221,8 +221,7 @@ export async function serializeWithSourceInstanceComposition<
         ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
       };
       if (remark?.composed || rehype?.composed) {
-        const { createInstanceComposition } =
-          await import("../lib/source-instance-composition/composed-ast.js");
+        const { createInstanceComposition } = await import("../lib/sicf/composed-ast.js");
         composition = await createInstanceComposition(
           remark?.composed,
           rehype?.composed,

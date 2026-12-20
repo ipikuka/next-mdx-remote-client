@@ -14,7 +14,7 @@ import { VFile } from "vfile";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { serialize } from "../src/csr/serialize.js";
-import { visit } from "../src/lib/module-resolution/plugins/mdx-module-ast.js";
+import { visit } from "../src/lib/mrf/plugins/mdx-module-ast.js";
 import {
   evaluate,
   getSourceId,

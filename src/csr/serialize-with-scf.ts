@@ -6,16 +6,13 @@
 import { serializeError } from "serialize-error";
 import type { VFile } from "vfile";
 
-import { compile } from "../lib/module-resolution/compile-with-module-resolution.js";
-import { isNamespaceObject } from "../lib/module-resolution/module-registry.js";
+import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { assertRuntimeScope } from "../lib/run.js";
-import {
-  bundleDocuments,
-  type CompiledDocument,
-} from "../lib/source-composition/bundle-documents.js";
-import type { Composition } from "../lib/source-composition/composed-ast.js";
-import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
+import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
+import type { Composition } from "../lib/scf/composed-ast.js";
+import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
@@ -133,7 +130,7 @@ export async function serializeWithSourceComposition<
         ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
       };
       if (remark?.composed || rehype?.composed) {
-        const { createComposition } = await import("../lib/source-composition/composed-ast.js");
+        const { createComposition } = await import("../lib/scf/composed-ast.js");
         composition = await createComposition(remark?.composed, rehype?.composed);
       }
     }

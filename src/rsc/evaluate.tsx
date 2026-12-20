@@ -8,7 +8,7 @@ import { prepare } from "../lib/prepare.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import { routeComposedPlugins } from "../lib/source-composition/operate-in-composed-ast.js";
+import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 
 /**
@@ -90,8 +90,7 @@ export async function evaluate<
   }
 
   if (enableSourceInstanceComposition === true) {
-    const { evaluateWithSourceInstanceComposition } =
-      await import("./evaluate-with-source-instance-composition.js");
+    const { evaluateWithSourceInstanceComposition } = await import("./evaluate-with-sicf.js");
     return evaluateWithSourceInstanceComposition<TFrontmatter, TScope>({
       source,
       options,
@@ -99,13 +98,11 @@ export async function evaluate<
     });
   }
   if (enableSourceComposition === true) {
-    const { evaluateWithSourceComposition } =
-      await import("./evaluate-with-source-composition.js");
+    const { evaluateWithSourceComposition } = await import("./evaluate-with-scf.js");
     return evaluateWithSourceComposition<TFrontmatter, TScope>({ source, options, components });
   }
   if (enableModuleResolution === true) {
-    const { evaluateWithModuleResolution } =
-      await import("./evaluate-with-module-resolution.js");
+    const { evaluateWithModuleResolution } = await import("./evaluate-with-mrf.js");
     return evaluateWithModuleResolution<TFrontmatter, TScope>(
       { source, options, components },
       modules === undefined ? {} : modules,
