@@ -8,6 +8,7 @@ import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { explainNativeImportError } from "../lib/mrf/native-import-error.js";
 import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
@@ -146,6 +147,7 @@ async function evaluateDocument<
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  registerSourceContext(vfile, frontmatter, scope);
 
   const { baseUrl } = mdxOptions;
 

@@ -5,6 +5,7 @@
 
 import { compile } from "../lib/compile.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
@@ -129,6 +130,7 @@ export async function evaluate<
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  registerSourceContext(vfile, frontmatter, scope);
 
   const { baseUrl, ...compileMDXOptions } = mdxOptions;
 

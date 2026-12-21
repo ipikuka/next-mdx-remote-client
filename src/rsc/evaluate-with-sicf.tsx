@@ -11,6 +11,7 @@ import type { Plugin } from "unified-ast-transform";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import {
@@ -81,6 +82,8 @@ export async function evaluateWithSourceInstanceComposition<
     isRoot: boolean,
     zone?: SourceZone,
   ): Promise<PreparedDocument> {
+    registerSourceContext(file, matter, localScope);
+
     let plan: InstancePlan = new Map();
     const selection = isRoot ? vfileDataIntoScope : undefined;
     const allowZones = isRoot || zone !== undefined;

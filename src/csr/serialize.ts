@@ -8,6 +8,7 @@ import { serializeError } from "serialize-error";
 import type { CompileMdxOptions } from "../lib/types.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/compile.js";
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
 
@@ -21,6 +22,7 @@ export {
 } from "../lib/scf/operate-in-composed-ast.js";
 export { getSourceId } from "../lib/scf/source-id.js";
 export { getSourceZone, type SourceZone } from "../lib/sicf/source-zone.js";
+export { getSourceContext } from "../lib/source-context.js";
 
 /**
  * compiles the MDX source.
@@ -104,6 +106,7 @@ export async function serialize<
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  registerSourceContext(vfile, frontmatter, scope);
 
   const compileMDXOptions: CompileMdxOptions = {
     ...mdxOptions,

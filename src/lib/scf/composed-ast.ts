@@ -11,9 +11,10 @@ import { VFile } from "vfile";
 
 import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
 import { exportName } from "../mrf/plugins/mdx-module-ast.js";
+import { openTreeScope, shareSourceContext } from "../source-context.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
-import { registerComposedSourceLookup, registerSourceId } from "./source-id.js";
+import { getSourceId, registerComposedSourceLookup, registerSourceId } from "./source-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
 type RootContent = Root["children"][number];
@@ -172,9 +173,9 @@ function createStage<T extends Root | HastRoot>(
     }
   }
 
-  async function run(analysis: VFile): Promise<VFile> {
+  async function run(analysis: VFile, observe: Transformer<T, T>): Promise<VFile> {
     const tree = assemble();
-    const transformers: Transformer<T, T>[] = [];
+    const transformers: Transformer<T, T>[] = [observe];
     for (const [plugin, ...options] of plugins) {
       // CAST supports context-independent, same-type transformers only.
       const initialize = plugin as (...options: unknown[]) => Transformer<T, T> | void;
@@ -223,6 +224,7 @@ export async function createComposition(
       })
     : undefined;
   let rootSource = "";
+  const files = new Map<string, VFile>();
 
   function observe(
     file: VFile,
@@ -232,6 +234,7 @@ export async function createComposition(
   ): NonNullable<CompileOptions["observers"]> {
     const id = isRoot ? undefined : sourceKey;
     if (isRoot) rootSource = String(file);
+    else if (id !== undefined) files.set(id, file);
 
     return {
       beforeRemark: () => (tree) => associate(tree, id),
@@ -246,9 +249,22 @@ export async function createComposition(
     scope: Record<string, unknown>,
     selection: VfileDataIntoScope | undefined,
   ): Promise<void> {
+    // Composed nodes carry their source identity; root-origin nodes belong to the root.
+    const trees = openTreeScope((node) => {
+      const id = getSourceId(node);
+      return id === undefined ? file : files.get(id);
+    });
+
     let output = new VFile({ value: rootSource, cwd: file.cwd, path: file.path });
-    if (remark) output = await remark.run(output);
-    if (rehype) output = await rehype.run(output);
+    try {
+      shareSourceContext(output, file);
+      if (remark) output = await remark.run(output, trees.observe);
+      shareSourceContext(output, file);
+      if (rehype) output = await rehype.run(output, trees.observe);
+    } finally {
+      trees.close();
+    }
+
     const keys = Object.keys(output.data);
     for (const key of keys) file.data[key] = output.data[key];
     for (const message of output.messages) file.messages.push(message);

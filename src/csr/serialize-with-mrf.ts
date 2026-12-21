@@ -8,6 +8,7 @@ import { serializeError } from "serialize-error";
 import type { CompileMdxOptions } from "../lib/types.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
@@ -32,6 +33,7 @@ export async function serializeWithModuleResolution<
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  registerSourceContext(vfile, frontmatter, scope);
 
   const compileMDXOptions: CompileMdxOptions = {
     ...mdxOptions,

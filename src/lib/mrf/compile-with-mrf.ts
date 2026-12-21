@@ -14,6 +14,7 @@ import {
 } from "./plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "./plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance, type Provenance } from "./plugins/rehype-module-provenance.js";
+import { openTreeScope } from "../source-context.js";
 import type { CompileOptions, CompileResult } from "../types.js";
 import { createFormattedMDXError } from "../util.js";
 
@@ -34,6 +35,7 @@ export type ModuleCompilation = {
 function composeCompileOptions(
   state: ModuleCompilation,
   options: CompileOptions = {},
+  observe: (tree: object) => void,
 ): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports, observers } = options;
 
@@ -51,6 +53,9 @@ function composeCompileOptions(
     if (observers.afterRemark) remarkPlugins.push(observers.afterRemark);
   }
 
+  // A separate attacher per stage, because unified merges repeated plugins.
+  remarkPlugins.unshift(() => observe);
+
   const compilerOptions: CompileMDXOptions = {
     ...mdxOptions,
     remarkPlugins,
@@ -62,6 +67,7 @@ function composeCompileOptions(
   return {
     ...compilerOptions,
     rehypePlugins: [
+      () => observe,
       ...(observers ? [observers.beforeRehype] : []),
       ...(compilerOptions.rehypePlugins ?? []),
       ...(observers?.afterRehype ? [observers.afterRehype] : []),
@@ -82,12 +88,17 @@ export async function compile(
   vfile: VFile,
   options?: ModuleCompileOptions,
 ): Promise<ModuleCompileResult> {
+  const trees = openTreeScope(() => vfile);
+
   try {
     const state: ModuleCompilation = {
       staticDependencies: new Set(),
       nativeFallback: options?.nativeFallback,
     };
-    const compiledSource = await compileMDX(vfile, composeCompileOptions(state, options));
+    const compiledSource = await compileMDX(
+      vfile,
+      composeCompileOptions(state, options, trees.observe),
+    ).finally(trees.close);
     if (options?.debugCompiledSource) {
       console.log(String(compiledSource));
     }

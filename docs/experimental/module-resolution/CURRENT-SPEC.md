@@ -125,3 +125,17 @@ The [MR30 contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) extends SCF, SICF
 `serialize` compiles the reached sources into one program, and the client API does not change. A static import missing from `sources` is a serialization error unless MRF is enabled, in which case the client `modules` supply it. The root and its children use the `scope` supplied at execution. For names that CAST adds or changes, children keep the value from before CAST. `/serialize` exports the same `operateInComposedAst`, `operateOnlyInComposedAst`, `getSourceId` and `getSourceZone` as `/rsc`. SICF embeds every occurrence separately, and each document resolves only its own children. The contract is authoritative for the details.
 
 The contract also records the maintainer's policy for all opt-in features: developers who enable nothing can upgrade from stable 3.0.0 to 3.1.0 without code changes and with nearly the same performance.
+
+## 9. Source context for plugins (MR36, implemented for beta.9)
+
+`getSourceContext(target: Node | VFile): Readonly<Record<string, unknown>> | undefined` gives a remark or rehype plugin the values that the MDX expressions of a document see at run time, without reading `file.data.matter`. It is exported from `/rsc` and `/serialize`, like `getSourceZone`. `/csr` does not compile, so it has no export.
+
+- The result is `{ frontmatter, ...scope }`, in the same order as the runtime bindings in `src/lib/run.ts`: a `frontmatter` key in `scope` wins, as it does at run time.
+- `frontmatter` is the document's own frontmatter, or `{}` without `parseFrontmatter`. `scope` is the scope NMRC passes to that document: `options.scope` for the root, and for raw sources the inherited scope they actually receive, including values from `vfileDataIntoScope`.
+- Always available, with no option. It works in plain `evaluate` and `serialize` and with MRF, SCF and SICF. Each SCF source and each SICF occurrence gets its own result.
+- `getSourceContext(node)` works in ordinary compilation and in CAST and returns the result of the document the node came from, so a plugin does not need to know which phase it runs in. Root-origin nodes get the root result. `getSourceContext(file)` returns the result of the document being compiled and serves as a fallback for nodes that a plugin created itself.
+- Values are not copied. Only the top-level object is new, created once per document on the first call and kept in a `WeakMap`. A plugin that changes a nested value changes the rendered page; the types are read-only and the guides say so.
+- `undefined` outside NMRC compilation, for example with `@next/mdx`.
+- Not included: names declared in the MDX itself (`export const`), `props`, and names bound inside JSX. Plugins must skip shadowed names.
+- Pages Router: the values are those of `serialize`. If the client replaces `scope`, IDs built from it are not updated.
+- Implementation: `src/lib/source-context.ts`. Each evaluator registers a document's frontmatter and scope before compiling it. Both compile functions add an attacher at the start of the remark and rehype stages that records the tree, and both CAST engines do the same for the composed tree. Nodes are indexed only when `getSourceContext` is called with a node it does not know yet. The ordinary attachers are separate functions per stage, because unified merges a repeated plugin.

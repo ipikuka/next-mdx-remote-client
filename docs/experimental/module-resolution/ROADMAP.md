@@ -126,7 +126,8 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR32    | Clear errors for imports missing from `sources`                                | Complete                                       |
 | MR33    | Non-enumerable `mod.default`                                                   | Complete                                       |
 | MR34    | Feature abbreviations in source file names                                     | Complete                                       |
-| MR35    | README update for MRF, SCF and SICF                                            | Done; in review                                |
+| MR35    | README update for MRF, SCF and SICF                                            | Complete                                       |
+| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Implemented; in review                         |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

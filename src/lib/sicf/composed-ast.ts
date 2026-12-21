@@ -10,7 +10,8 @@ import { VFile } from "vfile";
 import { transform, type Transformer } from "unified-ast-transform";
 
 import { defaultBindings, type ObserveInstance } from "./instance-plan.js";
-import { registerSourceZone, type SourceZone } from "./source-zone.js";
+import { getSourceZone, registerSourceZone, type SourceZone } from "./source-zone.js";
+import { openTreeScope, shareSourceContext } from "../source-context.js";
 import type { ComposedRegistration } from "../scf/operate-in-composed-ast.js";
 import type { CompileMdxOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
@@ -137,10 +138,10 @@ function createStage<T extends Root>(
     }
   }
 
-  async function run(analysis: VFile): Promise<VFile> {
+  async function run(analysis: VFile, observe: Transformer<T, T>): Promise<VFile> {
     const tree = assemble();
     documents.clear();
-    const transformers: Transformer<T, T>[] = [];
+    const transformers: Transformer<T, T>[] = [observe];
     for (const [plugin, ...options] of plugins) {
       const initialize = plugin as (...options: unknown[]) => Transformer<T, T> | void;
       const transformer = initialize(...options);
@@ -198,6 +199,7 @@ export async function createInstanceComposition(
         ),
       )
     : undefined;
+  const files = new WeakMap<SourceZone, VFile>();
 
   function observe(
     file: VFile,
@@ -206,6 +208,8 @@ export async function createInstanceComposition(
     sources: Sources,
     options: CompileMdxOptions["remarkRehypeOptions"],
   ): Observation {
+    if (zone) files.set(zone, file);
+
     let mdastSites: WeakMap<object, FlowSite> | undefined;
     let hastSites: WeakMap<object, FlowSite> | undefined;
     let defaults = new Map<string, string>();
@@ -285,9 +289,22 @@ export async function createInstanceComposition(
     scope: Record<string, unknown>,
     selection: VfileDataIntoScope | undefined,
   ): Promise<void> {
+    // Composed nodes carry their zone; root-origin nodes belong to the root.
+    const trees = openTreeScope((node) => {
+      const zone = getSourceZone(node as Node);
+      return zone ? files.get(zone) : file;
+    });
+
     let output = new VFile({ value: rootSource, cwd: file.cwd, path: file.path });
-    if (remark) output = await remark.run(output);
-    if (rehype) output = await rehype.run(output);
+    try {
+      shareSourceContext(output, file);
+      if (remark) output = await remark.run(output, trees.observe);
+      shareSourceContext(output, file);
+      if (rehype) output = await rehype.run(output, trees.observe);
+    } finally {
+      trees.close();
+    }
+
     const keys = Object.keys(output.data);
     for (const key of keys) file.data[key] = output.data[key];
     for (const message of output.messages) file.messages.push(message);

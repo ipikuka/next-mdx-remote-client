@@ -9,6 +9,7 @@ import type { VFile } from "vfile";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
 import type { Composition } from "../lib/scf/composed-ast.js";
@@ -39,6 +40,7 @@ export async function serializeWithSourceComposition<
   let mdxOptions = options.mdxOptions ?? {};
   let composition: Composition | undefined;
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  registerSourceContext(vfile, frontmatter, scope);
 
   const useModules = options.enableModuleResolution === true;
   const rootBase = mdxOptions.baseUrl;
@@ -108,6 +110,9 @@ export async function serializeWithSourceComposition<
     }
 
     const child = prepare(raw, parseFrontmatter);
+    // Raw sources run with the scope supplied to the root at execution.
+    registerSourceContext(child.vfile, child.frontmatter, scope);
+
     const compiledSource = await compileDocument(
       child.vfile,
       // Bare/alias keys have no document URL; use the configured root base.

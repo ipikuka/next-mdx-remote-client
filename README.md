@@ -55,6 +55,7 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 - **Module Resolution Feature (MRF, v3.1.0):** remote MDX can import npm packages, local modules, components and assets from your application. See [MRF](#module-resolution-feature-mrf).
 - **Source Composition Feature (SCF, v3.1.0):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
 - **Source Instance Composition Feature (SICF, v3.1.0):** an alternative to SCF that compiles each use of a document separately, so plugins can tell the uses apart. See [SICF](#source-instance-composition-feature-sicf).
+- **Utilities for plugins (v3.1.0):** remark and rehype plugins can find out which document a node comes from, and which `frontmatter` and `scope` values its expressions see. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
 - **Complete MDX module exports (v3.1.0):** `mod.default` is the compiled MDX component, next to the named exports. It is not enumerable, so existing code that lists, copies or compares `mod` is not affected.
 
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
@@ -1941,6 +1942,76 @@ If you provide the generic **type parameter**, it ensures the `frontmatter` gets
 > If you use **`next-mdx-remote`** and want to get `frontmatter` without compiling the source !
 > \
 > The subpath **`next-mdx-remote-client/utils`** is isolated from other features of the package and it does cost minimum. **So, anyone can use `next-mdx-remote-client/utils` while using `next-mdx-remote`.**
+
+## Utilities for remark and rehype plugins
+
+Three functions tell a remark or rehype plugin where a node comes from and which values its MDX expressions see at run time. Import them from `next-mdx-remote-client/rsc` in the `app` router, or from `next-mdx-remote-client/serialize` in the `pages` router. They return `undefined` when there is nothing to report.
+
+| Function | Answers the question | Works with |
+| --- | --- | --- |
+| `getSourceId(node)` | Which document in `sources` does this node come from? | SCF with CAST |
+| `getSourceZone(node)` | Which use of a document does this node belong to? | SICF |
+| `getSourceContext(node)` | Which `frontmatter` and `scope` values do the expressions of this node's document see? | Always |
+
+### `getSourceId`
+
+It returns the `sources` key of the document that a node comes from. Nodes of the article itself have no key. It needs `enableComposedAst` and at least one plugin wrapped with `operateInComposedAst` or `operateOnlyInComposedAst`. Then it works in ordinary plugins too, so a plugin can treat the article and each imported document differently, for example to give the headings of each document a prefix:
+
+```tsx
+import { getSourceId } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const id = getSourceId(node);
+    return id ? `${id.split("/").pop()?.replace(/\.mdx$/, "")}-` : "";
+  },
+};
+```
+
+With SCF, a document that is used twice is compiled once, so both uses have the same source ID. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast) for a complete table of contents example.
+
+### `getSourceZone`
+
+It returns the zone of a node in SICF: `{ sourceId, occurrenceId, parent? }`. `occurrenceId` is different for each use of the same document, for example `note` and `note-1`, and `parent` is the zone of the enclosing use. It also accepts a VFile, to find out which use is being compiled. The [SICF section](#source-instance-composition-feature-sicf) shows how to give each use its own heading IDs.
+
+### `getSourceContext`
+
+It returns the values that the MDX expressions of the node's document see at run time: `frontmatter`, and every name of `scope`. Each imported document gets its own frontmatter, and with SICF each use gets its own result.
+
+Slug and table of contents plugins read the text of a heading, but `# {frontmatter.title}` contains an expression, not text, so they produce an empty ID. With `getSourceContext`, a plugin can find the value that the expression will show:
+
+```tsx
+import { getSourceContext } from "next-mdx-remote-client/rsc";
+import type { Root } from "hast";
+import { visit } from "unist-util-visit";
+
+function rehypeShowHeadingValues() {
+  return (tree: Root) => {
+    visit(tree, "element", (node) => {
+      if (!/^h[1-6]$/.test(node.tagName)) return;
+
+      const context = getSourceContext(node);
+      console.log(context?.frontmatter, context?.version);
+    });
+  };
+}
+```
+
+For `scope: { version: "2.4.0" }` and a document with `title: Getting Started` in its frontmatter, this logs `{ title: "Getting Started" }` and `"2.4.0"`.
+
+To use this for heading IDs, a plugin can add the value as temporary text before `rehype-flexible-slug` and `rehype-flexible-toc` run, and remove it after them.
+
+- Add and remove the text in the same stage, remark or rehype, because the text does not carry its marker from remark to rehype.
+- With CAST, wrap the plugin that adds the text with `operateInComposedAst`, because CAST reads the trees after the ordinary plugins have run.
+- `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created itself.
+
+Keep in mind:
+
+- The values are not copied. Do not change them, because the page uses the same objects.
+- Names declared in the MDX itself, such as `export const`, and `props` are not included.
+- In the `pages` router, the values are those passed to `serialize`. If the client passes a different `scope`, IDs built from it are not updated.
+- Outside NMRC, for example with `@next/mdx`, the function returns `undefined`.
 
 ## Types
 
