@@ -2020,11 +2020,28 @@ function rehypeShowHeadingValues() {
 
 For `scope: { version: "2.4.0" }` and a document with `title: Getting Started` in its frontmatter, this logs `{ title: "Getting Started" }` and `"2.4.0"`.
 
-To use this for heading IDs, a plugin can add the value as temporary text before `rehype-flexible-slug` and `rehype-flexible-toc` run, and remove it after them.
+For heading IDs, use [`unified-mdx-expression-values`](https://github.com/ipikuka/unified-mdx-expression-values). It wraps a remark or rehype plugin: while the wrapped plugin runs, each expression in a heading is plain text with its value, and when the plugin finishes, the expressions are back. Plugins that are not wrapped see the expressions as before, and MDX still renders them at run time. Pass `getSourceContext` to it directly:
 
-- Add and remove the text in the same stage, remark or rehype, because the text does not carry its marker from remark to rehype.
-- With CAST, wrap the plugin that adds the text with `operateInComposedAst`, because CAST reads the trees after the ordinary plugins have run.
-- `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created and has not added to the tree yet.
+```tsx
+import { evaluate, getSourceContext } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import { withExpressionValues } from "unified-mdx-expression-values";
+
+const { content } = await evaluate({
+  source,
+  options: {
+    parseFrontmatter: true,
+    scope: { version: "2.4.0" },
+    mdxOptions: {
+      rehypePlugins: [withExpressionValues(rehypeFlexibleSlug, getSourceContext)],
+    },
+  },
+});
+```
+
+With `title: Getting Started` in the frontmatter, `## {frontmatter.title}` gets the ID `getting-started`, and `## What is new in {version}` gets `what-is-new-in-240`. In imported documents, each heading gets the values of its own document, and with SICF, of its own use. With CAST, wrap a table of contents over the article and its imported documents with `operateOnlyInComposedAst`, for example `operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext))`.
+
+To write such a plugin yourself, note that `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created and has not added to the tree yet.
 
 Keep in mind:
 
