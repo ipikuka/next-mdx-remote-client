@@ -14,7 +14,11 @@ import { exportName } from "../mrf/plugins/mdx-module-ast.js";
 import { openTreeScope, shareSourceContext } from "../source-context.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
-import { getSourceId, registerComposedSourceLookup, registerSourceId } from "./source-id.js";
+import {
+  recordedSourceId,
+  registerComposedSourceLookup,
+  registerSourceId,
+} from "./source-id.js";
 import type { ComposedRegistration } from "./operate-in-composed-ast.js";
 
 type RootContent = Root["children"][number];
@@ -251,7 +255,7 @@ export async function createComposition(
   ): Promise<void> {
     // Composed nodes carry their source identity; root-origin nodes belong to the root.
     const trees = openTreeScope((node) => {
-      const id = getSourceId(node);
+      const id = recordedSourceId(node);
       return id === undefined ? file : files.get(id);
     });
 

@@ -9,6 +9,7 @@ import type { VFile } from "vfile";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
@@ -112,6 +113,7 @@ export async function serializeWithSourceComposition<
     const child = prepare(raw, parseFrontmatter);
     // Raw sources run with the scope supplied to the root at execution.
     registerSourceContext(child.vfile, child.frontmatter, scope);
+    registerSourceId(child.vfile, key);
 
     const compiledSource = await compileDocument(
       child.vfile,

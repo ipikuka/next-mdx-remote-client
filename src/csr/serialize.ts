@@ -21,7 +21,11 @@ export {
   operateOnlyInComposedAst,
 } from "../lib/scf/operate-in-composed-ast.js";
 export { getSourceId } from "../lib/scf/source-id.js";
-export { getSourceZone, type SourceZone } from "../lib/sicf/source-zone.js";
+export {
+  getSourceInstanceId,
+  getSourceInstance,
+  type SourceInstance,
+} from "../lib/sicf/source-instance.js";
 export { getSourceContext } from "../lib/source-context.js";
 
 /**

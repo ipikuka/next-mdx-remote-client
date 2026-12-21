@@ -13,11 +13,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   evaluate,
   getSourceId,
-  getSourceZone,
+  getSourceInstance,
   operateInComposedAst,
   operateOnlyInComposedAst,
   type EvaluateOptions,
-  type SourceZone,
+  type SourceInstance,
 } from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ composition: 0, mdast: 0, hast: 0 }));
@@ -73,7 +73,7 @@ function summarize(tree: Root | HastRoot) {
     .filter((node) => node.type !== "text")
     .map((node) => ({
       type: node.type,
-      zone: getSourceZone(node)?.occurrenceId,
+      zone: getSourceInstance(node)?.instanceId,
       ...(node.type === "mdxJsxFlowElement" && { name: node.name }),
     }));
 }
@@ -81,11 +81,11 @@ function summarize(tree: Root | HastRoot) {
 const headingIds: Plugin<[], HastRoot> = () => (tree) => {
   for (const node of tree.children) {
     if (node.type !== "element" || !/^h[1-6]$/.test(node.tagName)) continue;
-    const zone = getSourceZone(node);
+    const zone = getSourceInstance(node);
     const title = node.children
       .map((child) => (child.type === "text" ? child.value : ""))
       .join("");
-    node.properties.id = (zone ? zone.occurrenceId + "-" : "") + title.toLowerCase();
+    node.properties.id = (zone ? zone.instanceId + "-" : "") + title.toLowerCase();
   }
 };
 
@@ -155,26 +155,26 @@ describe("SICF CAST", () => {
       scfHast[0].children.filter((node) => node.type === "element").map(getSourceId),
     ).toEqual([note, note]);
 
-    const zones = new Map<string, SourceZone>();
+    const zones = new Map<string, SourceInstance>();
     const ordinary: Root[] = [];
     const md: Root[] = [];
     const hs: HastRoot[] = [];
     const inspect: Plugin<[], Root> = () => (tree, file) => {
       ordinary.push(tree);
-      const z = getSourceZone(file);
-      if (z) zones.set(z.occurrenceId, z);
+      const z = getSourceInstance(file);
+      if (z) zones.set(z.instanceId, z);
     };
 
     const mutate: Plugin<[], Root> = () => (tree, file) => {
       md.push(tree);
       for (const node of tree.children) {
-        const zone = getSourceZone(node);
-        expect(getSourceId(node)).toBeUndefined();
-        if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
+        const zone = getSourceInstance(node);
+        expect(getSourceId(node)).toBe(zone?.sourceId);
+        if (zone) expect(zone).toBe(zones.get(zone.instanceId));
       }
 
-      expect(getSourceZone(tree)).toBeUndefined();
-      expect(getSourceZone(file)).toBeUndefined();
+      expect(getSourceInstance(tree)).toBeUndefined();
+      expect(getSourceInstance(file)).toBeUndefined();
       file.data.remarkDone = true;
       tree.children.push({
         type: "heading",
@@ -192,9 +192,9 @@ describe("SICF CAST", () => {
       );
       const ids = headings.map((node) => node.properties.id);
       for (const node of headings) {
-        const zone = getSourceZone(node);
-        if (zone) expect(zone).toBe(zones.get(zone.occurrenceId));
-        expect(getSourceId(node)).toBeUndefined();
+        const zone = getSourceInstance(node);
+        if (zone) expect(zone).toBe(zones.get(zone.instanceId));
+        expect(getSourceId(node)).toBe(zone?.sourceId);
       }
 
       file.data.ids = ids;
@@ -229,7 +229,7 @@ describe("SICF CAST", () => {
     expect(ordinary).toHaveLength(8);
     expect(md).toHaveLength(1);
     expect(hs).toHaveLength(1);
-    expect(md[0].children.map((node) => getSourceZone(node)?.occurrenceId)).toEqual([
+    expect(md[0].children.map((node) => getSourceInstance(node)?.instanceId)).toEqual([
       undefined,
       "intro",
       "note",
@@ -250,7 +250,7 @@ describe("SICF CAST", () => {
     const replacement = new VFile();
     const calls: (string | undefined)[] = [];
     const both: Plugin<[], Root> = () => (tree, file) => {
-      calls.push(getSourceZone(tree)?.occurrenceId);
+      calls.push(getSourceInstance(tree)?.instanceId);
       file.data.ordinary = true;
     };
 
@@ -323,7 +323,7 @@ describe("SICF CAST", () => {
       const md: Root[] = [];
       const hs: HastRoot[] = [];
       const edit: Plugin<[], HastRoot> = () => (tree, file) => {
-        if (getSourceZone(file)) return;
+        if (getSourceInstance(file)) return;
         const sites = tree.children.filter((node) => node.type === "mdxJsxFlowElement");
         if (action === "remove")
           tree.children = tree.children.filter((node) => node !== sites[0]);
@@ -378,7 +378,7 @@ describe("SICF CAST", () => {
   it("supports frozen and positionless remark use-sites without internal AST metadata", async () => {
     const md: Root[] = [];
     const add: Plugin<[], Root> = () => (tree, file) => {
-      if (getSourceZone(file)) return;
+      if (getSourceInstance(file)) return;
       const site: RootContent = {
         type: "mdxJsxFlowElement",
         name: "Note",
@@ -389,7 +389,7 @@ describe("SICF CAST", () => {
     };
 
     const check: Plugin<[], HastRoot> = () => (tree, file) => {
-      if (getSourceZone(file)) return;
+      if (getSourceInstance(file)) return;
       for (const node of tree.children) {
         if (node.type === "mdxJsxFlowElement")
           expect(Object.keys(node).sort()).toEqual(["attributes", "children", "name", "type"]);
@@ -410,7 +410,7 @@ describe("SICF CAST", () => {
     const md: Root[] = [];
     const hs: HastRoot[] = [];
     const share: Plugin<[], Root> = () => (tree, file) => {
-      if (getSourceZone(file)) return;
+      if (getSourceInstance(file)) return;
       const site = tree.children.find((node) => node.type === "mdxJsxFlowElement");
       if (!site) throw Error("Expected site");
       tree.children.push(site);
@@ -535,7 +535,7 @@ describe("SICF CAST", () => {
       expect(html(result)).toContain("import Note");
       expect(
         [...md[0].children, ...hs[0].children].every(
-          (node) => getSourceZone(node) === undefined,
+          (node) => getSourceInstance(node) === undefined,
         ),
       ).toBe(true);
       expect(read).not.toHaveBeenCalled();
@@ -545,11 +545,11 @@ describe("SICF CAST", () => {
   it("defers capture failures until the stage uses a snapshot and preserves child execution error precedence", async () => {
     const md: Root[] = [];
     const unsafe: Plugin<[], Root> = () => (tree) => {
-      if (getSourceZone(tree)) Object.assign(tree, { data: { unsafe: () => {} } });
+      if (getSourceInstance(tree)) Object.assign(tree, { data: { unsafe: () => {} } });
     };
 
     const opaque: Plugin<[], HastRoot> = () => (tree, file) => {
-      if (getSourceZone(file)) return;
+      if (getSourceInstance(file)) return;
       tree.children = tree.children.map((node) =>
         node.type === "mdxJsxFlowElement" ? structuredClone(node) : node,
       );
@@ -595,7 +595,7 @@ describe("SICF CAST", () => {
 
   it("wraps composition utility expansion errors", async () => {
     const wide: Plugin<[], Root> = () => (tree) => {
-      if (getSourceZone(tree))
+      if (getSourceInstance(tree))
         Object.assign((tree.children[0].data ??= {}), {
           custom: Array<string>(180_000).fill("data"),
         });

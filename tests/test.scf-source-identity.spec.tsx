@@ -130,7 +130,7 @@ it("delegates composed identity lazily without duplicating registrations", async
       expect(registered.has(node)).toBe(false);
     }
 
-    const ordinary = {};
+    const ordinary = { type: "paragraph" };
     identity.registerSourceId(ordinary, "");
     identity.registerSourceId(ordinary, "replacement");
     expect(getSourceId(ordinary)).toBe("");

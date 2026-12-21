@@ -127,7 +127,8 @@ No new version, commit or publication until maintainer validation. See [MR19 imp
 | MR33    | Non-enumerable `mod.default`                                                   | Complete                                       |
 | MR34    | Feature abbreviations in source file names                                     | Complete                                       |
 | MR35    | README update for MRF, SCF and SICF                                            | Complete                                       |
-| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Implemented; in review                         |
+| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                       |
+| MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                       |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

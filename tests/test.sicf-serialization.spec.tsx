@@ -13,12 +13,12 @@ import { expect, expectTypeOf, it, vi } from "vitest";
 
 import { hydrate, MDXClient, MDXClientLazy } from "../src/csr/index.js";
 import {
-  getSourceZone,
+  getSourceInstance,
   operateInComposedAst,
   operateOnlyInComposedAst,
   serialize,
   type SerializeOptions,
-  type SourceZone,
+  type SourceInstance,
 } from "../src/csr/serialize.js";
 import * as rsc from "../src/rsc/index.js";
 
@@ -57,9 +57,9 @@ function walk<T extends { type: string }>(node: T, visitor: (node: T) => void): 
 const slug: Plugin<[], HastRoot> = () => (tree) => {
   walk<HastRoot | HastRoot["children"][number]>(tree, (node) => {
     if (node.type !== "element" || !/^h[1-6]$/.test(node.tagName)) return;
-    const zone = getSourceZone(node);
-    const parent = zone?.parent && `${zone.parent.occurrenceId}.`;
-    node.properties.id = `${parent ?? ""}${zone?.occurrenceId ?? "root"}`;
+    const zone = getSourceInstance(node);
+    const parent = zone?.parent && `${zone.parent.instanceId}.`;
+    node.properties.id = `${parent ?? ""}${zone?.instanceId ?? "root"}`;
   });
 };
 
@@ -74,7 +74,7 @@ const hastToc: Plugin<[], HastRoot> = () => (tree, file) => {
 const mdastToc: Plugin<[], Root> = () => (tree, file) => {
   const toc: string[] = [];
   walk<Root | Root["children"][number]>(tree, (node) => {
-    if (node.type === "heading") toc.push(getSourceZone(node)?.occurrenceId ?? "root");
+    if (node.type === "heading") toc.push(getSourceInstance(node)?.instanceId ?? "root");
   });
   file.data.toc = toc;
 };
@@ -112,8 +112,8 @@ function run(props: Parameters<typeof hydrate>[0]) {
 }
 
 it("loads only the selected serializer and reports conflicting options", async () => {
-  expect(getSourceZone).toBe(rsc.getSourceZone);
-  expectTypeOf<SourceZone>().toEqualTypeOf<rsc.SourceZone>();
+  expect(getSourceInstance).toBe(rsc.getSourceInstance);
+  expectTypeOf<SourceInstance>().toEqualTypeOf<rsc.SourceInstance>();
 
   const source = "# Root";
   const plain = await serialize({ source });

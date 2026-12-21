@@ -300,16 +300,16 @@ import Note from "./note.mdx";
 
 Suppose `note.mdx` contains the heading `## Usage`. SCF compiles the note once and shares it, so both headings get the same ID. **The advantage of SICF over SCF is that it compiles each `<Note />` separately, so a plugin can find out which `<Note />` a heading belongs to.**
 
-`getSourceZone` provides this information. The `prefix` option of [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) can use it to give each heading a different ID:
+`getSourceInstanceId` provides this information. The `prefix` option of [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) can use it to give each heading a different ID:
 
 ```tsx
-import { MDXRemote, getSourceZone } from "next-mdx-remote-client/rsc";
+import { MDXRemote, getSourceInstanceId } from "next-mdx-remote-client/rsc";
 import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
 
 const slugOptions: FlexibleSlugOptions = {
   prefix(node) {
-    const zone = getSourceZone(node);
-    return zone ? `${zone.occurrenceId}-` : "";
+    const instanceId = getSourceInstanceId(node);
+    return instanceId ? `${instanceId}-` : "";
   },
 };
 
@@ -332,12 +332,12 @@ export function Article({ source }: { source: string }) {
 }
 ```
 
-| | `zone.occurrenceId` | Heading ID with SICF | Heading ID with SCF |
+| | `getSourceInstanceId(node)` | Heading ID with SICF | Heading ID with SCF |
 | --- | --- | --- | --- |
 | First `<Note />` | `note` | `note-usage` | `usage` |
 | Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
 
-**In the `pages` router**, pass the same options to `serialize`, and import `getSourceZone` from `next-mdx-remote-client/serialize`.
+**In the `pages` router**, pass the same options to `serialize`, and import `getSourceInstanceId` from `next-mdx-remote-client/serialize`.
 
 SICF and SCF cannot be enabled together. If you do not need to tell the uses apart, prefer SCF: SICF compiles more and, in the `pages` router, sends a larger payload.
 
@@ -1945,17 +1945,33 @@ If you provide the generic **type parameter**, it ensures the `frontmatter` gets
 
 ## Utilities for remark and rehype plugins
 
-Three functions tell a remark or rehype plugin where a node comes from and which values its MDX expressions see at run time. Import them from `next-mdx-remote-client/rsc` in the `app` router, or from `next-mdx-remote-client/serialize` in the `pages` router. They return `undefined` when there is nothing to report.
+Four functions tell a remark or rehype plugin where a node comes from and which values its MDX expressions see at run time. Import them from `next-mdx-remote-client/rsc` in the `app` router, or from `next-mdx-remote-client/serialize` in the `pages` router. Each accepts a node or a VFile. They never throw, and return `undefined` when there is nothing to report.
 
-| Function | Answers the question | Works with |
-| --- | --- | --- |
-| `getSourceId(node)` | Which document in `sources` does this node come from? | SCF with CAST |
-| `getSourceZone(node)` | Which use of a document does this node belong to? | SICF |
-| `getSourceContext(node)` | Which `frontmatter` and `scope` values do the expressions of this node's document see? | Always |
+| Function | Answers the question |
+| --- | --- |
+| `getSourceId(node)` | Which document in `sources` does this node come from? |
+| `getSourceInstanceId(node)` | What is the name of the use of a document that this node belongs to? |
+| `getSourceInstance(node)` | Which use of a document does this node belong to, and inside which use? |
+| `getSourceContext(node)` | Which `frontmatter` and `scope` values do the expressions of this node's document see? |
+
+For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx` has `title: Note Title` in its frontmatter, and the options contain `scope: { version: "2.4.0" }`. For a node of `note.mdx`, the functions return:
+
+| | MRF off | MRF on | SCF on | SICF on |
+| --- | --- | --- | --- | --- |
+| `getSourceId` | `undefined` | `undefined` | `"https://example.com/note.mdx"` | `"https://example.com/note.mdx"` |
+| `getSourceInstanceId` | `undefined` | `undefined` | `undefined` | First use: `"note"`<br>Second use: `"note-1"` |
+| `getSourceInstance` | `undefined` | `undefined` | `undefined` | First use: `{ sourceId: "https://example.com/note.mdx", instanceId: "note" }`<br>Second use: `instanceId: "note-1"` |
+| `getSourceContext` | The article's values | The article's values | `{ frontmatter: { title: "Note Title" }, version: "2.4.0" }` | The same values, in a separate object for each use |
+
+- **MRF off and MRF on:** NMRC does not compile `note.mdx`, so no node of it reaches your plugins. The plugins only see the nodes of the article. Without composition, the import does not work at all. With MRF, `<Note />` comes from `modules` as an already compiled module, for example one that `@next/mdx` compiled. "The article's values" are `{ frontmatter: <the article's frontmatter>, version: "2.4.0" }`.
+- **SCF on:** `note.mdx` is compiled once and both uses share its nodes, so both get the same result, and `getSourceInstanceId` and `getSourceInstance` cannot tell them apart. Enable SICF to tell the uses apart.
+- **SICF on:** each use is compiled separately.
+- **Nodes of the article:** `getSourceId`, `getSourceInstanceId` and `getSourceInstance` return `undefined` in every column, and `getSourceContext` returns the article's values.
+- **CAST:** `enableComposedAst` does not change any of these results.
 
 ### `getSourceId`
 
-It returns the `sources` key of the document that a node comes from. Nodes of the article itself have no key. It needs `enableComposedAst` and at least one plugin wrapped with `operateInComposedAst` or `operateOnlyInComposedAst`. Then it works in ordinary plugins too, so a plugin can treat the article and each imported document differently, for example to give the headings of each document a prefix:
+It returns the `sources` key of the document that a node comes from. Nodes of the article itself have no key. A plugin can use it to treat the article and each imported document differently, for example to give the headings of each document a prefix:
 
 ```tsx
 import { getSourceId } from "next-mdx-remote-client/rsc";
@@ -1971,9 +1987,13 @@ const slugOptions: FlexibleSlugOptions = {
 
 With SCF, a document that is used twice is compiled once, so both uses have the same source ID. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast) for a complete table of contents example.
 
-### `getSourceZone`
+### `getSourceInstanceId`
 
-It returns the zone of a node in SICF: `{ sourceId, occurrenceId, parent? }`. `occurrenceId` is different for each use of the same document, for example `note` and `note-1`, and `parent` is the zone of the enclosing use. It also accepts a VFile, to find out which use is being compiled. The [SICF section](#source-instance-composition-feature-sicf) shows how to give each use its own heading IDs.
+It returns the name of the use of a document that a node belongs to, in SICF: a readable name that is different for each use of the same document, for example `note` and `note-1`. It is a shortcut for `getSourceInstance(node)?.instanceId`. In SCF it returns `undefined`, because all uses share the same nodes. Use `getSourceInstanceId(node) ?? getSourceId(node)` if you want a value in both. The [SICF section](#source-instance-composition-feature-sicf) shows how to give each use its own heading IDs.
+
+### `getSourceInstance`
+
+It returns the use of a document that a node belongs to, in SICF: `{ sourceId, instanceId, parent? }`. `instanceId` is the value of `getSourceInstanceId`, and `parent` is the instance of the enclosing use, for example to build a prefix from the whole chain. A VFile tells which use is being compiled.
 
 ### `getSourceContext`
 
@@ -2004,7 +2024,7 @@ To use this for heading IDs, a plugin can add the value as temporary text before
 
 - Add and remove the text in the same stage, remark or rehype, because the text does not carry its marker from remark to rehype.
 - With CAST, wrap the plugin that adds the text with `operateInComposedAst`, because CAST reads the trees after the ordinary plugins have run.
-- `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created itself.
+- `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created and has not added to the tree yet.
 
 Keep in mind:
 

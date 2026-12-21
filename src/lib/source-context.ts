@@ -29,7 +29,13 @@ const open = new Set<TreeScope>();
 export function getSourceContext(
   target: Node | VFile,
 ): Readonly<Record<string, unknown>> | undefined {
-  if (looksLikeAVFile(target)) return contextOf(target);
+  const file = getSourceFile(target);
+  return file && contextOf(file);
+}
+
+/** Returns the VFile of the document that a node comes from, or the VFile itself. */
+export function getSourceFile(target: Node | VFile): VFile | undefined {
+  if (looksLikeAVFile(target)) return target;
 
   // Nodes are indexed only when a plugin asks, so compilations that never ask pay nothing.
   let scope = owners.get(target);
@@ -38,8 +44,7 @@ export function getSourceContext(
     scope = owners.get(target);
   }
 
-  const file = scope?.resolve(target);
-  return file && contextOf(file);
+  return scope?.resolve(target);
 }
 
 /** Records the frontmatter and scope that a document receives at run time. */

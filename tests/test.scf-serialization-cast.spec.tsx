@@ -38,7 +38,8 @@ const baseUrl = "https://content.example/article.mdx";
 const note = "https://content.example/note.mdx";
 const leaf = "https://content.example/leaf.mdx";
 
-const nameOf = (node: object) => getSourceId(node)?.split("/").pop()?.replace(".mdx", "");
+const nameOf = (node: Parameters<typeof getSourceId>[0]) =>
+  getSourceId(node)?.split("/").pop()?.replace(".mdx", "");
 
 function walk<T extends { type: string }>(node: T, visitor: (node: T) => void): void {
   visitor(node);

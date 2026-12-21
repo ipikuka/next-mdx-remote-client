@@ -10,7 +10,11 @@ import { VFile } from "vfile";
 import { transform, type Transformer } from "unified-ast-transform";
 
 import { defaultBindings, type ObserveInstance } from "./instance-plan.js";
-import { getSourceZone, registerSourceZone, type SourceZone } from "./source-zone.js";
+import {
+  recordedSourceInstance,
+  registerSourceInstance,
+  type SourceInstance,
+} from "./source-instance.js";
 import { openTreeScope, shareSourceContext } from "../source-context.js";
 import type { ComposedRegistration } from "../scf/operate-in-composed-ast.js";
 import type { CompileMdxOptions } from "../types.js";
@@ -66,11 +70,11 @@ function createStage<T extends Root>(
   },
   plugins: readonly ComposedRegistration[],
 ) {
-  const documents = new Map<string, { snapshot: Snapshot<T>; zone: SourceZone }>();
-  const links = new WeakMap<object, SourceZone | false>();
+  const documents = new Map<string, { snapshot: Snapshot<T>; zone: SourceInstance }>();
+  const links = new WeakMap<object, SourceInstance | false>();
   let root: Snapshot<T>;
 
-  function capture(tree: T, file: VFile, zone: SourceZone | undefined) {
+  function capture(tree: T, file: VFile, zone: SourceInstance | undefined) {
     let document: Snapshot<T>;
     let sites: WeakMap<object, FlowSite> | undefined;
 
@@ -79,7 +83,7 @@ function createStage<T extends Root>(
       sites = snapshotSites(tree, copy);
       document = { tree: copy };
     } catch (cause) {
-      const label = zone?.occurrenceId ?? (file.path || "the root document");
+      const label = zone?.instanceId ?? (file.path || "the root document");
       document = {
         error: new Error(
           `${prefix} Cannot capture ${JSON.stringify(label)}: ${String(cause)}`,
@@ -90,12 +94,12 @@ function createStage<T extends Root>(
       };
     }
 
-    if (zone) documents.set(zone.occurrenceId, { snapshot: document, zone });
+    if (zone) documents.set(zone.instanceId, { snapshot: document, zone });
     else root = document;
     return sites;
   }
 
-  function bind(site: FlowSite | undefined, zone: SourceZone) {
+  function bind(site: FlowSite | undefined, zone: SourceInstance) {
     // A shared mdast node can lower into multiple independent HAST sites.
     // Never guess which occurrence belongs to the ambiguous earlier node.
     if (site) links.set(site, links.has(site) ? false : zone);
@@ -104,7 +108,7 @@ function createStage<T extends Root>(
   function assemble(): T {
     if (root.error) throw root.error;
     const sources = Object.create(null) as Record<string, T>;
-    const zones = Object.create(null) as Record<string, SourceZone>;
+    const zones = Object.create(null) as Record<string, SourceInstance>;
     const errors = new Map<string, Error>();
     for (const [id, { snapshot, zone }] of documents) {
       if (snapshot.error) errors.set(id, snapshot.error);
@@ -118,15 +122,15 @@ function createStage<T extends Root>(
         resolve(node) {
           const zone = links.get(node);
           if (!zone) return undefined;
-          const error = errors.get(zone.occurrenceId);
+          const error = errors.get(zone.instanceId);
           if (error) throw error;
-          return zone.occurrenceId;
+          return zone.instanceId;
         },
       });
       const pending: SyntaxNode[] = [tree];
       for (let node = pending.pop(); node; node = pending.pop()) {
         const id = utility.getSourceId(node);
-        if (id !== undefined) registerSourceZone(node, zones[id]);
+        if (id !== undefined) registerSourceInstance(node, zones[id]);
         if ("children" in node) for (const child of node.children) pending.push(child);
       }
 
@@ -160,13 +164,13 @@ type Observation = {
   captureRemark?: (tree: MdastRoot) => void;
   captureRehype?: (tree: HastRoot) => void;
   recordSite: ObserveInstance;
-  bind: (key: string, child: SourceZone) => void;
+  bind: (key: string, child: SourceInstance) => void;
 };
 
 export type InstanceComposition = {
   observe: (
     file: VFile,
-    zone: SourceZone | undefined,
+    zone: SourceInstance | undefined,
     baseUrl: string | URL | undefined,
     sources: Sources,
     options: CompileMdxOptions["remarkRehypeOptions"],
@@ -199,11 +203,11 @@ export async function createInstanceComposition(
         ),
       )
     : undefined;
-  const files = new WeakMap<SourceZone, VFile>();
+  const files = new WeakMap<SourceInstance, VFile>();
 
   function observe(
     file: VFile,
-    zone: SourceZone | undefined,
+    zone: SourceInstance | undefined,
     baseUrl: string | URL | undefined,
     sources: Sources,
     options: CompileMdxOptions["remarkRehypeOptions"],
@@ -268,7 +272,7 @@ export async function createInstanceComposition(
       };
     };
 
-    function bind(key: string, child: SourceZone) {
+    function bind(key: string, child: SourceInstance) {
       const sites = instances[key];
       remark?.bind(sites.mdast, child);
       rehype?.bind(sites.hast, child);
@@ -291,7 +295,7 @@ export async function createInstanceComposition(
   ): Promise<void> {
     // Composed nodes carry their zone; root-origin nodes belong to the root.
     const trees = openTreeScope((node) => {
-      const zone = getSourceZone(node as Node);
+      const zone = recordedSourceInstance(node);
       return zone ? files.get(zone) : file;
     });
 

@@ -217,7 +217,7 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
   for (const entry of ["serialize", "serialize-with-scf"]) {
     for (const file of walkImports(`dist/csr/${entry}.js`, false)) {
       expect(file.replaceAll("\\", "/")).not.toMatch(
-        /\/sicf\/(?!source-zone\.js$)|-with-sicf\.js$/,
+        /\/sicf\/(?!source-instance\.js$)|-with-sicf\.js$/,
       );
     }
   }

@@ -13,10 +13,10 @@ Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`, or in 
 | Source registry | `sources` | `sources` |
 | Module resolution | MRF infrastructure | MRF infrastructure |
 | Ordinary plugins | Run per source | Run per instance |
-| Composition Zones | No | Yes |
+| Source instances | No | Yes |
 | CAST required | No | No |
 
-Choose SCF for shared module identity and fewer compilations, especially if the same source is reused many times and occurrence-specific transformations are not needed. Choose SICF for independent static source instances, ordinary zone-aware transformations, and occurrence-aware CAST. Each eligible occurrence has its own compilation, even without CAST or a zone-aware plugin. Both features support optional composed AST analysis. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
+Choose SCF for shared module identity and fewer compilations, especially if the same source is reused many times and occurrence-specific transformations are not needed. Choose SICF for independent static source instances, ordinary instance-aware transformations, and occurrence-aware CAST. Each eligible occurrence has its own compilation, even without CAST or an instance-aware plugin. Both features support optional composed AST analysis. The ordinary module-only imports described below are not static source occurrences. Preloaded and native modules keep their normal module semantics.
 
 ## Reuse the same raw source
 
@@ -52,25 +52,25 @@ if (error) throw error;
 
 The root and both Note instances are compiled and executed separately. Each instance receives its own ordinary compilation pipeline. The original source URL and source-relative import resolution remain unchanged. Raw source text can be reused; compiled module namespaces are not shared between eligible occurrences.
 
-## Composition Zones
+## Source instances
 
-Import `getSourceZone` and, optionally, the `SourceZone` type from `next-mdx-remote-client/rsc`.
+Import `getSourceInstance` and, optionally, the `SourceInstance` type from `next-mdx-remote-client/rsc`. `getSourceInstanceId(target)` is a shortcut for `getSourceInstance(target)?.instanceId`.
 
 ```ts
-interface SourceZone {
+interface SourceInstance {
   readonly sourceId: string;
-  readonly occurrenceId: string;
-  readonly parent?: SourceZone;
+  readonly instanceId: string;
+  readonly parent?: SourceInstance;
 }
 ```
 
-The accessor accepts an ordinary or composed AST node or an ordinary VFile and returns its recorded immutable zone, or `undefined`. For the example above, the root has no zone, and the Note instances have the same `sourceId` but different `occurrenceId` values: `"note"` and `"note-1"`.
+The accessor accepts an ordinary or composed AST node or an ordinary VFile and returns the immutable instance it belongs to, or `undefined`. For the example above, the root has no instance, and the Note instances have the same `sourceId` but different `instanceId` values: `"note"` and `"note-1"`.
 
-The occurrence ID uses a readable basename of the original source key, not the import binding. The first occurrence is unnumbered; additional occurrences use an increasing suffix (`note`, `note-1`, `note-2`). Counters are shared throughout one evaluation, including nested sources, and reset on the next evaluation. The `parent` descriptor preserves the composition hierarchy independently of the name.
+The instance ID uses a readable basename of the original source key, not the import binding. The first occurrence is unnumbered; additional occurrences use an increasing suffix (`note`, `note-1`, `note-2`). Counters are shared throughout one evaluation, including nested sources, and reset on the next evaluation. The `parent` descriptor preserves the composition hierarchy independently of the name.
 
 For example:
 
-| Source occurrence | `occurrenceId` | Parent occurrence |
+| Source occurrence | `instanceId` | Parent occurrence |
 | --- | --- | --- |
 | Introduction.mdx | `introduction` | — |
 | Note.mdx | `note` | `introduction` |
@@ -81,22 +81,22 @@ For example:
 
 For URLs, the basename is derived from the pathname (without query or fragment); for bare keys, it is derived from the last nonempty path segment. The name is URI-decoded when possible, stripped of a final `.md` or `.mdx`, lowercased and normalized to letters, marks, numbers, underscores and hyphens. An empty normalized name becomes `source`. Different canonical keys with the same normalized name share the naming sequence; suffixes already used by another source name are skipped. The original `sourceId` is never changed.
 
-Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached zoned source can prevent earlier namespaces from executing. Unzoned module-only dependencies retain their normal preparation at execution time. Occurrence names are deterministic for an unchanged static composition but may change when the document or its plugins change. They are evaluation-local identifiers, not persistent anchor names, global document identifiers or a prescribed HTML ID format.
+Reached eligible instances are compiled depth-first in the order of the final ordinary HAST use-sites, even when the imports are declared in a different order. Their module namespaces are then executed in the original static dependency order. As a result, compile-time plugin and raw getter timing may differ from module execution order; a compilation failure in a reached source instance can prevent earlier namespaces from executing. Module-only dependencies without an instance retain their normal preparation at execution time. Instance IDs are deterministic for an unchanged static composition but may change when the document or its plugins change. They are evaluation-local identifiers, not persistent anchor names, global document identifiers or a prescribed HTML ID format.
 
-Zone information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node created by a transformer after that stage's entry is not automatically associated; use `getSourceZone(file)` for the current ordinary document context. Nodes present at the next stage's entry receive that stage's association. A node and its VFile refer to the same descriptor. The root and module-only branches have no zone. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no zone. The initial composed analysis VFile has no zone. `getSourceId()` remains the separate SCF/CAST API and returns `undefined` for SICF nodes. When switching from SCF to SICF, update document-prefix callbacks to use `getSourceZone()`; changing only the feature flag does not adapt a SCF-specific callback.
+Instance information is associated before ordinary remark and rehype transformers execute. It is not inserted into AST metadata, VFile data, scope, or HTML. A node that a plugin adds to an ordinary tree later belongs to the instance of its document; `getSourceInstance(file)` gives the same instance for a node that is not in the tree yet. A node and its VFile refer to the same descriptor. The root and module-only branches have no instance. Composed snapshots preserve the same immutable descriptors; new nodes created by composed transformers have no instance. The initial composed analysis VFile has no instance. `getSourceId()` returns `instance.sourceId` for SICF nodes, so a document-prefix callback written for SCF keeps working after switching to SICF, but it cannot tell the uses apart; use `getSourceInstance()` for that.
 
 ### Give generated heading IDs an occurrence-specific prefix
 
 The existing [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) supports a function prefix. No adjustment to the plugin itself is required:
 
 ```tsx
-import { evaluate, getSourceZone } from "next-mdx-remote-client/rsc";
+import { evaluate, getSourceInstance } from "next-mdx-remote-client/rsc";
 import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
 
 const slugOptions: FlexibleSlugOptions = {
   prefix(node) {
-    const zone = getSourceZone(node);
-    return zone ? `${zone.occurrenceId}-` : "";
+    const instance = getSourceInstance(node);
+    return instance ? `${instance.instanceId}-` : "";
   },
 };
 
@@ -117,7 +117,7 @@ For the two static Note occurrences, this policy generates `note-note` and `note
 
 #### Occurrence IDs and persistent links
 
-A generated prefix using `occurrenceId` distinguishes instances in the current static composition. It is not a stable permalink. Inserting an earlier occurrence, even inside another partial, may renumber later occurrences:
+A generated prefix using `instanceId` distinguishes instances in the current static composition. It is not a stable permalink. Inserting an earlier occurrence, even inside another partial, may renumber later occurrences:
 
 | Existing heading | Before inserting an earlier Note | After insertion |
 | --- | --- | --- |
@@ -131,13 +131,13 @@ If public bookmarks or externally published anchors must remain stable across ed
 For your own plugin, use the VFile context when inspecting both existing and newly created nodes:
 
 ```ts
-import { getSourceZone } from "next-mdx-remote-client/rsc";
+import { getSourceInstance } from "next-mdx-remote-client/rsc";
 import type { Root } from "mdast";
 import type { Plugin } from "unified";
 
-const remarkInspectZone: Plugin<[], Root> = () => (tree, file) => {
-  const zone = getSourceZone(file);
-  // Apply your ordinary transformation using the current zone.
+const remarkInspectInstance: Plugin<[], Root> = () => (tree, file) => {
+  const instance = getSourceInstance(file);
+  // Apply your ordinary transformation using the current instance.
 };
 ```
 
@@ -151,13 +151,13 @@ Enable CAST with SICF using the same `operateInComposedAst` and `operateOnlyInCo
 | --- | --- | --- |
 | Snapshot identity | Source ID | Occurrence ID |
 | Repeated source | Clone of the same compiled document snapshot | Independently compiled document snapshot |
-| Provenance | `getSourceId()` | `getSourceZone()` |
+| Provenance | `getSourceId()` | `getSourceInstance()` |
 | Composed MDAST | Yes | Yes |
 | Composed HAST | Yes | Yes |
 | Composed plugin execution | `unified-ast-transform` | `unified-ast-transform` |
 | Mutation projection into rendering | No | No |
 
-Both modes capture final ordinary AST snapshots only for the stages with active composed plugins. In SICF, the snapshots are keyed by the actual occurrence IDs allocated during ordinary compilation. Every composed source node retains its original immutable zone descriptor, including its parent. Root nodes remain unzoned; an ordinary node created by a plugin can acquire the containing document's zone in the composed snapshot, but a node newly created by a composed transformer does not automatically acquire one.
+Both modes capture final ordinary AST snapshots only for the stages with active composed plugins. In SICF, the snapshots are keyed by the actual occurrence IDs allocated during ordinary compilation. Every composed source node retains its original immutable instance descriptor, including its parent. Root nodes have no instance; an ordinary node created by a plugin can acquire the containing document's instance in the composed snapshot, but a node newly created by a composed transformer does not automatically acquire one.
 
 ### Collect a TOC from independently instantiated sources
 
@@ -166,7 +166,7 @@ Use [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) in o
 ```tsx
 import {
   evaluate,
-  getSourceZone,
+  getSourceInstance,
   operateOnlyInComposedAst,
 } from "next-mdx-remote-client/rsc";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
@@ -184,8 +184,8 @@ const { content, scope, error } = await evaluate({
       rehypePlugins: [
         [rehypeFlexibleSlug, {
           prefix(node) {
-            const zone = getSourceZone(node);
-            return zone ? `${zone.occurrenceId}-` : "";
+            const instance = getSourceInstance(node);
+            return instance ? `${instance.instanceId}-` : "";
           },
         }],
         operateOnlyInComposedAst(rehypeFlexibleToc),
@@ -208,7 +208,7 @@ A composed `remark-flexible-toc` with an occurrence-based prefix can also produc
 - The final ordinary HAST determines which source instances are compiled. Composed HAST expands the exact reached use-sites; generated private import aliases are not exposed in analysis snapshots.
 - Composed MDAST expands an earlier static flow use-site only when it maps unambiguously to a reached final HAST occurrence with the same canonical source binding. Ordinary rehype may delete, reorder, add, clone or rebind JSX. Surviving references retain their real occurrence identities, while removed, replaced or ambiguous earlier sites stay opaque. A new HAST-only site appears only in composed HAST. The original JSX ordering of each snapshot is preserved.
 - For composed remark, SICF records the MDAST-to-HAST flow use-site relationship at MDX lowering. It preserves custom remark-rehype handlers; a single corresponding flow node can be linked, but array/removed/non-flow outputs are not guessed. It inserts no zone nodes or metadata markers.
-- ESM is removed from detached analysis snapshots. Preloaded/native modules, unzoned module-only raw source branches and ineligible JSX remain opaque. No extra source compilation or dynamic render simulation is performed.
+- ESM is removed from detached analysis snapshots. Preloaded/native modules, module-only raw source branches without an instance and ineligible JSX remain opaque. No extra source compilation or dynamic render simulation is performed.
 - Plugins run with the same [CAST transformer contract](source-composition.md#composed-ast-cast) as SCF: context-independent same-type transformers, registration order, remark before rehype, and the final analysis VFile's data and messages committed to the root. Selected analysis data enters the root scope after child namespace execution and before root execution; it does not retroactively change child scope.
 - The two composition utilities enforce their existing clone and expansion safeguards. No composed ESTree stage is provided.
 
@@ -216,7 +216,7 @@ A composed `remark-flexible-toc` with an occurrence-based prefix can also produc
 
 `serialize` accepts `enableSourceInstanceComposition` as well. Everything in [Use SCF in the Pages Router](source-composition.md#use-scf-in-the-pages-router) also applies to SICF: how to register sources, supply `modules`, change the `scope` and keep client references stable. This section covers what is specific to SICF.
 
-The following page repeats a partial and links to each occurrence from a table of contents. Import `getSourceZone` from `next-mdx-remote-client/serialize`; it is the same function as in `/rsc`.
+The following page repeats a partial and links to each occurrence from a table of contents. Import `getSourceInstance` from `next-mdx-remote-client/serialize`; it is the same function as in `/rsc`.
 
 ```tsx
 // pages/article.tsx
@@ -225,7 +225,7 @@ import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-sl
 import rehypeFlexibleToc, { type TocItem } from "rehype-flexible-toc";
 import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
 import {
-  getSourceZone,
+  getSourceInstance,
   operateOnlyInComposedAst,
   serialize,
 } from "next-mdx-remote-client/serialize";
@@ -245,8 +245,8 @@ import Note from "./Note.mdx";
 
 const slugOptions: FlexibleSlugOptions = {
   prefix(node) {
-    const zone = getSourceZone(node);
-    return zone ? `${zone.occurrenceId}-` : "";
+    const instance = getSourceInstance(node);
+    return instance ? `${instance.instanceId}-` : "";
   },
 };
 
@@ -291,7 +291,7 @@ export default function Article({ scope, ...props }: Props) {
 }
 ```
 
-The two notes get the IDs `note-note` and `note-1-note`, and the links point to them. The client code is the same as for SCF. Zones, occurrence IDs, limits and module semantics are the same as in RSC, with one difference in timing: every reached raw source is compiled in `serialize`, including sources imported only for their exports, so their compilation errors are always reported there.
+The two notes get the IDs `note-note` and `note-1-note`, and the links point to them. The client code is the same as for SCF. Instances, instance IDs, limits and module semantics are the same as in RSC, with one difference in timing: every reached raw source is compiled in `serialize`, including sources imported only for their exports, so their compilation errors are always reported there.
 
 ### Payload size
 
@@ -303,15 +303,15 @@ An eligible site is a childless MDX JSX flow element in the final ordinary HAST 
 
 | Import or usage | Behavior |
 | --- | --- |
-| First eligible use of a raw key in a parent | Uses the original canonical import binding and a zone |
-| Additional eligible use of that raw key in the same parent | Separate compiled instance with a private binding and its own zone |
+| First eligible use of a raw key in a parent | Uses the original canonical import binding and an instance |
+| Additional eligible use of that raw key in the same parent | Separate compiled instance with a private binding and its own instance ID |
 | Raw key used in another parent instance | Independent local namespace |
-| Raw module imported only for exports, layout, side effects or noneligible usages | One conventional unzoned namespace per key in that parent, including its unzoned dependency subtree |
+| Raw module imported only for exports, layout, side effects or noneligible usages | One conventional namespace per key in that parent, without an instance, including its dependency subtree |
 | Authored named/default import or dynamic import of a locally prepared raw key | The canonical namespace in the same parent; the first eligible instance if present |
 | Dynamic-only raw dependency not prepared in that parent | An error, even if another parent prepared that source |
 | Preloaded or native module | Existing MRF behavior |
 
-Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independently zoned instances. These usages use ordinary module semantics rather than creating zones; a zone-based prefix may consequently be empty or shared. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
+Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independent instances. These usages use ordinary module semantics rather than creating instances; an instance-based prefix may consequently be empty or shared. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
 
 SICF preserves the SCF source-key/base-URL rules, raw registry format policy, inherited root scope, per-document frontmatter and ordinary compiler options. With MRF enabled, keep `modules` and `sources` disjoint. As in SCF, MRF is optional. In RSC without MRF, native loading applies to unregistered external imports even if `nativeModuleImportFallback: false` is supplied. Enable MRF as well to make that option effective; existing `disableImports` restrictions still apply. For native imports from root or nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production). Generated instance bindings are private and cannot be retrieved through authored dynamic imports. They are not user-addressable registry keys.
 
@@ -319,11 +319,11 @@ SICF preserves the SCF source-key/base-URL rules, raw registry format policy, in
 
 The [SCF raw-source discovery examples](source-composition.md#discover-reusable-sources-automatically) also apply to SICF: use the same raw `sources` registry and enable `enableSourceInstanceComposition` instead of `enableSourceComposition`.
 
-The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary zones without CAST and static occurrence semantics were additionally checked through Node SSR. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) verified the expected successful and failed standalone imports under both bundlers, with and without explicit file tracing includes. Deployment files and runtime-relative URLs remain application responsibilities.
+The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary instances without CAST and static occurrence semantics were additionally checked through Node SSR. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) verified the expected successful and failed standalone imports under both bundlers, with and without explicit file tracing includes. Deployment files and runtime-relative URLs remain application responsibilities.
 
 ### Compilation cost
 
-SICF compiles the article plus every zoned occurrence. SCF compiles the article plus every distinct document. The difference therefore depends on how often the same document is repeated:
+SICF compiles the article plus every source instance. SCF compiles the article plus every distinct document. The difference therefore depends on how often the same document is repeated:
 
 - **Each document used once:** both compile the same number of documents. SICF was 4–16% slower.
 - **The same document repeated:** each extra use of a document of about 2 KB added about 4 ms with SICF and almost nothing with SCF. With ten uses, SICF took about 9 times as long as SCF.

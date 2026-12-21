@@ -15,12 +15,12 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import {
   evaluate,
-  getSourceZone,
+  getSourceInstance,
   getSourceId,
   MDXRemote,
   operateOnlyInComposedAst,
   type EvaluateOptions,
-  type SourceZone,
+  type SourceInstance,
   type Sources,
   type Modules,
 } from "../src/rsc/index.js";
@@ -72,9 +72,9 @@ const raw = { [note]: "## Note" };
 const headingIds: Plugin<[], HastRoot> = () => (tree) => {
   for (const node of tree.children) {
     if (node.type === "element" && /^h[1-6]$/.test(node.tagName) && !node.properties.id) {
-      const zone = getSourceZone(node);
+      const zone = getSourceInstance(node);
       const text = node.children.map((n) => (n.type === "text" ? n.value : "")).join("");
-      node.properties.id = (zone ? zone.occurrenceId + "-" : "") + text.toLowerCase();
+      node.properties.id = (zone ? zone.instanceId + "-" : "") + text.toLowerCase();
     }
   }
 };
@@ -188,20 +188,22 @@ describe("SICF core activation", () => {
 
 describe("ordinary composition zones", () => {
   it("provides one immutable descriptor per occurrence through ordinary nodes and files, without metadata leakage", async () => {
-    expectTypeOf<ReturnType<typeof getSourceZone>>().toEqualTypeOf<SourceZone | undefined>();
-    const seen: (SourceZone | undefined)[] = [];
+    expectTypeOf<ReturnType<typeof getSourceInstance>>().toEqualTypeOf<
+      SourceInstance | undefined
+    >();
+    const seen: (SourceInstance | undefined)[] = [];
     const inspect: Plugin<[], Root> = () => (tree, file) => {
-      const zone = getSourceZone(file);
-      expect(getSourceZone(tree)).toBe(zone);
-      for (const child of tree.children) expect(getSourceZone(child)).toBe(zone);
-      expect(getSourceId(tree)).toBeUndefined();
+      const zone = getSourceInstance(file);
+      expect(getSourceInstance(tree)).toBe(zone);
+      for (const child of tree.children) expect(getSourceInstance(child)).toBe(zone);
+      expect(getSourceId(tree)).toBe(zone?.sourceId);
       seen.push(zone);
       file.data.custom = "ordinary";
     };
 
     const inspectHast: Plugin<[], HastRoot> = () => (tree, file) => {
-      expect(getSourceZone(tree)).toBe(seen.at(-1));
-      expect(getSourceZone(file)).toBe(seen.at(-1));
+      expect(getSourceInstance(tree)).toBe(seen.at(-1));
+      expect(getSourceInstance(file)).toBe(seen.at(-1));
     };
 
     const read = vi.fn(() => "## Note");
@@ -222,8 +224,8 @@ describe("ordinary composition zones", () => {
     );
     expect(seen).toEqual([
       undefined,
-      { sourceId: note, occurrenceId: "note" },
-      { sourceId: note, occurrenceId: "note-1" },
+      { sourceId: note, instanceId: "note" },
+      { sourceId: note, instanceId: "note-1" },
     ]);
     expect(Object.isFrozen(seen[1])).toBe(true);
     expect(seen[1]).not.toBe(seen[2]);
@@ -233,30 +235,25 @@ describe("ordinary composition zones", () => {
   });
 
   it("keeps concurrent evaluations and reused constructed functions independent", async () => {
-    const zones: SourceZone[] = [];
+    const zones: SourceInstance[] = [];
     const capture: Plugin<[], Root> = () => (_tree, file) => {
-      const zone = getSourceZone(file);
+      const zone = getSourceInstance(file);
       if (zone) zones.push(zone);
     };
 
     const options = { mdxOptions: { remarkPlugins: [capture] } };
     const results = await Promise.all([sicf(twice, options), sicf(twice, options)]);
     expect(html(results[0])).toBe(html(results[1]));
-    expect(zones.map((z) => z.occurrenceId).sort()).toEqual([
-      "note",
-      "note",
-      "note-1",
-      "note-1",
-    ]);
+    expect(zones.map((z) => z.instanceId).sort()).toEqual(["note", "note", "note-1", "note-1"]);
     expect(new Set(zones).size).toBe(4);
   });
 
   it("provides nested zones in actual JSX order, not import order", async () => {
     const intro = url("intro.mdx");
     const disclaimer = url("disclaimer.mdx");
-    const zones: SourceZone[] = [];
+    const zones: SourceInstance[] = [];
     const inspect: Plugin<[], Root> = () => (_tree, file) => {
-      const zone = getSourceZone(file);
+      const zone = getSourceInstance(file);
       if (zone) zones.push(zone);
     };
 
@@ -272,7 +269,7 @@ describe("ordinary composition zones", () => {
       },
     );
     expect(html(result)).toBe('<h2 id="note-note">Note</h2>\n<h2 id="note-1-note">Note</h2>');
-    expect(zones.map((z) => z.occurrenceId)).toEqual(["intro", "note", "disclaimer", "note-1"]);
+    expect(zones.map((z) => z.instanceId)).toEqual(["intro", "note", "disclaimer", "note-1"]);
     expect(zones[1].parent).toBe(zones[0]);
     expect(zones[3].parent).toBe(zones[2]);
     expect(zones[1].sourceId).toBe(note);
@@ -281,9 +278,9 @@ describe("ordinary composition zones", () => {
 
   it("numbers nested and root occurrences in document order while preserving module execution order", async () => {
     const executed: string[] = [];
-    const zones: SourceZone[] = [];
+    const zones: SourceInstance[] = [];
     const inspect: Plugin<[], Root> = () => (_tree, file) => {
-      const zone = getSourceZone(file);
+      const zone = getSourceInstance(file);
       if (zone) zones.push(zone);
     };
 
@@ -304,7 +301,7 @@ describe("ordinary composition zones", () => {
     expect(html(result)).toBe(
       '<h2 id="note-note">Note</h2>\n<h2 id="note-1-note">Note</h2>\n<h2 id="note-2-note">Note</h2>\n<h2 id="note-3-note">Note</h2>',
     );
-    expect(zones.map((zone) => zone.occurrenceId)).toEqual([
+    expect(zones.map((zone) => zone.instanceId)).toEqual([
       "intro",
       "note",
       "disclaimer",
@@ -337,9 +334,9 @@ describe("ordinary composition zones", () => {
       url("/"),
       url("other/Note-1.mdx"),
     ];
-    const seen: SourceZone[] = [];
+    const seen: SourceInstance[] = [];
     const inspect: Plugin<[], Root> = () => (_tree, file) => {
-      const zone = getSourceZone(file);
+      const zone = getSourceInstance(file);
       if (zone) seen.push(zone);
     };
 
@@ -366,7 +363,7 @@ describe("ordinary composition zones", () => {
       "note-1-1",
       "note-1-2",
     ];
-    expect(seen.map((zone) => zone.occurrenceId)).toEqual(expected);
+    expect(seen.map((zone) => zone.instanceId)).toEqual(expected);
     expect(seen.map((zone) => zone.sourceId)).toEqual(order.map((i) => sources[i]));
     expect(html(result)).toBe(
       expected.map((id) => `<h2 id="${id}-heading">Heading</h2>`).join("\n"),
@@ -375,14 +372,14 @@ describe("ordinary composition zones", () => {
 
   it("uses file context for nodes created by a plugin, then registers them at the next stage", async () => {
     const plugin: Plugin<[], Root> = () => (tree, file) => {
-      const zone = getSourceZone(file);
+      const zone = getSourceInstance(file);
       if (!zone) return;
       const generated: Root["children"][number] = {
         type: "heading",
         depth: 3,
         children: [{ type: "text", value: "New" }],
       };
-      expect(getSourceZone(generated)).toBeUndefined();
+      expect(getSourceInstance(generated)).toBeUndefined();
       tree.children.push(generated);
     };
 
@@ -394,18 +391,18 @@ describe("ordinary composition zones", () => {
   it("clears a reused VFile's previous zone when it becomes the root", async () => {
     let childFile: VFile | undefined;
     const capture: Plugin<[], Root> = () => (_tree, file) => {
-      if (getSourceZone(file)) childFile = file;
+      if (getSourceInstance(file)) childFile = file;
     };
 
     expect(
       html(await sicf(importNote + "<Note />", { mdxOptions: { remarkPlugins: [capture] } })),
     ).toContain('id="note-note"');
     if (!childFile) throw new Error("Child file missing");
-    expect(getSourceZone(childFile)?.sourceId).toBe(note);
+    expect(getSourceInstance(childFile)?.sourceId).toBe(note);
     childFile.value = "# Root";
     const inspect: Plugin<[], Root> = () => (tree, file) => {
-      expect(getSourceZone(file)).toBeUndefined();
-      expect(getSourceZone(tree)).toBeUndefined();
+      expect(getSourceInstance(file)).toBeUndefined();
+      expect(getSourceInstance(tree)).toBeUndefined();
     };
 
     expect(html(await sicf(childFile, { mdxOptions: { remarkPlugins: [inspect] } }))).toBe(
@@ -418,7 +415,7 @@ describe("ordinary composition zones", () => {
       (clone: boolean): Plugin<[], HastRoot> =>
       () =>
       (tree, file) => {
-        if (getSourceZone(file)) return;
+        if (getSourceInstance(file)) return;
         const node = tree.children.find((n) => n.type === "mdxJsxFlowElement");
         if (!node) throw new Error("Missing site");
         expect(node.name).toBe("Note");
@@ -491,9 +488,9 @@ describe("SICF module semantics", () => {
   });
 
   it("keeps module-only subtrees unzoned and prepares ordinary raw dependencies", async () => {
-    const observed: (SourceZone | undefined)[] = [];
+    const observed: (SourceInstance | undefined)[] = [];
     const inspect: Plugin<[], Root> = () => (_tree, file) => {
-      observed.push(getSourceZone(file));
+      observed.push(getSourceInstance(file));
     };
 
     const result = await sicf('import {value} from "./middle.mdx"\n\n{value}', {
@@ -652,7 +649,7 @@ describe("SICF module semantics", () => {
     const child = url("nested/child.mdx");
     const nestedNote = url("nested/Note.mdx");
     const plugin: Plugin<[], Root> = () => (_tree, file) => {
-      file.data.local = getSourceZone(file)?.occurrenceId ?? "root";
+      file.data.local = getSourceInstance(file)?.instanceId ?? "root";
     };
 
     const result = await sicf(

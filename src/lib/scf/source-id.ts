@@ -4,7 +4,10 @@
  */
 
 import type { Node } from "mdast-util-compose";
-import { getSourceZone } from "../sicf/source-zone.js";
+import type { VFile } from "vfile";
+
+import { recordedSourceInstance } from "../sicf/source-instance.js";
+import { getSourceFile } from "../source-context.js";
 
 type SourceLookup = (node: Node) => string | undefined;
 
@@ -12,21 +15,34 @@ let ordinarySourceIds: WeakMap<object, string> | undefined;
 let mdastLookup: SourceLookup | undefined;
 let hastLookup: SourceLookup | undefined;
 
-/** Returns the source identity of an ordinary or composed AST node. */
-export function getSourceId(node: object): string | undefined {
-  // The utility accessors use WeakMap lookups, not AST shape inspection.
+/**
+ * Returns the `sources` key of the document that a node or VFile comes from. A node without
+ * a recorded identity, such as one compiled without CAST, takes the key of its document.
+ */
+export function getSourceId(target: Node | VFile): string | undefined {
+  const id = recordedSourceId(target);
+  if (id !== undefined) return id;
+
+  const file = getSourceFile(target);
+  return file && file !== target ? recordedSourceId(file) : undefined;
+}
+
+/** The identity recorded for the target itself, without looking up its document. */
+export function recordedSourceId(target: object): string | undefined {
+  const instance = recordedSourceInstance(target);
+  if (instance) return instance.sourceId;
+
+  // The utility accessors use WeakMap lookups, not AST shape inspection. Composed SICF
+  // nodes are recorded as instances above, so these lookups only see SCF identities.
   return (
-    ordinarySourceIds?.get(node) ??
-    // Both CAST implementations use the same utility accessors. SICF's
-    // occurrence IDs are not SCF source IDs.
-    (getSourceZone(node as Node)
-      ? undefined
-      : (mdastLookup?.(node as Node) ?? hastLookup?.(node as Node)))
+    ordinarySourceIds?.get(target) ??
+    mdastLookup?.(target as Node) ??
+    hastLookup?.(target as Node)
   );
 }
 
 export function registerSourceId(node: object, id: string): void {
-  if (getSourceId(node) === undefined) {
+  if (recordedSourceId(node) === undefined) {
     (ordinarySourceIds ??= new WeakMap()).set(node, id);
   }
 }

@@ -23,10 +23,10 @@ import {
 } from "../lib/sicf/instance-plan.js";
 import { runWithSourceInstances } from "../lib/sicf/run-with-sicf.js";
 import {
-  associateSourceZone,
-  createSourceZoneAllocator,
-  type SourceZone,
-} from "../lib/sicf/source-zone.js";
+  associateSourceInstance,
+  createSourceInstanceAllocator,
+  type SourceInstance,
+} from "../lib/sicf/source-instance.js";
 import type { RunResult } from "../lib/types.js";
 import type { InstanceComposition } from "../lib/sicf/composed-ast.js";
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
@@ -69,7 +69,7 @@ export async function evaluateWithSourceInstanceComposition<
     !disableImports &&
     (enableModuleResolution !== true || nativeModuleImportFallback !== false);
   const rawSources = new Map<string, string>();
-  const allocateZone = createSourceZoneAllocator();
+  const allocateZone = createSourceInstanceAllocator();
   let inheritedScope: Record<string, unknown> = {};
   let compilations = 0;
 
@@ -80,7 +80,7 @@ export async function evaluateWithSourceInstanceComposition<
     baseUrl: string | URL | undefined,
     active: readonly string[],
     isRoot: boolean,
-    zone?: SourceZone,
+    zone?: SourceInstance,
   ): Promise<PreparedDocument> {
     registerSourceContext(file, matter, localScope);
 
@@ -108,9 +108,11 @@ export async function evaluateWithSourceInstanceComposition<
       debugCompiledSource: isRoot ? debug?.compiledSource : undefined,
       nativeFallback,
       observers: {
-        beforeRemark: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
+        beforeRemark: () => (tree, currentFile) =>
+          associateSourceInstance(tree, currentFile, zone),
         afterRemark: observation?.captureRemark && (() => observation.captureRemark),
-        beforeRehype: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
+        beforeRehype: () => (tree, currentFile) =>
+          associateSourceInstance(tree, currentFile, zone),
         afterRehype: () => (tree, currentFile) => {
           if (allowZones) {
             observation?.captureRehype?.(tree);
@@ -138,7 +140,7 @@ export async function evaluateWithSourceInstanceComposition<
 
     async function prepareRaw(
       sourceId: string,
-      childZone?: SourceZone,
+      childZone?: SourceInstance,
     ): Promise<PreparedDocument> {
       if (!rootBase || !URL.canParse(rootBase)) {
         throw new Error(

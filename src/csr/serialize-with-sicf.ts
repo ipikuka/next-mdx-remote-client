@@ -28,10 +28,10 @@ import {
   type InstancePlan,
 } from "../lib/sicf/instance-plan.js";
 import {
-  associateSourceZone,
-  createSourceZoneAllocator,
-  type SourceZone,
-} from "../lib/sicf/source-zone.js";
+  associateSourceInstance,
+  createSourceInstanceAllocator,
+  type SourceInstance,
+} from "../lib/sicf/source-instance.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
@@ -66,7 +66,7 @@ export async function serializeWithSourceInstanceComposition<
   const useModules = options.enableModuleResolution === true;
   const rootBase = mdxOptions.baseUrl ?? undefined;
   const rawSources = new Map<string, string>();
-  const allocateZone = createSourceZoneAllocator();
+  const allocateZone = createSourceInstanceAllocator();
   let rootPlan: InstancePlan = new Map();
   let compilations = 0;
 
@@ -75,7 +75,7 @@ export async function serializeWithSourceInstanceComposition<
     baseUrl: string | URL | undefined,
     active: readonly string[],
     isRoot: boolean,
-    zone?: SourceZone,
+    zone?: SourceInstance,
   ): Promise<InstanceDocument> {
     let plan: InstancePlan = new Map();
     const selection = isRoot ? vfileDataIntoScope : undefined;
@@ -99,9 +99,11 @@ export async function serializeWithSourceInstanceComposition<
       disableExports: isRoot ? disableExports : undefined,
       disableImports: isRoot ? disableImports : undefined,
       observers: {
-        beforeRemark: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
+        beforeRemark: () => (tree, currentFile) =>
+          associateSourceInstance(tree, currentFile, zone),
         afterRemark: observation?.captureRemark && (() => observation.captureRemark),
-        beforeRehype: () => (tree, currentFile) => associateSourceZone(tree, currentFile, zone),
+        beforeRehype: () => (tree, currentFile) =>
+          associateSourceInstance(tree, currentFile, zone),
         afterRehype: () => (tree, currentFile) => {
           if (allowZones) {
             observation?.captureRehype?.(tree);
@@ -160,7 +162,7 @@ export async function serializeWithSourceInstanceComposition<
   async function compileSource(
     sourceId: string,
     active: readonly string[],
-    zone?: SourceZone,
+    zone?: SourceInstance,
   ): Promise<InstanceLink["source"]> {
     if (!rootBase || !URL.canParse(rootBase)) {
       throw new Error(
