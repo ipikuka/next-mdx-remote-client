@@ -156,6 +156,22 @@ export default function Page({ scope, ...props }: Props) {
 
 In the `app` router, pass the same options to `evaluate`, import everything from `next-mdx-remote-client/rsc`, and read `scope.toc` from the result.
 
+### If a heading contains a value
+
+A heading such as `## {frontmatter.title}` gets an incomplete ID, such as `note-`, and an empty link in the table of contents. The [source composition guide](source-composition.md#a-heading-that-contains-a-value) explains why. The solution is the same here. Keep `slugOptions` for the names:
+
+```ts
+import { getSourceContext, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import { withExpressionValues } from "unified-mdx-expression-values";
+
+const rehypePlugins = [
+  [withExpressionValues(rehypeFlexibleSlug, getSourceContext), slugOptions],
+  operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext)),
+];
+```
+
+If the title in `note.mdx` is "Usage", the two headings get the IDs `note-usage` and `note-1-usage`, and both links have the text "Usage".
+
 ## How are the names chosen?
 
 The name comes from the file name. The first use gets the plain name, and the next ones get a number: `note`, `note-1`, `note-2`.
@@ -225,6 +241,7 @@ In the `pages` router, the page also gets larger. An article with three document
 | `The "sourcesCompilation" option requires the "sources" option.` | Add `sources`. `{}` is enough. |
 | `The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".` | Check the spelling. |
 | All uses still have the same ID | Add the name to the ID, as in [the example](#give-each-use-its-own-heading-ids). The option alone does not change IDs. |
+| A heading ID ends with `-`, and its link is empty | The heading contains a value. See [the solution](#if-a-heading-contains-a-value). |
 | `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, or the use is not [a simple tag on its own line](#what-counts-as-a-use). |
 
 For other errors, see the [source composition guide](source-composition.md#troubleshooting).

@@ -468,6 +468,47 @@ Four things to know:
 
 Yes. `toc` is in its scope, so the article can say `<Toc items={toc} />`. An imported document cannot see it, because it runs earlier. Pass it as a prop: `<Intro toc={toc} />`, then `{props.toc.length}` in `intro.mdx`.
 
+### A heading that contains a value
+
+A heading can contain a value instead of text:
+
+```mdx
+---
+title: Getting started
+---
+
+## {frontmatter.title}
+```
+
+The page shows "Getting started", but **the heading is missing from the table of contents**. If your headings have a prefix, as in the next section, you get a link without text instead. Plugins run before the MDX does, so they see the code `{frontmatter.title}` and not its value. There is no error or warning.
+
+To fix it, install [`unified-mdx-expression-values`](https://github.com/ipikuka/unified-mdx-expression-values):
+
+```bash
+npm install unified-mdx-expression-values
+```
+
+Then wrap **both** plugins with `withExpressionValues`. `getSourceContext` gives them the frontmatter and the scope of each document:
+
+```ts
+import { getSourceContext, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import rehypeFlexibleToc from "rehype-flexible-toc";
+import { withExpressionValues } from "unified-mdx-expression-values";
+
+const rehypePlugins = [
+  withExpressionValues(rehypeFlexibleSlug, getSourceContext),
+  operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext)),
+];
+```
+
+| | Heading ID | Link text |
+| --- | --- | --- |
+| Without `withExpressionValues` | empty | no link |
+| With `withExpressionValues` | `getting-started` | Getting started |
+
+This also works for values from `scope`, such as `## Version {version}`. In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
+
 ### The same heading in two documents
 
 If `intro.mdx` and the article both have a heading `## Usage`, both get the ID `usage`, and a link can reach only the first. Add the name of the document to the ID with `getSourceId`, which tells a plugin which document a heading comes from:
@@ -533,4 +574,5 @@ export default function Page({ scope, ...props }: Props) {
 | `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
 | `Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.` | Add `sources`. `{}` is enough. |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
-| The table of contents misses a heading | The document is used inside a sentence, with content or inside `{...}`. See [Composed AST](#composed-ast-cast). |
+| A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
+| The headings of an imported document are missing from the table of contents | The document is used inside a sentence, with content or inside `{...}`. See [Composed AST](#composed-ast-cast). |
