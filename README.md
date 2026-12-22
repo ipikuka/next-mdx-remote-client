@@ -18,16 +18,15 @@ A warm thanks 🙌 to [@ErfanEbrahimnia](https://github.com/ErfanEbrahimnia), [@
 **`next-mdx-remote-client`** is recommended in the [`Next.js` official documentation](https://nextjs.org/docs/15/app/guides/mdx#remote-mdx).
 
 > [!IMPORTANT]
-> **Version 3 supports both React 18 (18.3+) and React 19 from a single package** and includes new runtime and rendering optimizations.
+> **Version 3 supports both React 18 (18.3+) and React 19** and includes new runtime and rendering optimizations.
 >
-> See [Installation](#installation) for current requirements and the [v3 upgrade guide](docs/migration_guide_v1_v2_to_v3.md) for changes, compatibility notes, and benchmarks.
+> See [Installation](#installation).
 
 **`next-mdx-remote-client`** is a wrapper of **`@mdx-js/mdx`** for **`nextjs`** applications in order to load MDX content. It is a fork of **`next-mdx-remote`**.
 
 See some blog applications in which **`next-mdx-remote-client`** is used:
 + for a **`app` router demo application** visit [source code](https://github.com/talatkuyuk/next-mdx-remote-client-in-app-router) or [living web site](https://nmrc-in-app-router.vercel.app/),
 + for a **`pages` router demo application** visit [source code](https://github.com/talatkuyuk/next-mdx-remote-client-in-pages-router) or [living web site](https://nmrc-in-pages-router.vercel.app/),
-+ for a **testing application** which uses **both `app` and `pages` router**, visit [source code](https://github.com/talatkuyuk/testing-app-for-next-mdx-remote-client) or [living web site](https://testing-app-for-nmrc.vercel.app/).
 
 ## Why `next-mdx-remote-client`?
 
@@ -36,75 +35,44 @@ I started to create **`next-mdx-remote-client`** in line with the mindset of **`
 **`next-mdx-remote-client`** serves as a **viable alternative** to **`next-mdx-remote`** having **more features**.
 
 **I would like to highlight some main features:**
-+ It supports MDX version 3.
-+ It provides well designed components and functions for both "pages" router and "app" router, which completely isolated from eachother.
++ It supports MDX ver.3
++ It provides well designed APIs for both "pages" router and "app" router, which are completely isolated from each other.
 + It provides internal error handling mechanism.
 + It supports `import statements` and `export statements` in MDX source, which can be disabled as well.
-+ Creating table of contents (TOC) is so easy since it supports passing `vfile.data` into the `scope`.
++ It supports passing `vfile.data` into the `scope` for creating table of contents (TOC) easily. 
 + You can get frontmatter without compiling the source for example for listing articles/posts via `getFrontmatter`.
-+ It exports some components and types from `@mdx-js/mdx` so as you don't need to install.
++ It exports some components and types from `@mdx-js/react` and `mdx/types` so as you don't need to install.
 
-### What's new in v3
-
-- **React 18 and React 19 in one package:** there is no longer a need to select a different major version of this package according to your React version.
-- **Stable MDX execution in React compositions:** `MDXClient` and `MDXClientLazy` reuse their execution result across unrelated parent re-renders, avoiding unnecessary remounts and preserving local component state. Changes to the compiled source or to the scope, frontmatter, or modules references trigger a new execution. Changing `disableRuntimeCache` also triggers a new execution. This memoization is a React optimization, not a guarantee of exactly-once execution.
-- **True lazy MDX execution:** `hydrateLazy` and `MDXClientLazy` defer both execution and rendering on the browser until the scheduled callback runs, while preserving immediate server rendering.
-- **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
-- **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](https://github.com/ipikuka/next-mdx-remote-client#disableruntimecache).
-- **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
-- **Module Resolution Feature (MRF, v3.1.0):** remote MDX can import npm packages, local modules, components and assets from your application. See [MRF](#module-resolution-feature-mrf).
-- **Source Composition Feature (SCF, v3.1.0):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
-- **Source Instance Composition Feature (SICF, v3.1.0):** an alternative to SCF that compiles each use of a document separately, so plugins can tell the uses apart. See [SICF](#source-instance-composition-feature-sicf).
-- **Utilities for plugins (v3.1.0):** remark and rehype plugins can find out which document a node comes from, and which `frontmatter` and `scope` values its expressions see. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
-- **Complete MDX module exports (v3.1.0):** `mod.default` is the compiled MDX component, next to the named exports. It is not enumerable, so existing code that lists, copies or compares `mod` is not affected.
+## Comparison with next-mdx-remote
 
 Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-client`** (v3).
 
 | Features | `next-mdx-remote` | `next-mdx-remote-client` |
 | :--- | :---: | :---: |
-| support MDX version 3 | ✅ | ✅ |
-| ensure internal error handling mechanism in `app` router | ❌ | ✅ |
-| ensure internal error handling mechanism in `pages` router | ❌ | ✅ |
-| support _export-from-MDX_ in `app` router | ❌ | ✅ |
-| support _export-from-MDX_ in `pages` router | ❌ | ✅ |
-| support _import-into-MDX_ in `app` router | ❌ | ✅ |
-| support _import-into-MDX_ in `pages` router | ❌ | ✅ with [MRF](#module-resolution-feature-mrf) in 3.1.0+ |
-| support application-supplied module registry in RSC and CSR | ❌ | ✅ |
-| support importing reusable raw MDX documents in RSC and CSR | ❌ | ✅ |
-| support selective registration of named and default exports | ❌ | ✅ |
-| support registry-first resolution with native module import fallback in RSC | ❌ | ✅ |
-| get frontmatter and mutated scope in `app` router | ❌ | ✅ |
-| get frontmatter and mutated scope in `pages` router | ✅ | ✅ |
-| support options for disabling imports and exports in MDX | ✅ | ✅ |
-| support passing `vfile.data` into the `scope` | ❌ | ✅ |
-| provide utility for getting frontmatter without compiling | ❌ | ✅ |
-| expose `MDXProvider` from `@mdx-js/react` | ❌ | ✅ |
-| provide option for disabling parent `MDXProvider` contexts | ❌ | ✅ |
-| expose the necessary types from `mdx/types` | ❌ | ✅ |
-| injects `React` instance into runtime options | ❌ | ✅ |
-| memoize MDX execution across unrelated client re-renders | ✅ | ✅ |
-| re-execute memoized MDX when the frontmatter reference changes | ❌ | ✅ |
-| defer MDX rendering on the browser when using lazy rendering | ✅ | ✅ |
-| defer compiled MDX execution itself until lazy rendering is ready | ❌ | ✅ |
-| schedule lazy work without modifying browser globals | ❌ | ✅ |
-| reuse constructed MDX functions across separate executions with a bounded runtime cache | ❌ | ✅ |
-| provide an option to bypass the runtime cache | ❌ | ✅ |
-| register the built-in ESM removal plugin only when needed | ✅ | ✅ |
+| **MDX ver.3** | ✅ | ✅ |
+| **import npm packages, local modules and assets in MDX** | ❌ | ✅ |
+| **import other MDX documents in MDX**, supplied as raw strings | ❌ | ✅ |
+| **get exports** from MDX via **`mod`** object | ❌ | ✅ |
+| **disable imports and exports** | ✅ | ✅ |
+| **error handling**, with an `onError` component to show instead of broken MDX | ❌ | ✅ |
+| get **frontmatter** and **mutated scope** in `app` router | ❌ | ✅ |
+| support **passing `vfile.data` into `scope`** | ❌ | ✅ |
+| **utility for getting frontmatter** without compiling | ❌ | ✅ |
+| **disable parent `MDXProvider` contexts** | ❌ | ✅ |
+| provide exports from `@mdx-js/react` and `mdx/types` | ❌ | ✅ |
+| **runtime cache** for running the same compiled MDX, can be turned off | ❌ | ✅ |
+| **no polyfills on `window`**, such as `requestIdleCallback` | ❌ | ✅ |
+| **share the app's `React` instance** with components imported in MDX, through [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
+| **lazy execution**, so the compiled MDX does not run until lazy rendering starts | ❌ | ✅ |
+| **lazy rendering** in the browser | ✅ | ✅ |
+| **avoid re-running MDX** when the page re-renders | ✅ | ✅ |
 
-The runtime and lazy-rendering rows compare the implementations, not measured speed ratios. `next-mdx-remote` already memoizes client execution and conditionally registers its ESM removal plugin. See its [client implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/index.tsx), [server implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/rsc.tsx), and [serialize implementation](https://github.com/hashicorp/next-mdx-remote/blob/main/src/serialize.ts).
-
-> [!IMPORTANT]
-> Throughout this documentation, you will see the abbreviations **CSR** and **RSC**.
->
-> - **CSR** stands for **Client-Side Rendering**. The `/csr` entry point can be used in both the Pages Router and Client Components within the App Router.
-> - **RSC** stands for **React Server Components**. The `/rsc` entry point is intended for server-side MDX evaluation and rendering, particularly in the App Router.
-
-## General considerations about development
+## General considerations about development environment
 
 - It is ESM only package
 - Supports `react` and `react-dom` versions `^18.3.0 || ^19.0.0` from the same package
 - Requires Node.js `^22.18.0 || >=24.11.0`
-- Works with Next.js 14, 15 and 16 in the tested app and pages router combinations; see [Compatibility](#compatibility)
+- Works with `Next.js` 14, 15 and 16 in the tested app and pages router combinations; see [Compatibility](#compatibility)
 - Vitest is used instead of jest for testing
 - Rollup is removed for bundling
 - Test coverage is 100%
@@ -112,12 +80,6 @@ The runtime and lazy-rendering rows compare the implementations, not measured sp
 - The parts client side (csr) and server side (rsc) are completely isolated from each other
 - Exported a small utility to get frontmatter without compiling the source
 - **All functions take named parameters**
-- Supports `import statements` and `export statements` in MDX
-- Export statements in MDX work for **both** `app` and `pages` router
-- Starting in 3.1.0, imports in remote MDX can use an application-supplied registry in both the App Router and the Pages Router.
-
-> [!IMPORTANT]
-> The standard RSC compiler uses native imports, so the target must be loadable by the server runtime. With [module resolution](#module-resolution-feature-mrf) enabled, the application can supply bundled JSX, TypeScript modules and assets. Reusable MDX documents can also be supplied as source strings with [SCF](#source-composition-feature-scf).
 
 ## Installation
 
@@ -130,235 +92,63 @@ npm install next-mdx-remote-client
 ```
 
 - [Migrate from `next-mdx-remote`](docs/migration_guide_nmr_to_nmrc.md)
-- [Upgrade `next-mdx-remote-client` from v1 or v2 to v3](docs/migration_guide_v1_v2_to_v3.md)
+- [Upgrade `next-mdx-remote-client` from v1/v2 to v3](docs/migration_guide_v1_v2_to_v3.md) for changes, compatibility notes, and benchmarks.
+
+## What's new in v3
+
+Version 3 **supports both React 18 and React 19**, so you no longer need to choose a major version of this package according to your React version.
+
+### Optimizations
+
+- **Stable MDX execution in React compositions:** `MDXClient` and `MDXClientLazy` reuse their execution result across unrelated parent re-renders, avoiding unnecessary remounts and preserving local component state. This memoization is a React optimization, not a guarantee of exactly-once execution.
+- **True lazy MDX execution:** `hydrateLazy` and `MDXClientLazy` defer both execution and rendering on the browser until the scheduled callback runs, while preserving immediate server rendering.
+- **Internal idle scheduler:** lazy rendering uses native idle callbacks when available and a cancellable timer fallback otherwise, without modifying browser globals.
+- **Bounded runtime cache:** constructed MDX functions are reused across matching executions in both server and client runtimes. Each execution still uses its own runtime values. The cache is enabled by default and can be bypassed with [`disableRuntimeCache`](#disableruntimecache).
+- **Conditional ESM removal:** the built-in ESM removal plugin is only registered when `disableImports` or `disableExports` is enabled, leaving user-provided plugin configuration alone when neither option is enabled.
+
+### New features (v3.1.0)
+
+- **Module resolution feature (MRF):** remote MDX can import npm packages, local modules, and assets (such as `import { format } from "date-fns"` or `import Chart from "@/components/Chart"`) from your application. See [MRF](#module-resolution-feature-mrf).
+- **Source composition feature (SCF):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
+- **Source instance composition feature (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [SICF](#source-instance-composition-feature-sicf).
+- **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
+- **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="Alice" />`.
 
 ## Which of the new features do I need?
 
-**You may not need any of the three features (mrf, scf, sicf) below.** Enable a feature only when you need it.
+**Maybe none.** If you only pass components and values to MDX, `components` and `scope` are enough. **The new features are opt-in:** if you do not use them, your existing project works without code changes and performs almost the same as before.
 
-| You want to | Use |
-| --- | --- |
-| give MDX a few components, such as `<Button />` | `components` |
-| give MDX values, such as `{author}` | `scope` |
-| let MDX import packages, components or assets itself | module resolution feature (mrf) |
-| let MDX import other MDX documents | source composition feature (scf) |
-| let MDX import other MDX documents and use the same document more than once, with different heading IDs | source instance composition feature (sicf) |
-| let MDX import other MDX documents and build one table of contents from an article and the documents it imports | source instance composition feature (sicf) with `operateOnlyInComposedAst` |
+You need the new features only if your MDX has `import` statements:
 
-SCF and SICF are alternatives to each other. MRF can be combined with either.
+- **It imports packages, components or images**, such as `import { format } from "date-fns"`\
+  → supply them in `modules`. This is [MRF](#module-resolution-feature-mrf).
 
-## Module Resolution Feature (MRF)
+- **It imports other MDX documents**, such as `import Note from "./note.mdx"`\
+  → supply them in `sources`. This is [SCF](#source-composition-feature-scf).
 
-Starting in 3.1.0, remote MDX can import npm packages, local modules, components and assets from your application. Register the modules under the names that the MDX uses.
+- **It uses the same imported document more than once**, and each use needs its own heading IDs\
+  → supply `sources` and add `sourcesCompilation: "compile-per-occurrence"`. This is [SICF](#source-instance-composition-feature-sicf).
 
-```mdx
-import { format } from "date-fns";
+You can use `modules` and `sources` together.
 
-Today is {format(new Date(), "yyyy-MM-dd")}.
-```
+> [!IMPORTANT]
+> In the `app` router, `import` statements in MDX can work even without `modules` if you set `mdxOptions.baseUrl`, but only for files that Node.js can load by itself, such as an installed npm package. Node.js cannot load your `.tsx` components, images or `@/` paths this way. Supply those in [`modules`](#module-resolution-feature-mrf), and other MDX documents in [`sources`](#source-composition-feature-scf).
 
-**In the `app` router**, pass the registry in the options:
+## Security First
 
-```tsx
-import * as DateFns from "date-fns";
-import { MDXRemote } from "next-mdx-remote-client/rsc";
+**Only render MDX you trust.** MDX is not just text: it compiles to JavaScript and runs in your application. MDX written by an attacker can steal data in the browser through **cross-site scripting (XSS)**, or run code on your server through **remote code execution (RCE)**.
 
-export function Article({ source }: { source: string }) {
-  return (
-    <MDXRemote
-      source={source}
-      options={{
-        modules: { "date-fns": DateFns },
-      }}
-    />
-  );
-}
-```
+If your system runs MDX written by other people, take security measures before rendering it. This package has options to **disable** `import` and `export` statements, and plugins can **remove** dangerous expressions, but none of them makes untrusted MDX safe.
 
-**In the `pages` router**, set `enableModuleResolution: true` in `serialize` and pass the registry to the client component:
-
-```tsx
-import * as DateFns from "date-fns";
-import { MDXClient } from "next-mdx-remote-client/csr";
-import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
-
-// keep the registry outside the component, so its reference stays stable
-const modules = { "date-fns": DateFns };
-
-export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
-  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
-
-  return (
-    <MDXClient
-      {...mdxSource}
-      modules={modules}
-    />
-  );
-}
-
-export async function getStaticProps() {
-  const mdxSource = await serialize({
-    source,
-    options: { enableModuleResolution: true },
-  });
-
-  return { props: { mdxSource } };
-}
-```
-
-An import that is not registered falls back to a native import on the server in the `app` router, and is an error in the `pages` router.
-
-See the **[module resolution guide](docs/module-resolution.md)** for relative imports, automatic file discovery and reusable MDX documents, and the [bundler supplement](docs/module-resolution-webpack.md) for Webpack.
-
-## Source Composition Feature (SCF)
-
-Starting in 3.1.0, an MDX document can import other MDX documents that you supply as raw strings. Register each document in `sources` under its URL.
-
-```mdx
-import Note from "./note.mdx";
-
-# My Article
-
-<Note />
-```
-
-`baseUrl` is the URL of the article. The relative import `./note.mdx` is resolved against it, and the result must match a key in `sources`. The URLs are only identifiers; nothing is fetched.
-
-**In the `app` router**, pass the sources in the options:
-
-```tsx
-import { MDXRemote } from "next-mdx-remote-client/rsc";
-
-export function Article({ source }: { source: string }) {
-  return (
-    <MDXRemote
-      source={source}
-      options={{
-        sources: {
-          "https://example.com/note.mdx": "This is a **reusable note**.",
-        },
-        mdxOptions: {
-          baseUrl: "https://example.com/article.mdx",
-        },
-      }}
-    />
-  );
-}
-```
-
-**In the `pages` router**, pass the same options to `serialize`. The client component needs nothing extra:
-
-```tsx
-import { MDXClient } from "next-mdx-remote-client/csr";
-import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
-
-export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
-  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
-
-  return <MDXClient {...mdxSource} />;
-}
-
-export async function getStaticProps() {
-  const mdxSource = await serialize({
-    source,
-    options: {
-      sources: {
-        "https://example.com/note.mdx": "This is a **reusable note**.",
-      },
-      mdxOptions: {
-        baseUrl: "https://example.com/article.mdx",
-      },
-    },
-  });
-
-  return { props: { mdxSource } };
-}
-```
-
-SCF does not require MRF. If your documents also import packages or components, use both: add `modules` in the `app` router, or set `enableModuleResolution: true` and supply `modules` on the client in the `pages` router.
-
-Wrapped with `operateOnlyInComposedAst`, remark and rehype plugins can also analyze the article together with its partials, for example to build a single table of contents.
-
-See the **[source composition guide](docs/source-composition.md)** for nested documents, automatic file discovery, Composed AST (CAST) and the Pages Router.
-
-## Source Instance Composition Feature (SICF)
-
-SICF is an alternative to SCF for articles that use the same document more than once. Supply `sources` as for SCF, and set `sourcesCompilation` to `"compile-per-occurrence"`.
-
-```mdx
-import Note from "./note.mdx";
-
-# My Article
-
-<Note />
-
-<Note />
-```
-
-Suppose `note.mdx` contains the heading `## Usage`. SCF compiles the note once and shares it, so both headings get the same ID. **The advantage of SICF over SCF is that it compiles each `<Note />` separately, so a plugin can find out which `<Note />` a heading belongs to.**
-
-`getSourceInstanceId` provides this information. The `prefix` option of [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) can use it to give each heading a different ID:
-
-```tsx
-import { MDXRemote, getSourceInstanceId } from "next-mdx-remote-client/rsc";
-import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
-
-const slugOptions: FlexibleSlugOptions = {
-  prefix(node) {
-    const instanceId = getSourceInstanceId(node);
-    return instanceId ? `${instanceId}-` : "";
-  },
-};
-
-export function Article({ source }: { source: string }) {
-  return (
-    <MDXRemote
-      source={source}
-      options={{
-        sources: {
-          "https://example.com/note.mdx": "## Usage\n\nThis is a **reusable note**.",
-        },
-        sourcesCompilation: "compile-per-occurrence",
-        mdxOptions: {
-          baseUrl: "https://example.com/article.mdx",
-          rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
-        },
-      }}
-    />
-  );
-}
-```
-
-| | `getSourceInstanceId(node)` | Heading ID with SICF | Heading ID with SCF |
-| --- | --- | --- | --- |
-| First `<Note />` | `note` | `note-usage` | `usage` |
-| Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
-
-**In the `pages` router**, pass the same options to `serialize`, and import `getSourceInstanceId` from `next-mdx-remote-client/serialize`.
-
-If you do not need to tell the uses apart, prefer SCF: SICF compiles more and, in the `pages` router, sends a larger payload.
-
-See the **[source instance composition guide](docs/source-instance-composition.md)** for a detailed comparison with SCF, nested documents, Composed AST (CAST) and limits.
-
-## Initial Security Concerns
-
-Before diving into **`next-mdx-remote-client`**, it’s important to highlight the security risks associated with rendering MDX content.
-
-Because MDX supports JavaScript expressions, it introduces serious security considerations. If the content is not fully trusted and controlled, it can enable **cross-site scripting (XSS)** attacks and even lead to **remote code execution (RCE)**. In the worst-case scenario, attackers could steal sensitive data, inject malicious scripts, install malware, or compromise your server.
-
-> **Never render user-supplied MDX without proper sanitization.**
-
-MDX provides three powerful constructs: **JSX syntax**, **JavaScript expressions**, and **ESM blocks (`mdxjsEsm`)** such as `import` and `export`. **`next-mdx-remote-client`** provides options to disable **ESM blocks (`mdxjsEsm`)**. However, it does **not** take responsibility for securing MDX content itself, as **it operates purely at the rendering layer**. Content sanitization and JS expression control should be handled earlier in the processing pipeline (e.g., at the remark/recma/compilation stage).
-
-If you do not have full control over the MDX source, you should at minimum strip **dangerous JavaScript expressions** before rendering. A recommended approach is to use the remark plugin [**`remark-mdx-remove-expressions`**](https://github.com/ipikuka/remark-mdx-remove-expressions), which removes executable/dangerous MDX expressions at the syntax level.
-
-The module registry and the `disableNativeImportFallback` option control module resolution behavior, not the security of MDX execution. Disabling the native import fallback does not provide a security sandbox. When native fallback is enabled in RSC, MDX can load modules accessible to the server runtime.
-
-**Only compile and execute trusted MDX content.**
-
-For further security concerns you can visit [Security section](#security).
+For details and recommendations, see the [Security](#security) section.
 
 ## The package's exported subpaths
+
+> [!IMPORTANT]
+> Throughout this documentation, you will see the abbreviations **CSR** and **RSC**.
+>
+> - **CSR** stands for **Client-Side Rendering**. The **`/csr`** entry point can be used in both the Pages Router and Client Components within the App Router.
+> - **RSC** stands for **React Server Components**. The **`/rsc`** entry point is intended for server-side MDX evaluation and rendering, particularly in the App Router.
 
 The main entry point and the `/csr` subpath expose the same API.
 
@@ -1822,6 +1612,199 @@ export default function App({ Component, pageProps }) {
 > [!CAUTION]
 > `MDXProvider` does not affect `MDXRemote` or `evaluate`, since React Server Components cannot consume React context. **However, it works with the CSR APIs within Client Components in both the App Router and the Pages Router.**
 
+## Module Resolution Feature (MRF)
+
+Starting in 3.1.0, **remote MDX can import** npm packages, local modules, components and assets from your application. Register the modules under the names that the MDX uses.
+
+```mdx
+import { format } from "date-fns";
+
+Today is {format(new Date(), "yyyy-MM-dd")}.
+```
+
+**In the `app` router**, pass the registry in the options:
+
+```tsx
+import * as DateFns from "date-fns";
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        modules: { "date-fns": DateFns },
+      }}
+    />
+  );
+}
+```
+
+**In the `pages` router**, set `enableModuleResolution: true` in `serialize` and pass the registry to the client component:
+
+```tsx
+import * as DateFns from "date-fns";
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+// keep the registry outside the component, so its reference stays stable
+const modules = { "date-fns": DateFns };
+
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return (
+    <MDXClient
+      {...mdxSource}
+      modules={modules}
+    />
+  );
+}
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({
+    source,
+    options: { enableModuleResolution: true },
+  });
+
+  return { props: { mdxSource } };
+}
+```
+
+An import that is not registered falls back to a native import on the server in the `app` router, and is an error in the `pages` router.
+
+See the **[module resolution guide](docs/module-resolution.md)** for relative imports, automatic file discovery and reusable MDX documents, and the [bundler supplement](docs/module-resolution-webpack.md) for Webpack.
+
+## Source Composition Feature (SCF)
+
+Starting in 3.1.0, an MDX document can import other MDX documents that you supply as raw strings. Register each document in `sources` under its URL.
+
+```mdx
+import Note from "./note.mdx";
+
+# My Article
+
+<Note />
+```
+
+`baseUrl` is the URL of the article. The relative import `./note.mdx` is resolved against it, and the result must match a key in `sources`. The URLs are only identifiers; nothing is fetched.
+
+**In the `app` router**, pass the sources in the options:
+
+```tsx
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        sources: {
+          "https://example.com/note.mdx": "This is a **reusable note**.",
+        },
+        mdxOptions: {
+          baseUrl: "https://example.com/article.mdx",
+        },
+      }}
+    />
+  );
+}
+```
+
+**In the `pages` router**, pass the same options to `serialize`. The client component needs nothing extra:
+
+```tsx
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return <MDXClient {...mdxSource} />;
+}
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({
+    source,
+    options: {
+      sources: {
+        "https://example.com/note.mdx": "This is a **reusable note**.",
+      },
+      mdxOptions: {
+        baseUrl: "https://example.com/article.mdx",
+      },
+    },
+  });
+
+  return { props: { mdxSource } };
+}
+```
+
+SCF does not require MRF. If your documents also import packages or components, use both: add `modules` in the `app` router, or set `enableModuleResolution: true` and supply `modules` on the client in the `pages` router.
+
+Wrapped with `operateOnlyInComposedAst`, remark and rehype plugins can also analyze the article together with its partials, for example to build a single table of contents.
+
+See the **[source composition guide](docs/source-composition.md)** for nested documents, automatic file discovery, Composed AST (CAST) and the Pages Router.
+
+## Source Instance Composition Feature (SICF)
+
+SICF is an alternative to SCF for articles that use the same document more than once. Supply `sources` as for SCF, and set `sourcesCompilation` to `"compile-per-occurrence"`.
+
+```mdx
+import Note from "./note.mdx";
+
+# My Article
+
+<Note />
+
+<Note />
+```
+
+Suppose `note.mdx` contains the heading `## Usage`. SCF compiles the note once and shares it, so both headings get the same ID. **The advantage of SICF over SCF is that it compiles each `<Note />` separately, so a plugin can find out which `<Note />` a heading belongs to.**
+
+`getSourceInstanceId` provides this information. The `prefix` option of [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) can use it to give each heading a different ID:
+
+```tsx
+import { MDXRemote, getSourceInstanceId } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const instanceId = getSourceInstanceId(node);
+    return instanceId ? `${instanceId}-` : "";
+  },
+};
+
+export function Article({ source }: { source: string }) {
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        sources: {
+          "https://example.com/note.mdx": "## Usage\n\nThis is a **reusable note**.",
+        },
+        sourcesCompilation: "compile-per-occurrence",
+        mdxOptions: {
+          baseUrl: "https://example.com/article.mdx",
+          rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
+        },
+      }}
+    />
+  );
+}
+```
+
+| | `getSourceInstanceId(node)` | Heading ID with SICF | Heading ID with SCF |
+| --- | --- | --- | --- |
+| First `<Note />` | `note` | `note-usage` | `usage` |
+| Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
+
+**In the `pages` router**, pass the same options to `serialize`, and import `getSourceInstanceId` from `next-mdx-remote-client/serialize`.
+
+If each use does not need different output, prefer SCF. SICF compiles more and, in the `pages` router, sends a larger payload.
+
+See the **[source instance composition guide](docs/source-instance-composition.md)** for a detailed comparison with SCF, nested documents, Composed AST (CAST) and limits.
+
 ## MDX Components
 
 You can provide a map of custom MDX components, which is a feature of **`@mdx-js/mdx`**, in order to replace HTML tags (see [the list of markdown syntax and equivalent HTML tags](https://mdxjs.com/table-of-components)) with the custom components.
@@ -1934,24 +1917,24 @@ Four functions tell a remark or rehype plugin where a node comes from and which 
 | Function | Answers the question |
 | --- | --- |
 | `getSourceId(node)` | Which document in `sources` does this node come from? |
-| `getSourceInstanceId(node)` | What is the name of the use of a document that this node belongs to? |
-| `getSourceInstance(node)` | Which use of a document does this node belong to, and inside which use? |
+| `getSourceInstanceId(node)` | Which `<Note />` does this node belong to: the first (`note`) or the second (`note-1`)? |
+| `getSourceInstance(node)` | The same, together with its document and the document that contains it |
 | `getSourceContext(node)` | Which `frontmatter` and `scope` values do the expressions of this node's document see? |
 
-For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx` has `title: Note Title` in its frontmatter, and the options contain `scope: { version: "2.4.0" }`. For a node of `note.mdx`, the functions return:
+For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx` has `title: Note Title` in its frontmatter, and the options contain `scope: { version: "2.4.0" }`. For a node of `note.mdx`, such as a heading in it, the functions return:
 
-| | MRF off | MRF on | SCF on | SICF on |
-| --- | --- | --- | --- | --- |
-| `getSourceId` | `undefined` | `undefined` | `"https://example.com/note.mdx"` | `"https://example.com/note.mdx"` |
-| `getSourceInstanceId` | `undefined` | `undefined` | `undefined` | First use: `"note"`<br>Second use: `"note-1"` |
-| `getSourceInstance` | `undefined` | `undefined` | `undefined` | First use: `{ sourceId: "https://example.com/note.mdx", instanceId: "note" }`<br>Second use: `instanceId: "note-1"` |
-| `getSourceContext` | The article's values | The article's values | `{ frontmatter: { title: "Note Title" }, version: "2.4.0" }` | The same values, in a separate object for each use |
+| | With `sources` | With `sources` and `sourcesCompilation: "compile-per-occurrence"` |
+| --- | --- | --- |
+| `getSourceId` | `"https://example.com/note.mdx"` | `"https://example.com/note.mdx"` |
+| `getSourceInstanceId` | `undefined` | First `<Note />`: `"note"`<br>Second `<Note />`: `"note-1"` |
+| `getSourceInstance` | `undefined` | First `<Note />`: `{ sourceId: "https://example.com/note.mdx", instanceId: "note" }`<br>Second `<Note />`: the same `sourceId`, with `instanceId: "note-1"` |
+| `getSourceContext` | `{ frontmatter: { title: "Note Title" }, version: "2.4.0" }` | The same values |
 
-- **MRF off and MRF on:** NMRC does not compile `note.mdx`, so no node of it reaches your plugins. The plugins only see the nodes of the article. Without composition, the import does not work at all. With MRF, `<Note />` comes from `modules` as an already compiled module, for example one that `@next/mdx` compiled. "The article's values" are `{ frontmatter: <the article's frontmatter>, version: "2.4.0" }`.
-- **SCF on:** `note.mdx` is compiled once and both uses share its nodes, so both get the same result, and `getSourceInstanceId` and `getSourceInstance` cannot tell them apart. Enable SICF to tell the uses apart.
-- **SICF on:** each use is compiled separately.
-- **Nodes of the article:** `getSourceId`, `getSourceInstanceId` and `getSourceInstance` return `undefined` in every column, and `getSourceContext` returns the article's values.
-- **CAST:** using a CAST wrapper does not change any of these results.
+- **With `sources`**, `note.mdx` is compiled once and both `<Note />` share the result. A plugin cannot know which `<Note />` a heading belongs to, so `getSourceInstanceId` and `getSourceInstance` return `undefined`.
+- **With `"compile-per-occurrence"`**, `note.mdx` is compiled once for each `<Note />`, so each one has its own name.
+- **Without `sources`**, your plugins never see the content of `note.mdx`, only the article.
+- **For a node of the article itself**, `getSourceContext` returns the frontmatter of the article and the `scope`. The other three functions return `undefined`.
+- Using **a composed AST (CAST) wrapper** in the plugin list does not change any of these results.
 
 ### `getSourceId`
 
@@ -2131,7 +2114,9 @@ import remarkMdxRemoveExpressions from "remark-mdx-remove-expressions";
 
 Allowing **`import` declarations** and **`export` declarations** inside MDX can introduce serious risks if the content is not strictly controlled. **`next-mdx-remote-client`** provides options to disable ESM blocks (`mdxjsEsm`) for this reason.
 
-Dynamic `import()` expressions remain when static imports are disabled. With [module resolution](#module-resolution-feature-mrf) enabled and `disableImports: true`, NMRC resolves surviving lookups through the supplied registry. To remove dynamic imports, use an appropriate AST plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions). Execute only trusted MDX.
+Dynamic `import()` expressions remain when static imports are disabled. In other words, `disableImports: true` removes `import x from "y"` statements, but not `import("y")` expressions or `export { x } from "y"` statements. If you supply `modules` or `sources`, these can load only what you supplied; anything else is an error. To remove `import("y")` expressions as well, use a plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions).
+
+In RSC, an import that you did not supply in `modules` or `sources` is loaded natively, so MDX can load any module the server can reach. `disableNativeImportFallback: true` turns such an import into an error. This limits what MDX can import, but it is not a sandbox: expressions in the MDX still run.
 
 ### Runtime Evaluation (`eval` / `new Function`)
 
