@@ -209,7 +209,7 @@ No. Use it only if each use must be different. Otherwise, keep the default.
 | Heading IDs | The same in every use | Can be different |
 | `export const` in `note.mdx` | One value, shared by all uses | A separate value for each use |
 
-In our tests, each extra use of a document of about 2 KB added about 4 ms on the server. If every document was used only once, the difference was 4–16%. These numbers are only a guide.
+In our tests, each extra use of a document of about 2 KB added 3 to 7 ms on the server. If every document was used only once, the difference was 4–16%. These numbers are only a guide.
 
 In the `pages` router, the page also gets larger. An article with three documents of about 2 KB, each used twice, was 23 KB by default and 45 KB with this option, before compression.
 

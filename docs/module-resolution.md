@@ -553,11 +553,13 @@ If you still want native imports there, tell Next.js to copy the package:
 export default {
   output: "standalone",
   outputFileTracingIncludes: {
-    // the route that renders the MDX, and what it needs
-    "/articles/[slug]": ["./node_modules/date-fns/**/*", "./content/**/*"],
+    // the pages under /articles, and what they need
+    "/articles/*": ["./node_modules/date-fns/**/*", "./content/**/*"],
   },
 };
 ```
+
+Write `"/articles/*"`, not `"/articles/[slug]"`. The key is a pattern, and square brackets have a special meaning in it. With Turbopack, `"/articles/[slug]"` copies nothing and shows no error.
 
 If the package needs other packages, add those too. Test the result in a folder that does not contain your project, because otherwise the server may find the missing package in your own `node_modules`. See the [Next.js documentation](https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats).
 
@@ -719,6 +721,6 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 
 ## Performance
 
-If you do not use this feature, the server does not load its code. In the browser, the package is about 0.4 KB larger (gzip) than v3.0.0.
+If you do not use this feature, the server does not load its code. In the browser, the package is less than 1 KB larger (gzip) than v3.0.0.
 
 If you use it, compiling a document of about 10 KB took 20–23% longer in our tests during the development of v3.1.0. Your numbers depend on your documents and plugins.
