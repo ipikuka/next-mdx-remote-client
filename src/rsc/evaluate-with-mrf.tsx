@@ -26,7 +26,7 @@ export async function evaluateWithModuleResolution<
   registry: Modules,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const nativeFallback =
-    !options.disableImports && options.nativeModuleImportFallback !== false;
+    !options.disableImports && options.disableNativeImportFallback !== true;
   const {
     mdxOptions = {},
     disableExports,

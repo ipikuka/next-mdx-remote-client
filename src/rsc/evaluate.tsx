@@ -10,6 +10,7 @@ import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import { assertSourcesCompilation } from "../lib/sources-compilation.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 
 /**
@@ -26,51 +27,24 @@ export async function evaluate<
   options = {},
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  const {
-    enableModuleResolution,
-    enableSourceComposition,
-    enableSourceInstanceComposition,
-    enableComposedAst,
-    modules,
-    sources,
-  } = options;
+  const { modules, sources, sourcesCompilation, disableNativeImportFallback } = options;
 
   try {
-    if (modules !== undefined && enableModuleResolution !== true) {
-      throw new Error(
-        '[module resolution in mdx] The "modules" option requires "enableModuleResolution" to be enabled.',
-      );
-    }
-
-    if (enableSourceComposition === true && enableSourceInstanceComposition === true) {
-      throw new Error(
-        '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
-      );
-    }
+    assertSourcesCompilation(sourcesCompilation, sources);
 
     if (
-      sources !== undefined &&
-      enableSourceComposition !== true &&
-      enableSourceInstanceComposition !== true
+      disableNativeImportFallback === true &&
+      modules === undefined &&
+      sources === undefined
     ) {
       throw new Error(
-        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-      );
-    }
-
-    if (
-      enableComposedAst === true &&
-      enableSourceComposition !== true &&
-      enableSourceInstanceComposition !== true
-    ) {
-      throw new Error(
-        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
+        '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
       );
     }
 
     // Disabled registrations must still be unwrapped before ordinary compilation.
     // Active CAST routing is owned by the selected composition evaluator.
-    if (enableSourceComposition !== true && enableSourceInstanceComposition !== true) {
+    if (sources === undefined) {
       const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
       const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
       if (remark || rehype) {
@@ -96,25 +70,27 @@ export async function evaluate<
     };
   }
 
-  if (enableSourceInstanceComposition === true) {
-    const { evaluateWithSourceInstanceComposition } = await import("./evaluate-with-sicf.js");
-    return evaluateWithSourceInstanceComposition<TFrontmatter, TScope>({
-      source,
-      options,
-      components,
-    });
-  }
+  if (sources !== undefined) {
+    if (sourcesCompilation === "compile-per-occurrence") {
+      const { evaluateWithSourceInstanceComposition } = await import("./evaluate-with-sicf.js");
+      return evaluateWithSourceInstanceComposition<TFrontmatter, TScope>(
+        { source, options, components },
+        sources,
+      );
+    }
 
-  if (enableSourceComposition === true) {
     const { evaluateWithSourceComposition } = await import("./evaluate-with-scf.js");
-    return evaluateWithSourceComposition<TFrontmatter, TScope>({ source, options, components });
+    return evaluateWithSourceComposition<TFrontmatter, TScope>(
+      { source, options, components },
+      sources,
+    );
   }
 
-  if (enableModuleResolution === true) {
+  if (modules !== undefined) {
     const { evaluateWithModuleResolution } = await import("./evaluate-with-mrf.js");
     return evaluateWithModuleResolution<TFrontmatter, TScope>(
       { source, options, components },
-      modules === undefined ? {} : modules,
+      modules,
     );
   }
 

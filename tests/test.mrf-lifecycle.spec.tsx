@@ -36,7 +36,6 @@ export { before, after };
     const first = evaluate({
       source,
       options: {
-        enableModuleResolution: true,
         modules: { pkg: heading },
         scope: { pauseRegistry: pauseLeft },
       },
@@ -44,7 +43,6 @@ export { before, after };
     const second = evaluate({
       source,
       options: {
-        enableModuleResolution: true,
         modules: { pkg: jsxRuntime },
         scope: { pauseRegistry: pauseRight },
       },
@@ -72,7 +70,6 @@ export { before, after };
     const bypassed = await evaluate({
       source,
       options: {
-        enableModuleResolution: true,
         modules: { pkg: heading },
         scope: { pauseRegistry: pauseLeft },
         disableRuntimeCache: true,

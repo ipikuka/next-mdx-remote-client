@@ -60,7 +60,7 @@ export function operateOnlyInComposedAst<P extends Attacher>(plugin: SameTreeAtt
 
 export function routeComposedPlugins(
   plugins: PluggableList | null | undefined,
-  enabled: boolean | undefined,
+  hasSources: boolean,
 ):
   | { ordinaryPlugins: PluggableList; composed?: undefined }
   | { ordinaryPlugins: PluggableList; composed: ComposedRegistration[] }
@@ -104,9 +104,9 @@ export function routeComposedPlugins(
   const composed: ComposedRegistration[] = [];
   const ordinaryPlugins = ordinary(plugins, composed);
   if (!composed.length) return { ordinaryPlugins };
-  if (enabled !== true) {
+  if (!hasSources) {
     throw new Error(
-      "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
+      '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.',
     );
   }
 

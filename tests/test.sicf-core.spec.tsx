@@ -20,6 +20,7 @@ import {
   MDXRemote,
   operateOnlyInComposedAst,
   type EvaluateOptions,
+  type EvaluateProps,
   type SourceInstance,
   type Sources,
   type Modules,
@@ -83,7 +84,7 @@ function sicf(source: string | VFile, options: EvaluateOptions = {}) {
   return evaluate({
     source,
     options: {
-      enableSourceInstanceComposition: true,
+      sourcesCompilation: "compile-per-occurrence",
       sources: raw,
       ...options,
       mdxOptions: { baseUrl, rehypePlugins: [headingIds], ...options.mdxOptions },
@@ -100,14 +101,13 @@ describe("SICF core activation", () => {
   it("loads only SICF and does not load SCF or CAST", async () => {
     expect(html(await evaluate({ source: "# Root" }))).toBe("<h1>Root</h1>");
     expect(loaded).toEqual({ sicf: 0, scf: 0, prepare: 0, cast: 0 });
-    expect(html(await sicf("# Root", { sources: undefined }))).toBe('<h1 id="root">Root</h1>');
+    expect(html(await sicf("# Root", { sources: {} }))).toBe('<h1 id="root">Root</h1>');
     expect(loaded).toEqual({ sicf: 1, scf: 0, prepare: 0, cast: 0 });
     expect(html(await sicf(twice))).toContain('id="note-1-note"');
     expect(loaded).toEqual({ sicf: 1, scf: 0, prepare: 0, cast: 0 });
     const scf = await evaluate({
       source: twice,
       options: {
-        enableSourceComposition: true,
         sources: raw,
         mdxOptions: { baseUrl, rehypePlugins: [headingIds] },
       },
@@ -116,20 +116,24 @@ describe("SICF core activation", () => {
     expect(loaded).toEqual({ sicf: 1, scf: 1, prepare: 1, cast: 0 });
   });
 
-  it.each([{ enableSourceComposition: true }, { modules: {} }] satisfies EvaluateOptions[])(
-    "rejects conflicting flags before compilation (%j)",
+  it.each([
+    { sources: undefined },
+    { sourcesCompilation: "compile-per-occurence" as never },
+  ] satisfies EvaluateOptions[])(
+    "rejects invalid activation before compilation (%j)",
     async (options) => {
       const inspect = vi.fn();
       const input = {
         source: "# Root",
         options: {
-          enableSourceInstanceComposition: true,
+          sources: {},
+          sourcesCompilation: "compile-per-occurrence",
           ...options,
           mdxOptions: { remarkPlugins: [inspect] },
         },
-      };
+      } satisfies EvaluateProps;
       const result = await evaluate(input);
-      expect(result.error).toBeInstanceOf(Error);
+      expect(result.error?.message).toContain('"sourcesCompilation" option');
       expect(result.mod).toEqual({});
       await expect(MDXRemote(input)).rejects.toThrow(result.error?.message);
       expect(inspect).not.toHaveBeenCalled();
@@ -141,18 +145,26 @@ describe("SICF core activation", () => {
       throw Error("unused");
     });
     const sources = new Proxy(Object.defineProperty({}, "unused", { get: read }), {});
-    expect(
-      html(await sicf("# Root", { enableModuleResolution: true, sources, modules: {} })),
-    ).toBe('<h1 id="root">Root</h1>');
+    expect(html(await sicf("# Root", { sources, modules: {} }))).toBe(
+      '<h1 id="root">Root</h1>',
+    );
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("keeps existing disabled CAST-wrapper routing", async () => {
-    const inspect: Plugin<[], Root> = () => () => {};
-    const result = await sicf("# Root", {
-      mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(inspect)] },
-    });
-    expect(result.error?.message).toContain("requires enableComposedAst");
+  it("activates CAST with a wrapper alone and applies the fallback setting without modules", async () => {
+    const inspect = vi.fn();
+    html(
+      await sicf("# Root", {
+        mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(() => inspect)] },
+      }),
+    );
+    expect(inspect).toHaveBeenCalledTimes(1);
+
+    const source = importNote + 'import { basename } from "node:path"\n\n<Note />';
+    html(await sicf(source));
+    expect(
+      (await sicf(source, { disableNativeImportFallback: true })).error?.message,
+    ).toContain('"node:path" is not registered');
   });
 
   it("validates registries without reading conflicting or unused values", async () => {
@@ -167,21 +179,19 @@ describe("SICF core activation", () => {
     expect(
       (
         await sicf("# Root", {
-          enableModuleResolution: true,
           modules: [] as unknown as Modules,
         })
       ).error?.message,
     ).toContain("registry of preloaded");
     for (const registry of [sources, new Proxy(sources, {})]) {
-      expect(
-        (await sicf("# Root", { enableModuleResolution: true, sources: registry, modules }))
-          .error?.message,
-      ).toContain('both "modules" and "sources"');
+      expect((await sicf("# Root", { sources: registry, modules })).error?.message).toContain(
+        'both "modules" and "sources"',
+      );
     }
 
-    expect(
-      html(await sicf("# Root", { enableModuleResolution: true, modules: {}, sources })),
-    ).toBe('<h1 id="root">Root</h1>');
+    expect(html(await sicf("# Root", { modules: {}, sources }))).toBe(
+      '<h1 id="root">Root</h1>',
+    );
     expect(read).not.toHaveBeenCalled();
   });
 });
@@ -520,8 +530,8 @@ describe("SICF module semantics", () => {
 
   it.each([false, true])(
     "never exposes aliases or another parent's raw module to authored dynamic import (fallback=%s)",
-    async (nativeModuleImportFallback) => {
-      const options = { enableModuleResolution: true, nativeModuleImportFallback };
+    async (fallback) => {
+      const options = { modules: {}, disableNativeImportFallback: !fallback };
       const hidden = await sicf(
         importNote +
           'export const exposed = await import("nmrc-instance:" + 1)\n\n<Note />\n\n<Note />',
@@ -553,8 +563,7 @@ describe("SICF module semantics", () => {
         'export const value = (await import("nmrc-instance:" + 1)).value\nexport const SicfSourceInstance3 = () => <span>authored</span>\n\n<SicfSourceInstance3 />\n\n<Note />\n\n<Note />\n\n{SicfSourceInstance4}',
       {
         sources,
-        enableModuleResolution: true,
-        nativeModuleImportFallback: false,
+        disableNativeImportFallback: true,
         modules: { "nmrc-instance:1": { value: 42 } },
         scope: { SicfSourceInstance4: "scope" },
         vfileDataIntoScope: { name: "custom", as: "SicfSourceInstance5" },
@@ -608,15 +617,14 @@ describe("SICF module semantics", () => {
       '\n\n{basename("/hello/world")}:{value}';
     const read = vi.fn(() => ({ value: 7 }));
     const modules = Object.defineProperty({}, "custom", { get: read });
-    const result = await sicf(source, { enableModuleResolution: true, modules });
+    const result = await sicf(source, { modules });
     expect(html(result)).toContain("world:7");
     expect(result.mod.name).toBe("bar");
     expect(read).toHaveBeenCalledTimes(1);
     expect(
       (
         await sicf(source, {
-          enableModuleResolution: true,
-          nativeModuleImportFallback: false,
+          disableNativeImportFallback: true,
           modules,
         })
       ).error?.message,
@@ -624,7 +632,6 @@ describe("SICF module semantics", () => {
     expect(
       (
         await sicf('import {missing} from "custom"\n\n# Root', {
-          enableModuleResolution: true,
           modules,
         })
       ).error?.message,
@@ -632,7 +639,7 @@ describe("SICF module semantics", () => {
     expect(
       (
         await sicf('export const missing = await import("./Note.mdx")', {
-          enableModuleResolution: true,
+          modules: {},
         })
       ).error?.message,
     ).toContain("not registered in this document instance");

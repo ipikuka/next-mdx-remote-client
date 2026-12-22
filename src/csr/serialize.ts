@@ -11,10 +11,17 @@ import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/compile.js";
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import { assertSourcesCompilation } from "../lib/sources-compilation.js";
 
-import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
+import type {
+  SerializeResult,
+  SerializeProps,
+  SerializeOptions,
+  Sources,
+  SourcesCompilation,
+} from "./types.js";
 
-export type { SerializeResult, SerializeProps, SerializeOptions, Sources };
+export type { SerializeResult, SerializeProps, SerializeOptions, Sources, SourcesCompilation };
 
 export {
   operateInComposedAst,
@@ -41,49 +48,26 @@ export async function serialize<
   source,
   options = {},
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
-  const { enableSourceComposition, enableSourceInstanceComposition } = options;
-
-  if (enableSourceInstanceComposition === true && enableSourceComposition !== true) {
-    const { serializeWithSourceInstanceComposition } = await import("./serialize-with-sicf.js");
-    return serializeWithSourceInstanceComposition<TFrontmatter, TScope>({ source, options });
-  }
-
-  if (enableSourceComposition === true && enableSourceInstanceComposition !== true) {
-    const { serializeWithSourceComposition } = await import("./serialize-with-scf.js");
-    return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options });
-  }
+  const { sources, sourcesCompilation } = options;
 
   try {
-    if (enableSourceComposition === true) {
-      throw new Error(
-        '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
-      );
-    }
-
-    if (options.sources !== undefined) {
-      throw new Error(
-        '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-      );
-    }
-
-    if (options.enableComposedAst === true) {
-      throw new Error(
-        '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-      );
-    }
+    assertSourcesCompilation(sourcesCompilation, sources);
 
     // Disabled registrations must still be unwrapped before ordinary compilation.
-    const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
-    const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
-    if (remark || rehype) {
-      options = {
-        ...options,
-        mdxOptions: {
-          ...options.mdxOptions,
-          ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
-          ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
-        },
-      };
+    // Active CAST routing is owned by the selected composition serializer.
+    if (sources === undefined) {
+      const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
+      const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, false);
+      if (remark || rehype) {
+        options = {
+          ...options,
+          mdxOptions: {
+            ...options.mdxOptions,
+            ...(remark && { remarkPlugins: remark.ordinaryPlugins }),
+            ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
+          },
+        };
+      }
     }
   } catch (error: unknown) {
     const { frontmatter } = prepare<TFrontmatter>(source, options.parseFrontmatter);
@@ -93,6 +77,20 @@ export async function serialize<
       frontmatter,
       scope: options.scope ?? ({} as TScope),
     };
+  }
+
+  if (sources !== undefined) {
+    if (sourcesCompilation === "compile-per-occurrence") {
+      const { serializeWithSourceInstanceComposition } =
+        await import("./serialize-with-sicf.js");
+      return serializeWithSourceInstanceComposition<TFrontmatter, TScope>(
+        { source, options },
+        sources,
+      );
+    }
+
+    const { serializeWithSourceComposition } = await import("./serialize-with-scf.js");
+    return serializeWithSourceComposition<TFrontmatter, TScope>({ source, options }, sources);
   }
 
   if (options.enableModuleResolution === true) {

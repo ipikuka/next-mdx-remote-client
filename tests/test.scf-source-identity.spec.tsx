@@ -77,8 +77,6 @@ it("delegates composed identity lazily without duplicating registrations", async
   try {
     const source = 'import Child from "./child.mdx"\n\n# Root\n\n<Child />\n\n<Child />';
     const options = {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: { [child]: "# Child" },
     };
     const mdast = await evaluate({

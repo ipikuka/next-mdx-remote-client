@@ -111,3 +111,6 @@ export type MDXExports = Record<string, unknown> & { default?: MDXContent };
 
 /** Raw MDX source strings keyed by module specifiers. */
 export type Sources = Readonly<Record<string, string>>;
+
+/** Whether all uses of a raw source share one compilation or each use has its own. */
+export type SourcesCompilation = "compile-once" | "compile-per-occurrence";

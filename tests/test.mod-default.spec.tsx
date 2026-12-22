@@ -37,15 +37,15 @@ describe.each([
   ["serialize and hydrate", csr],
 ] satisfies [string, Run][])("mod.default in %s", (_, run) => {
   it.each([
-    ["no feature", {}],
-    ["disabled imports", { disableImports: true }],
-    ["MRF", { enableModuleResolution: true }],
-    ["SCF", { enableSourceComposition: true }],
-    ["SICF", { enableSourceInstanceComposition: true }],
-  ] satisfies [string, Options][])(
+    ["no feature", {}, undefined],
+    ["disabled imports", { disableImports: true }, undefined],
+    ["MRF", { enableModuleResolution: true }, {}],
+    ["SCF", { sources: {} }, undefined],
+    ["SICF", { sources: {}, sourcesCompilation: "compile-per-occurrence" }, undefined],
+  ] satisfies [string, Options, Modules | undefined][])(
     "is readable but not enumerable with %s",
-    async (_, options) => {
-      const { content, mod } = await run(child, options);
+    async (_, options, modules) => {
+      const { content, mod } = await run(child, options, modules);
       expect(mod.default).toBe(content.type);
       expect(Object.hasOwn(mod, "default")).toBe(true);
       expect(Object.keys(mod)).toEqual(["count"]);
@@ -86,8 +86,8 @@ describe.each([
   });
 
   it.each([
-    ["SCF", { enableSourceComposition: true }],
-    ["SICF", { enableSourceInstanceComposition: true }],
+    ["SCF", { sources: {} }],
+    ["SICF", { sources: {}, sourcesCompilation: "compile-per-occurrence" }],
   ] satisfies [string, Options][])("hides it in the namespace of a %s child", async (_, on) => {
     const { content, mod } = await run(
       'import * as Child from "./child.mdx"\nexport const names = Object.keys(Child);\n\n<Child.default />',

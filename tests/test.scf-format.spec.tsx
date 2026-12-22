@@ -39,7 +39,7 @@ describe("format selection with module resolution and source composition", () =>
     const plain = await render({ source, options: { mdxOptions } });
     const resolved = await render({
       source,
-      options: { enableModuleResolution: true, modules, mdxOptions },
+      options: { modules, mdxOptions },
     });
 
     expect(resolved).toBe(plain);
@@ -55,7 +55,7 @@ describe("format selection with module resolution and source composition", () =>
     const plain = await render({ source, options: { mdxOptions } });
     const composed = await render({
       source,
-      options: { enableSourceComposition: true, sources, mdxOptions },
+      options: { sources, mdxOptions },
     });
 
     expect(composed).toBe(plain);
@@ -85,8 +85,6 @@ describe("format selection with module resolution and source composition", () =>
     const result = await evaluate({
       source,
       options: {
-        enableSourceComposition: true,
-        enableComposedAst: true,
         sources,
         vfileDataIntoScope: "headings",
         mdxOptions: {
@@ -121,7 +119,6 @@ describe("format selection with module resolution and source composition", () =>
     const detected = await render({
       source,
       options: {
-        enableModuleResolution: true,
         modules,
         mdxOptions: { format: "detect" },
       },
@@ -140,7 +137,6 @@ describe("format selection with module resolution and source composition", () =>
     const detected = await render({
       source,
       options: {
-        enableModuleResolution: true,
         modules,
         mdxOptions: { format: "detect" },
       },
@@ -158,7 +154,6 @@ describe("format selection with module resolution and source composition", () =>
       const result = await render({
         source,
         options: {
-          enableSourceComposition: true,
           sources: { [key]: childSource },
           scope: { label: "inherited" },
           mdxOptions: { format: "detect", baseUrl },
@@ -190,9 +185,6 @@ describe("format selection with module resolution and source composition", () =>
     const result = await render({
       source,
       options: {
-        enableModuleResolution: true,
-        enableSourceComposition: true,
-        enableComposedAst: true,
         modules,
         sources,
         mdxOptions: {

@@ -101,32 +101,23 @@ function render(props: Parameters<typeof hydrate>[0]) {
 }
 
 it("reports inactive CAST configuration without loading the engine", async () => {
-  const onlyFlag = await serialize({ source: "# a", options: { enableComposedAst: true } });
-  expect("error" in onlyFlag && onlyFlag.error.message).toBe(
-    '[composed ast in mdx] The "enableComposedAst" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
-  );
   const message =
-    "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.";
-  for (const enableSourceComposition of [undefined, true]) {
-    for (const mdxOptions of [
-      { remarkPlugins: [operateInComposedAst(mdastToc)] },
-      { rehypePlugins: [operateOnlyInComposedAst(hastToc)] },
-    ]) {
-      const result = await serialize({
-        source: "# a",
-        options: { enableSourceComposition, mdxOptions },
-      });
-      expect("error" in result && result.error.message).toBe(message);
-    }
+    '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.';
+  for (const mdxOptions of [
+    { remarkPlugins: [operateInComposedAst(mdastToc)] },
+    { rehypePlugins: [operateOnlyInComposedAst(hastToc)] },
+  ]) {
+    const result = await serialize({ source: "# a", options: { mdxOptions } });
+    expect("error" in result && result.error.message).toBe(message);
   }
 
   // A registration disabled with false is unwrapped for ordinary compilation.
   const plugin = vi.fn();
-  for (const enableSourceComposition of [undefined, true]) {
+  for (const sources of [undefined, {}]) {
     const result = await serialize({
       source: "# a",
       options: {
-        enableSourceComposition,
+        sources,
         mdxOptions: {
           remarkPlugins: [[operateInComposedAst(plugin), false]],
           rehypePlugins: [[operateInComposedAst(plugin), false]],
@@ -150,8 +141,7 @@ it("shares its wrappers and accessor with RSC and loads only active stages", asy
   const result = await serialize({
     source: "# Root",
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
+      sources: {},
       vfileDataIntoScope: "toc",
       mdxOptions: { remarkPlugins: [rsc.operateOnlyInComposedAst(mdastToc)] },
     },
@@ -165,8 +155,6 @@ it.each([
   ["operateOnlyInComposedAst", operateOnlyInComposedAst, "undefined"],
 ] as const)("matches evaluate() with %s in both stages", async (_, wrap, earlier) => {
   const options = () => ({
-    enableSourceComposition: true,
-    enableComposedAst: true,
     sources,
     scope: { who: "me" },
     vfileDataIntoScope: ["toc", "hastToc"],
@@ -202,8 +190,6 @@ it("passes a composed value to a child through props", async () => {
   const serialized = await serializeJson(
     'import Note from "./note.mdx"\n\n# Root\n\n<Note toc={toc} />',
     {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources: { [note]: "## Note\n\ncount({props.toc.length})" },
       vfileDataIntoScope: "toc",
       mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(mdastToc)] },
@@ -222,8 +208,6 @@ it.each([
 
   const input = 'import Note from "./note.mdx"\n\nroot({frontmatter.title})\n\n<Note />';
   const options = () => ({
-    enableSourceComposition: true,
-    enableComposedAst: true,
     parseFrontmatter: true,
     scope: { ...scope },
     sources: { [note]: "---\ntitle: Child\n---\nnote({frontmatter.title})" },
@@ -240,8 +224,6 @@ it.each([
 
 it("reports CAST failures and reserved composed names during serialization", async () => {
   const options = (plugin: Plugin<[], Root>): SerializeOptions => ({
-    enableSourceComposition: true,
-    enableComposedAst: true,
     sources,
     vfileDataIntoScope: { name: "value", as: "runMdxOptions" },
     mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(plugin)] },

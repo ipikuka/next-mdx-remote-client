@@ -34,7 +34,7 @@ import {
 } from "../lib/sicf/source-instance.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import type { SerializeResult, SerializeProps, SerializeOptions } from "./types.js";
+import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
 const MAX_SOURCE_INSTANCE_DEPTH = 100;
 const MAX_SOURCE_COMPILATIONS = 256;
@@ -43,18 +43,15 @@ const MAX_SOURCE_COMPILATIONS = 256;
 export async function serializeWithSourceInstanceComposition<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
->({
-  source,
-  options,
-}: SerializeProps<TScope> & { options: SerializeOptions<TScope> }): Promise<
-  SerializeResult<TFrontmatter, TScope>
-> {
+>(
+  { source, options }: SerializeProps<TScope> & { options: SerializeOptions<TScope> },
+  sources: Sources,
+): Promise<SerializeResult<TFrontmatter, TScope>> {
   const {
     disableExports,
     disableImports,
     parseFrontmatter,
     scope = {} as TScope,
-    sources = {},
     vfileDataIntoScope,
   } = options;
 
@@ -228,8 +225,8 @@ export async function serializeWithSourceInstanceComposition<
       throw new TypeError(`${instanceError} Expected a registry of raw MDX sources`);
     }
 
-    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, options.enableComposedAst);
-    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, options.enableComposedAst);
+    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, true);
+    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, true);
     if (remark || rehype) {
       mdxOptions = {
         ...mdxOptions,

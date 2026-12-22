@@ -47,9 +47,7 @@ it("loads the MRF compiler on demand and initializes a resolver only for transfo
   expect(hydrate(probe).mod.hasResolver).toBe(false);
   expect(calls).toEqual({ compilerLoads: 0, resolvers: 0 });
 
-  expect(
-    (await evaluate({ source, options: { enableModuleResolution: true, modules: {} } })).error,
-  ).toBeUndefined();
+  expect((await evaluate({ source, options: { modules: {} } })).error).toBeUndefined();
   expect(calls).toEqual({ compilerLoads: 1, resolvers: 0 });
 
   const on = await serialize({ source, options: { enableModuleResolution: true } });

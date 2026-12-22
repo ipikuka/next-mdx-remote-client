@@ -11,8 +11,8 @@ import type { Compatible } from "vfile";
 
 import type { MDXComponents } from "../lib/mdx-types.js";
 import type { Modules } from "../lib/mrf/module-registry.js";
-import type { MDXExports, Sources } from "../lib/types.js";
-export type { Sources } from "../lib/types.js";
+import type { MDXExports, Sources, SourcesCompilation } from "../lib/types.js";
+export type { Sources, SourcesCompilation } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -35,16 +35,24 @@ export type SerializeOptions<TScope extends Record<string, unknown> = Record<str
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: SerializeMdxOptions;
-    /** Compiles imports as module registry lookups when true. */
+    /**
+     * Compiles imports as lookups in the `modules` that are supplied later at execution.
+     *
+     * @default false
+     */
     enableModuleResolution?: boolean;
-    /** Enables the Source Composition Feature. Defaults to false. */
-    enableSourceComposition?: boolean;
-    /** Enables independent static source instances. Mutually exclusive with SCF. */
-    enableSourceInstanceComposition?: boolean;
-    /** Raw MDX source registry. Requires SCF or SICF. */
+    /**
+     * Raw MDX sources, keyed by module specifier.
+     * Supplying them, even as an empty object, enables source composition.
+     */
     sources?: Sources;
-    /** Enables static composed AST processing within SCF or SICF. Defaults to false. */
-    enableComposedAst?: boolean;
+    /**
+     * Whether each source is compiled once and shared by all its uses, or compiled separately
+     * for each static use. Requires `sources`.
+     *
+     * @default "compile-once"
+     */
+    sourcesCompilation?: SourcesCompilation;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */

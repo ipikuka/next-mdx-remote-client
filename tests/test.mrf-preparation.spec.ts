@@ -64,8 +64,6 @@ export const run = executed("right");
   const result = await evaluate({
     source: rootSource,
     options: {
-      enableModuleResolution: true,
-      enableSourceComposition: true,
       modules,
       sources,
       mdxOptions: {
@@ -115,7 +113,6 @@ export { Child, details };
           h1: ({ children }: { children?: ReactNode }) => createElement("h3", null, children),
         },
       },
-      enableSourceComposition: true,
       sources: {
         [childUrl]: `---
 title: Child frontmatter
@@ -147,7 +144,6 @@ it("reports a circular dependency back to the root, even when the root is absent
   const result = await evaluate({
     source: 'import "./child";',
     options: {
-      enableSourceComposition: true,
       sources: { [childUrl]: 'import "./root";' },
       mdxOptions: { baseUrl: rootUrl },
     },
@@ -165,7 +161,6 @@ export { shared };
 export const load = () => import("./dynamic");`,
     options: {
       mdxOptions: { baseUrl: rootUrl },
-      enableSourceComposition: true,
       sources: {
         "https://content.example/docs/shared": "export const value = {};",
         "https://content.example/docs/dynamic": 'import "./would-fail";',
@@ -191,8 +186,6 @@ it("requires a root base URL only when a raw source is reached statically", asyn
     source:
       'import * as pkg from "pkg";\nexport { pkg };\nexport const load = () => import("pkg");',
     options: {
-      enableSourceComposition: true,
-      enableModuleResolution: true,
       sources,
       modules: new Proxy(modules, {
         ownKeys() {
@@ -207,7 +200,7 @@ it("requires a root base URL only when a raw source is reached statically", asyn
 
   const result = await evaluate({
     source: `import ${JSON.stringify(rawUrl)};`,
-    options: { enableSourceComposition: true, sources },
+    options: { sources },
   });
   expect(result.error?.message).toContain(
     "A valid mdxOptions.baseUrl is required to prepare MDX source",
@@ -220,7 +213,6 @@ it.each(["https://CONTENT.example/docs/child"])(
     const result = await evaluate({
       source: `import ${JSON.stringify(key)};`,
       options: {
-        enableSourceComposition: true,
         sources: { [key]: "# Child" },
         mdxOptions: { baseUrl: rootUrl },
       },
@@ -235,7 +227,6 @@ it("renders raw source modules through the existing MDXRemote entry point", asyn
   const content = await MDXRemote({
     source: 'import Child from "./child";\n\n<Child />',
     options: {
-      enableSourceComposition: true,
       sources: { "https://content.example/docs/child": "# Imported child" },
       mdxOptions: { baseUrl: rootUrl },
     },

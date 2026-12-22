@@ -9,8 +9,8 @@ import type { Compatible } from "vfile";
 import type { MDXComponents } from "../lib/mdx-types.js";
 import type { Modules } from "../lib/mrf/module-registry.js";
 export type { Modules } from "../lib/mrf/module-registry.js";
-import type { MDXExports, Sources } from "../lib/types.js";
-export type { Sources } from "../lib/types.js";
+import type { MDXExports, Sources, SourcesCompilation } from "../lib/types.js";
+export type { Sources, SourcesCompilation } from "../lib/types.js";
 import type { VfileDataIntoScope } from "../lib/util.js";
 
 export type Prettify<T> = { [K in keyof T]: T[K] } & {};
@@ -40,28 +40,30 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * See [the MDX docs.](https://github.com/mdx-js/mdx/blob/master/packages/mdx/index.js).
      */
     mdxOptions?: EvaluateMdxOptions;
-    /** Enables the Module Resolution Feature. Defaults to false. */
-    enableModuleResolution?: boolean;
-    /** Preloaded module namespaces. Requires enableModuleResolution. */
-    modules?: Modules;
-    /** Enables the Source Composition Feature in RSC. Defaults to false. */
-    enableSourceComposition?: boolean;
-    /** Enables independent static source instances in RSC. Mutually exclusive with SCF. */
-    enableSourceInstanceComposition?: boolean;
-    /** Raw MDX source registry. Requires SCF or SICF. */
-    sources?: Sources;
-    /** Enables static composed AST processing within SCF or SICF. Defaults to false. */
-    enableComposedAst?: boolean;
     /**
-     * Whether to fall back to native module imports when a module
-     * is not registered in `modules`.
-     *
-     * Only applicable when `enableModuleResolution` is true and
-     * `disableImports` is not enabled.
-     *
-     * @default true
+     * Preloaded module namespaces, keyed by module specifier.
+     * Supplying them, even as an empty object, enables module resolution.
      */
-    nativeModuleImportFallback?: boolean;
+    modules?: Modules;
+    /**
+     * Raw MDX sources, keyed by module specifier.
+     * Supplying them, even as an empty object, enables source composition.
+     */
+    sources?: Sources;
+    /**
+     * Whether each source is compiled once and shared by all its uses, or compiled separately
+     * for each static use. Requires `sources`.
+     *
+     * @default "compile-once"
+     */
+    sourcesCompilation?: SourcesCompilation;
+    /**
+     * Whether to report an error for an import that is missing from `modules` and `sources`
+     * instead of loading it with a native `import()`. Requires `modules` or `sources`.
+     *
+     * @default false
+     */
+    disableNativeImportFallback?: boolean;
     /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */

@@ -53,7 +53,7 @@ it("preserves imports-free RSC evaluation", async () => {
   const stable = await evaluate(input);
   const optedIn = await evaluate({
     ...input,
-    options: { ...input.options, enableModuleResolution: true, modules: {} },
+    options: { ...input.options, modules: {} },
   });
   expect(stable.error).toBeUndefined();
   expect(optedIn.error).toBeUndefined();

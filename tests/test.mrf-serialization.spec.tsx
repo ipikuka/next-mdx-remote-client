@@ -73,9 +73,8 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
   const escapedError = "Module &quot;missing&quot; is not registered";
   const source = 'import "missing";';
   const registryOnly = {
-    enableModuleResolution: true,
     modules: {},
-    nativeModuleImportFallback: false,
+    disableNativeImportFallback: true,
   };
   const onError = ({ error }: { error: Error }) => <p>{error.message}</p>;
   await expect(MDXRemote({ source, options: registryOnly })).rejects.toThrow(error);
@@ -91,7 +90,6 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
         await evaluate({
           source: "# Debug",
           options: {
-            enableModuleResolution: true,
             modules: {},
             debug: { compiledSource: true },
           },
@@ -117,12 +115,12 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
 it("reports invalid RSC registries and resolves dynamic keys supplied with a runtime URL", async () => {
   const result = await evaluate({
     source: 'import "pkg";',
-    options: { enableModuleResolution: true, modules: null as unknown as Modules },
+    options: { modules: null as unknown as Modules },
   });
   expect(result.error?.message).toContain("Expected a registry");
   const missing = await evaluate({
     source: 'import "pkg";',
-    options: { enableModuleResolution: true, modules: {}, nativeModuleImportFallback: false },
+    options: { modules: {}, disableNativeImportFallback: true },
   });
   expect(missing.error?.message).toContain('Module "pkg" is not registered');
   const ns = {};

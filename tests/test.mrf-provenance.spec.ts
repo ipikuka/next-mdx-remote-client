@@ -208,7 +208,7 @@ describe("module lowering provenance", () => {
       const { error } = await evaluate({
         source: "# Hello",
         options: {
-          enableSourceInstanceComposition: true,
+          sourcesCompilation: "compile-per-occurrence",
           sources: {},
           mdxOptions: { recmaPlugins },
         },

@@ -25,6 +25,7 @@ export type {
   EvaluateResult,
   Modules,
   Sources,
+  SourcesCompilation,
 } from "./types.js";
 export type { ModuleNamespace } from "../lib/mrf/module-registry.js";
 

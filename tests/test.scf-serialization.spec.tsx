@@ -42,7 +42,7 @@ const leaf = "https://content.example/leaf.mdx";
 async function serializeJson(source: string, options: SerializeOptions) {
   const result = await serialize({
     source,
-    options: { enableSourceComposition: true, mdxOptions: { baseUrl }, ...options },
+    options: { sources: {}, mdxOptions: { baseUrl }, ...options },
   });
   if ("error" in result) throw new Error(result.error.message);
   return JSON.parse(JSON.stringify(result)) as typeof result;
@@ -54,29 +54,38 @@ function render(props: Parameters<typeof hydrate>[0]) {
   return renderToStaticMarkup(content);
 }
 
-it("loads only the selected serializer and reports sources without SCF", async () => {
+it("loads only the selected serializer, and sources alone select SCF", async () => {
   const source = "# Root";
   const plain = await serialize({ source });
   expect(loaded).toEqual({ mrf: 0, scf: 0, compiler: 0 });
 
+  const sourcesCompilation = "compile-per-occurrence";
   const error = await serialize({
     source: "---\ntitle: T\n---\n# Root",
-    options: { sources: {}, parseFrontmatter: true, enableModuleResolution: true },
+    options: { sourcesCompilation, parseFrontmatter: true, enableModuleResolution: true },
   });
   expect("error" in error && error.error.message).toBe(
-    '[source composition in mdx] The "sources" option requires "enableSourceComposition" to be enabled or "enableSourceInstanceComposition" to be enabled.',
+    '[source composition in mdx] The "sourcesCompilation" option requires the "sources" option.',
   );
   expect(error).toMatchObject({ frontmatter: { title: "T" }, scope: {} });
-  expect(await serialize({ source, options: { sources: {}, scope: { a: 1 } } })).toMatchObject({
-    scope: { a: 1 },
+  expect(
+    await serialize({ source, options: { sourcesCompilation, scope: { a: 1 } } }),
+  ).toMatchObject({ scope: { a: 1 } });
+  const misspelled = await serialize({
+    source,
+    options: { sources: {}, sourcesCompilation: "compile-per-occurence" as never },
   });
+  expect("error" in misspelled && misspelled.error.message).toBe(
+    '[source composition in mdx] The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".',
+  );
+  expect(await serialize({ source, options: { sources: undefined } })).toEqual(plain);
   expect(loaded).toEqual({ mrf: 0, scf: 0, compiler: 0 });
 
   // A document without lookups carries no runner.
-  for (const sources of [undefined, {}]) {
+  for (const sourcesCompilation of [undefined, "compile-once"] as const) {
     const result = await serialize({
       source,
-      options: { enableSourceComposition: true, sources },
+      options: { sources: {}, sourcesCompilation },
     });
     expect(result).toEqual(plain);
   }
@@ -101,7 +110,6 @@ export * from "./leaf.mdx"
 
 <Note />`;
   const options = {
-    enableSourceComposition: true,
     parseFrontmatter: true,
     scope: { who: "me" },
     vfileDataIntoScope: "toc",
@@ -190,7 +198,7 @@ it("keeps scope names apart from the runner and gives a scope frontmatter preced
   };
   const expected = await evaluate({
     source,
-    options: { ...options, enableSourceComposition: true, mdxOptions: { baseUrl } },
+    options: { ...options, mdxOptions: { baseUrl } },
   });
   expect(expected.error).toBeUndefined();
   const html = render(await serializeJson(source, options));
@@ -208,7 +216,7 @@ it("resolves client modules in every document only with MRF", async () => {
 
   const missing = await serialize({
     source,
-    options: { enableSourceComposition: true, sources, mdxOptions: { baseUrl } },
+    options: { sources, mdxOptions: { baseUrl } },
   });
   expect("error" in missing && missing.error.message).toBe(
     '[source composition in mdx] Module "pkg" is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.',
@@ -349,7 +357,7 @@ it.each<[string, string, SerializeOptions, string]>([
 ])("reports during serialization: %s", async (_, source, options, message) => {
   const result = await serialize({
     source,
-    options: { enableSourceComposition: true, mdxOptions: { baseUrl }, ...options },
+    options: { sources: {}, mdxOptions: { baseUrl }, ...options },
   });
   expect("error" in result && result.error.message).toContain(message);
 });

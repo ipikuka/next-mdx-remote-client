@@ -29,7 +29,7 @@ declare module "hast" {
 const baseUrl = "https://content.example/root.mdx";
 const childId = "https://content.example/child.mdx";
 const leafId = "https://content.example/leaf.mdx";
-const flags = { enableSourceComposition: true, enableComposedAst: true };
+const flags = { sources: {} };
 
 function headings(tree: HastRoot): Element[] {
   const found: Element[] = [];
@@ -255,18 +255,18 @@ describe("composed HAST", () => {
     expect(inspect).toHaveBeenCalledTimes(1);
   });
 
-  it("requires effective CAST activation for rehype wrappers and permits disabled tuples", async () => {
+  it("requires sources for rehype wrappers and permits disabled tuples", async () => {
     const plugin = vi.fn();
     const wrapped = operateInComposedAst(plugin);
-    for (const enableSourceComposition of [undefined, true]) {
-      const active = await evaluate({
-        source: "# Root",
-        options: { enableSourceComposition, mdxOptions: { rehypePlugins: [wrapped] } },
-      });
-      expect(active.error?.message).toContain("requires enableComposedAst");
+    const active = await evaluate({
+      source: "# Root",
+      options: { mdxOptions: { rehypePlugins: [wrapped] } },
+    });
+    expect(active.error?.message).toContain('requires the "sources" option');
+    for (const sources of [undefined, {}]) {
       await evaluated({
         source: "# Root",
-        options: { enableSourceComposition, mdxOptions: { rehypePlugins: [[wrapped, false]] } },
+        options: { sources, mdxOptions: { rehypePlugins: [[wrapped, false]] } },
       });
     }
 

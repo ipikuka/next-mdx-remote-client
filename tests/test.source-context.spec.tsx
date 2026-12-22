@@ -102,7 +102,7 @@ describe("getSourceContext in ordinary compilation", () => {
     await evaluate({
       source: "# Heading\n",
       options: {
-        enableModuleResolution: true,
+        modules: {},
         scope: { version: "1" },
         mdxOptions: {
           remarkPlugins: [() => (tree) => void remark.push(getSourceContext(tree))],
@@ -179,7 +179,6 @@ describe("getSourceContext with source composition in evaluate", () => {
     const result = await evaluate({
       source: article,
       options: {
-        enableSourceComposition: true,
         sources,
         parseFrontmatter: true,
         scope: { version: "2.4.0" },
@@ -210,7 +209,7 @@ describe("getSourceContext with source composition in evaluate", () => {
     await evaluate({
       source: article,
       options: {
-        enableSourceInstanceComposition: true,
+        sourcesCompilation: "compile-per-occurrence",
         sources,
         parseFrontmatter: true,
         scope: { version: "2.4.0" },
@@ -224,15 +223,14 @@ describe("getSourceContext with source composition in evaluate", () => {
   });
 
   it.each([
-    ["SCF", { enableSourceComposition: true }],
-    ["SICF", { enableSourceInstanceComposition: true }],
+    ["SCF", { sources: {} }],
+    ["SICF", { sources: {}, sourcesCompilation: "compile-per-occurrence" }],
   ] as const)("resolves composed %s nodes to their document", async (_, flags) => {
     const composed: Seen[] = [];
     await evaluate({
       source: article,
       options: {
         ...flags,
-        enableComposedAst: true,
         sources,
         parseFrontmatter: true,
         mdxOptions: {
@@ -269,8 +267,8 @@ describe("getSourceContext in serialize", () => {
   });
 
   it.each([
-    ["SCF", { enableSourceComposition: true }],
-    ["SICF", { enableSourceInstanceComposition: true }],
+    ["SCF", { sources: {} }],
+    ["SICF", { sources: {}, sourcesCompilation: "compile-per-occurrence" }],
   ] as const)("gives %s sources their frontmatter and the root scope", async (name, flags) => {
     const seen: Seen[] = [];
     const composed: Seen[] = [];
@@ -278,7 +276,6 @@ describe("getSourceContext in serialize", () => {
       source: article,
       options: {
         ...flags,
-        enableComposedAst: true,
         sources,
         parseFrontmatter: true,
         scope: { version: "2.4.0" },

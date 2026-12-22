@@ -48,8 +48,7 @@ function sicf(source: string | VFile, options: EvaluateOptions = {}) {
   return evaluate({
     source,
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
+      sourcesCompilation: "compile-per-occurrence",
       sources: raw,
       ...options,
       mdxOptions: { baseUrl, ...options.mdxOptions },
@@ -98,14 +97,13 @@ describe("SICF CAST", () => {
       html(
         await evaluate({
           source: "# Root",
-          options: { enableSourceInstanceComposition: true, enableComposedAst: true },
+          options: { sources: {}, sourcesCompilation: "compile-per-occurrence" },
         }),
       ),
     ).toBe("<h1>Root</h1>");
     expect(
       html(
         await sicf("# Root", {
-          enableComposedAst: false,
           mdxOptions: { remarkPlugins: [[wrapped, false]] },
         }),
       ),
@@ -124,12 +122,12 @@ describe("SICF CAST", () => {
     expect(loaded).toEqual({ composition: 1, mdast: 1, hast: 1 });
     expect(
       (
-        await sicf("# Root", {
-          enableComposedAst: false,
-          mdxOptions: { rehypePlugins: [only(collect(hast))] },
+        await evaluate({
+          source: "# Root",
+          options: { mdxOptions: { rehypePlugins: [only(collect(hast))] } },
         })
       ).error?.message,
-    ).toContain("requires enableComposedAst");
+    ).toContain('requires the "sources" option');
   });
 
   it("shares actual readable zones with ordinary plugins, preserves root identity and uses final heading IDs", async () => {
@@ -139,8 +137,6 @@ describe("SICF CAST", () => {
     const scfResult = await evaluate({
       source: twice,
       options: {
-        enableSourceComposition: true,
-        enableComposedAst: true,
         sources: raw,
         mdxOptions: {
           baseUrl,
@@ -490,8 +486,7 @@ describe("SICF CAST", () => {
       source,
       components: { External: () => null },
       options: {
-        enableSourceInstanceComposition: true,
-        enableComposedAst: true,
+        sourcesCompilation: "compile-per-occurrence",
         sources: {
           ...raw,
           [key("module.mdx")]: importNote + "export const value = 42\n\n<Note />",

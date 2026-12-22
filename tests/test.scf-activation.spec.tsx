@@ -68,33 +68,26 @@ vi.mock("../src/lib/function-cache.js", async (original) => {
 const baseUrl = "https://content.example/article.mdx";
 const childUrl = "https://content.example/child.mdx";
 
-it("dispatches explicitly, loads only selected infrastructure and treats omitted registries as empty", async () => {
+it("dispatches on supplied registries, including empty ones, and loads only selected infrastructure", async () => {
   const source = "# Root";
-  const plain = await evaluate({ source });
-  expect(plain.error).toBeUndefined();
+  for (const options of [undefined, { modules: undefined, sources: undefined }]) {
+    const plain = await evaluate({ source, options });
+    expect(plain.error).toBeUndefined();
+  }
+
   expect(loaded).toEqual({ mrf: 0, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 });
 
-  for (const modules of [undefined, {}]) {
-    const result = await evaluate({
-      source,
-      options: { enableModuleResolution: true, modules },
-    });
-    expect(result.error).toBeUndefined();
-    expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
-  }
+  const resolved = await evaluate({ source, options: { modules: {} } });
+  expect(resolved.error).toBeUndefined();
+  expect(renderToStaticMarkup(resolved.content)).toBe("<h1>Root</h1>");
 
   expect(loaded).toEqual({ mrf: 1, scf: 0, prepare: 0, cast: 0, compose: 0, hast: 0 });
 
-  for (const sources of [undefined, {}]) {
-    for (const enableModuleResolution of [false, true]) {
+  for (const modules of [undefined, {}]) {
+    for (const sourcesCompilation of [undefined, "compile-once"] as const) {
       const result = await evaluate({
         source,
-        options: {
-          enableModuleResolution,
-          enableSourceComposition: true,
-          sources,
-          enableComposedAst: true,
-        },
+        options: { modules, sources: {}, sourcesCompilation },
       });
       expect(result.error).toBeUndefined();
       expect(renderToStaticMarkup(result.content)).toBe("<h1>Root</h1>");
@@ -110,8 +103,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   const hastAnalyzed = await evaluate({
     source,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
+      sources: {},
       vfileDataIntoScope: "summary",
       mdxOptions: { baseUrl, rehypePlugins: [operateOnlyInComposedAst(inspectHast)] },
     },
@@ -129,8 +121,7 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
   const analyzed = await evaluate({
     source,
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
+      sources: {},
       vfileDataIntoScope: "summary",
       mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(inspect)] },
     },
@@ -143,15 +134,21 @@ it("dispatches explicitly, loads only selected infrastructure and treats omitted
 });
 
 it.each([
-  [{ modules: {} }, '"modules" option requires "enableModuleResolution"'],
-  [{ sources: {} }, '"sources" option requires "enableSourceComposition"'],
   [
-    { enableComposedAst: true },
-    '"enableComposedAst" option requires "enableSourceComposition"',
+    { sourcesCompilation: "compile-once" },
+    '"sourcesCompilation" option requires the "sources" option',
   ],
   [
-    { enableModuleResolution: true, enableComposedAst: true },
-    '"enableComposedAst" option requires "enableSourceComposition"',
+    { modules: {}, sourcesCompilation: "compile-per-occurrence" },
+    '"sourcesCompilation" option requires the "sources" option',
+  ],
+  [
+    { sources: {}, sourcesCompilation: "compile-per-occurence" as never },
+    '"sourcesCompilation" option must be "compile-once" or "compile-per-occurrence"',
+  ],
+  [
+    { disableNativeImportFallback: true },
+    '"disableNativeImportFallback" option requires the "modules" or "sources" option',
   ],
 ] satisfies [EvaluateOptions, string][])(
   "rejects inconsistent options before compilation (%j)",
@@ -176,8 +173,6 @@ it("checks conflicts without reading registry values and keeps own-key semantics
   const modules = Object.defineProperty({}, "shared", { get: read });
   const sources = Object.defineProperty({}, "shared", { get: read });
   const options = {
-    enableModuleResolution: true,
-    enableSourceComposition: true,
     modules,
     sources,
   };
@@ -210,8 +205,6 @@ it.each(nonConflictingModules)(
       const result = await evaluate({
         source: 'import Child from "./child.mdx";\n\n<Child />',
         options: {
-          enableModuleResolution: true,
-          enableSourceComposition: true,
           modules,
           sources,
           mdxOptions: { baseUrl },
@@ -233,20 +226,20 @@ it("retains source-side key enumeration for proxy registries", async () => {
   const modules: Modules = { unrelated: {} };
   const result = await evaluate({
     source: "# Root",
-    options: { enableModuleResolution: true, enableSourceComposition: true, modules, sources },
+    options: { modules, sources },
   });
   expect(result.error).toBeUndefined();
   expect(ownKeys).toHaveBeenCalledTimes(1);
 });
 
-it("does not enumerate modules when the sources registry is omitted", async () => {
+it("does not enumerate modules without sources", async () => {
   const modules: Modules = { unrelated: {} };
   const ownKeys = vi.spyOn(Object, "getOwnPropertyNames");
 
   try {
     const result = await evaluate({
       source: "# Root",
-      options: { enableModuleResolution: true, enableSourceComposition: true, modules },
+      options: { modules },
     });
     expect(result.error).toBeUndefined();
     expect(ownKeys.mock.calls.some(([registry]) => registry === modules)).toBe(false);
@@ -265,8 +258,6 @@ it("reports the first conflicting source key without reading either registry", a
     { first: { get: read }, second: { get: read } },
   );
   const options = {
-    enableModuleResolution: true,
-    enableSourceComposition: true,
     modules,
     sources,
   };
@@ -285,25 +276,32 @@ it("reports the first conflicting source key without reading either registry", a
   expect(read).not.toHaveBeenCalled();
 });
 
-it("resolves SCF-only native imports without enabling the modules registry", async () => {
+it("resolves native imports without modules unless the fallback is disabled", async () => {
   const sources = { [childUrl]: "# Child\n\n{label}" };
   const options = {
-    enableSourceComposition: true,
     sources,
     scope: { label: "inherited" },
     mdxOptions: { baseUrl },
-    // This is an MRF option, not a SCF-only native-import switch.
-    nativeModuleImportFallback: false,
   };
-  const result = await evaluate({
-    source:
-      'import Child from "./child.mdx";\nimport { basename } from "node:path";\n\n{basename("/a/b")}\n\n<Child />',
-    options,
-  });
+  const source =
+    'import Child from "./child.mdx";\nimport { basename } from "node:path";\n\n{basename("/a/b")}\n\n<Child />';
+  const result = await evaluate({ source, options });
   expect(result.error).toBeUndefined();
   expect(renderToStaticMarkup(result.content)).toContain("<h1>Child</h1>");
   expect(renderToStaticMarkup(result.content)).toContain("inherited");
   expect(renderToStaticMarkup(result.content)).toContain("b");
+
+  const strictOptions = { ...options, disableNativeImportFallback: true };
+  const strict = await evaluate({ source, options: strictOptions });
+  expect(strict.error?.message).toBe(
+    '[module resolution in mdx] Module "node:path" is not registered',
+  );
+  const nested = await evaluate({
+    source: 'import Child from "./child.mdx";\n\n<Child />',
+    options: { ...strictOptions, sources: { [childUrl]: 'import "node:path";' } },
+  });
+  expect(nested.error?.message).toContain('Module "node:path" is not registered');
+
   const missing = await evaluate({
     source: 'import "./absent.mjs";',
     options: { ...options, mdxOptions: { baseUrl: import.meta.url } },
@@ -313,8 +311,7 @@ it("resolves SCF-only native imports without enabling the modules registry", asy
     source:
       'import Child from "./child.mdx";\nimport { value } from "application-module";\n\n{value}\n\n<Child />',
     options: {
-      ...options,
-      enableModuleResolution: true,
+      ...strictOptions,
       modules: { "application-module": { value: "preloaded" } },
     },
   });
@@ -337,8 +334,6 @@ it("accepts exact bare and alias source keys with separate source identities", a
   const result = await evaluate({
     source: 'import Intro from "@/Intro";\n\n<Intro />',
     options: {
-      enableSourceComposition: true,
-      enableComposedAst: true,
       sources,
       mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(inspect)] },
     },
@@ -352,7 +347,6 @@ it("does not prepare invalid or dynamic-only raw sources and rejects raw strings
   const invalid = await evaluate({
     source: 'import "./child.mdx";',
     options: {
-      enableSourceComposition: true,
       sources: { [childUrl]: {} as unknown as string },
       mdxOptions: { baseUrl },
     },
@@ -360,14 +354,13 @@ it("does not prepare invalid or dynamic-only raw sources and rejects raw strings
   expect(invalid.error?.message).toContain("Expected a raw MDX source string");
   const invalidRegistry = await evaluate({
     source: "# Root",
-    options: { enableSourceComposition: true, sources: null as unknown as Sources },
+    options: { sources: null as unknown as Sources },
   });
   expect(invalidRegistry.error?.message).toContain("Expected a registry of raw MDX sources");
   const invalidModules = await evaluate({
     source: "# Root",
     options: {
-      enableSourceComposition: true,
-      enableModuleResolution: true,
+      sources: {},
       modules: null as unknown as Modules,
     },
   });
@@ -376,14 +369,13 @@ it("does not prepare invalid or dynamic-only raw sources and rejects raw strings
   );
   const rawModule = await evaluate({
     source: 'import "raw";',
-    options: { enableModuleResolution: true, modules: { raw: "# Child" as unknown as object } },
+    options: { modules: { raw: "# Child" as unknown as object } },
   });
   expect(rawModule.error?.message).toContain("Expected a preloaded namespace");
   const read = vi.fn(() => "# Unreached");
   const deferred = await evaluate({
     source: 'export const load = () => import("./child.mdx");',
     options: {
-      enableSourceComposition: true,
       sources: Object.defineProperty({}, childUrl, { get: read }),
       mdxOptions: { baseUrl },
     },
@@ -395,18 +387,20 @@ it("does not prepare invalid or dynamic-only raw sources and rejects raw strings
   expect(read).not.toHaveBeenCalled();
 });
 
-it("routes disabled markers without CAST and rejects active markers in SCF without CAST", async () => {
-  const plugin = vi.fn();
+it("routes disabled markers without CAST, rejects active markers without sources and runs them with sources", async () => {
+  const transform = vi.fn();
+  const plugin = vi.fn(() => transform);
   const wrapped = operateInComposedAst(plugin);
   const disabled = await evaluate({
     source: "# Root",
     options: { mdxOptions: { remarkPlugins: [[wrapped, false]] } },
   });
   expect(disabled.error).toBeUndefined();
-  const active = await evaluate({
-    source: "# Root",
-    options: { enableSourceComposition: true, mdxOptions: { remarkPlugins: [wrapped] } },
-  });
-  expect(active.error?.message).toContain("requires enableComposedAst");
+  const mdxOptions = { remarkPlugins: [wrapped] };
+  const active = await evaluate({ source: "# Root", options: { mdxOptions } });
+  expect(active.error?.message).toContain('requires the "sources" option');
   expect(plugin).not.toHaveBeenCalled();
+  const composed = await evaluate({ source: "# Root", options: { sources: {}, mdxOptions } });
+  expect(composed.error).toBeUndefined();
+  expect(transform).toHaveBeenCalledTimes(2);
 });

@@ -17,27 +17,23 @@ import type { Composition } from "../lib/scf/composed-ast.js";
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
-import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
+import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
 
 /** Evaluates raw sources and optionally preloaded modules and CAST. */
 export async function evaluateWithSourceComposition<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
->({
-  source,
-  options,
-  components = {},
-}: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> }): Promise<
-  EvaluateResult<TFrontmatter, TScope>
-> {
-  const { disableImports, nativeModuleImportFallback, enableModuleResolution } = options;
+>(
+  {
+    source,
+    options,
+    components = {},
+  }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
+  sources: Sources,
+): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const nativeFallback =
-    !disableImports &&
-    (enableModuleResolution !== true || nativeModuleImportFallback !== false);
-  const modules =
-    enableModuleResolution === true && options.modules !== undefined ? options.modules : {};
-  const sourceRegistry = options.sources;
-  const sources = sourceRegistry === undefined ? {} : sourceRegistry;
+    !options.disableImports && options.disableNativeImportFallback !== true;
+  const modules = options.modules === undefined ? {} : options.modules;
   let composition: Composition | undefined;
 
   try {
@@ -52,8 +48,7 @@ export async function evaluateWithSourceComposition<
     }
 
     if (
-      enableModuleResolution === true &&
-      sourceRegistry !== undefined &&
+      options.modules !== undefined &&
       (types.isProxy(modules) ||
         types.isProxy(sources) ||
         Object.getOwnPropertyNames(modules).some((key) => Object.hasOwn(sources, key)))
@@ -69,14 +64,8 @@ export async function evaluateWithSourceComposition<
       }
     }
 
-    const remark = routeComposedPlugins(
-      options.mdxOptions?.remarkPlugins,
-      options.enableComposedAst,
-    );
-    const rehype = routeComposedPlugins(
-      options.mdxOptions?.rehypePlugins,
-      options.enableComposedAst,
-    );
+    const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, true);
+    const rehype = routeComposedPlugins(options.mdxOptions?.rehypePlugins, true);
     if (remark || rehype) {
       options = {
         ...options,

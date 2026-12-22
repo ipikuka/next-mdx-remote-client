@@ -32,8 +32,11 @@ const leaf = "https://content.example/leaf.mdx";
 const local = (path: string) => new URL(path, import.meta.url).href;
 
 describe.each([
-  ["[source composition in mdx]", { enableSourceComposition: true }],
-  ["[source instance composition in mdx]", { enableSourceInstanceComposition: true }],
+  ["[source composition in mdx]", { sources: {} }],
+  [
+    "[source instance composition in mdx]",
+    { sources: {}, sourcesCompilation: "compile-per-occurrence" },
+  ],
 ] satisfies [string, EvaluateOptions][])("%s", (prefix, feature) => {
   const run = (source: string, options: EvaluateOptions = {}) =>
     evaluate({
@@ -46,7 +49,7 @@ describe.each([
   it("names a root or nested document that is missing from sources", async () => {
     const nested = { [note]: 'import Leaf from "./leaf.mdx"\n\n<Leaf />' };
     for (const [sources, key] of [
-      [undefined, note],
+      [{}, note],
       [nested, leaf],
     ] as const) {
       const { error } = await run('import Note from "./note.mdx"\n\n<Note />', { sources });
@@ -91,7 +94,7 @@ describe.each([
 it("leaves errors of MRF alone unchanged", async () => {
   const { error } = await evaluate({
     source: 'import "./note.mdx"',
-    options: { enableModuleResolution: true, mdxOptions: { baseUrl: remote } },
+    options: { modules: {}, mdxOptions: { baseUrl: remote } },
   });
   expect(error).toMatchObject({ code: "ERR_UNSUPPORTED_ESM_URL_SCHEME" });
   expect(error?.message).not.toContain("is not registered");

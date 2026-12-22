@@ -51,8 +51,6 @@ describe("CAST stage contracts", () => {
     const result = await evaluate({
       source,
       options: {
-        enableSourceComposition: true,
-        enableComposedAst: true,
         sources: registry(() => reads++),
         mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(inspect)] },
         vfileDataIntoScope: ["headings", "intrinsics"],
@@ -82,8 +80,6 @@ describe("CAST stage contracts", () => {
     const result = await evaluate({
       source,
       options: {
-        enableSourceComposition: true,
-        enableComposedAst: true,
         sources: registry(() => reads++),
         mdxOptions: { baseUrl, rehypePlugins: [operateOnlyInComposedAst(inspect)] },
         vfileDataIntoScope: ["headings", "intrinsics"],

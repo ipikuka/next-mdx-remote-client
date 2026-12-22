@@ -30,7 +30,7 @@ import {
 import type { RunResult } from "../lib/types.js";
 import type { InstanceComposition } from "../lib/sicf/composed-ast.js";
 import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
-import type { EvaluateOptions, EvaluateProps, EvaluateResult } from "./types.js";
+import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
 
 const MAX_SOURCE_INSTANCE_DEPTH = 100;
 const MAX_SOURCE_COMPILATIONS = 256;
@@ -40,19 +40,19 @@ type PreparedDocument = () => Promise<RunResult>;
 export async function evaluateWithSourceInstanceComposition<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
->({
-  source,
-  options,
-  components = {},
-}: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> }): Promise<
-  EvaluateResult<TFrontmatter, TScope>
-> {
+>(
+  {
+    source,
+    options,
+    components = {},
+  }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
+  sources: Sources,
+): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const {
-    enableModuleResolution,
     disableImports,
     disableExports,
     disableRuntimeCache,
-    nativeModuleImportFallback,
+    disableNativeImportFallback,
     parseFrontmatter,
     vfileDataIntoScope,
     debug,
@@ -61,13 +61,9 @@ export async function evaluateWithSourceInstanceComposition<
   let mdxOptions = options.mdxOptions ?? {};
   let composition: InstanceComposition | undefined;
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
-  const sources = options.sources === undefined ? {} : options.sources;
-  const entries =
-    enableModuleResolution === true && options.modules !== undefined ? options.modules : {};
+  const entries = options.modules === undefined ? {} : options.modules;
   const rootBase = mdxOptions.baseUrl ?? undefined;
-  const nativeFallback =
-    !disableImports &&
-    (enableModuleResolution !== true || nativeModuleImportFallback !== false);
+  const nativeFallback = !disableImports && disableNativeImportFallback !== true;
   const rawSources = new Map<string, string>();
   const allocateZone = createSourceInstanceAllocator();
   let inheritedScope: Record<string, unknown> = {};
@@ -298,8 +294,7 @@ export async function evaluateWithSourceInstanceComposition<
     }
 
     if (
-      options.sources !== undefined &&
-      enableModuleResolution === true &&
+      options.modules !== undefined &&
       (types.isProxy(entries) ||
         types.isProxy(sources) ||
         Object.getOwnPropertyNames(entries).some((key) => Object.hasOwn(sources, key)))
@@ -313,8 +308,8 @@ export async function evaluateWithSourceInstanceComposition<
       }
     }
 
-    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, options.enableComposedAst);
-    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, options.enableComposedAst);
+    const remark = routeComposedPlugins(mdxOptions.remarkPlugins, true);
+    const rehype = routeComposedPlugins(mdxOptions.rehypePlugins, true);
     if (remark || rehype) {
       mdxOptions = {
         ...mdxOptions,

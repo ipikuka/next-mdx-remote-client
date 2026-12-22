@@ -333,9 +333,8 @@ export * from "values";
     const result = await evaluate({
       source: 'import "./logo.png";',
       options: {
-        enableModuleResolution: true,
         modules: {},
-        nativeModuleImportFallback: false,
+        disableNativeImportFallback: true,
         mdxOptions: { baseUrl: new URL("https://docs.example/doc.mdx") },
       },
     });

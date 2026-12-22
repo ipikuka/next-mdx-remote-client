@@ -42,13 +42,13 @@ it("keeps native RSC imports for omitted and undefined modules", async () => {
   }
 });
 
-it("ignores the fallback flag without a registry, including for a relative native import", async () => {
+it("loads natively without a registry when the fallback is not disabled, including for a relative native import", async () => {
   const source =
     'import { double } from "./context/hybrid-native.mjs?standard";\nexport const value = double(10);';
   const mdxOptions = { baseUrl: import.meta.url };
   for (const options of [
-    { mdxOptions, nativeModuleImportFallback: false },
-    { mdxOptions, modules: undefined, nativeModuleImportFallback: true },
+    { mdxOptions, disableNativeImportFallback: undefined },
+    { mdxOptions, modules: undefined, disableNativeImportFallback: false },
   ]) {
     const result = await evaluate({ source, options });
     expect(result.error).toBeUndefined();

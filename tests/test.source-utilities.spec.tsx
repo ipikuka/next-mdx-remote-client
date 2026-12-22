@@ -75,20 +75,16 @@ describe.each([
   ["serialize", serializeApi],
 ] as const)("source utilities in %s", (_, api) => {
   it("report the source ID in SCF without CAST", async () => {
-    expect(await run(api, { enableSourceComposition: true })).toEqual([article, shared]);
+    expect(await run(api, { sources: {} })).toEqual([article, shared]);
   });
 
   it("report the source ID in SCF with CAST, in ordinary compilation", async () => {
-    const seen = await run(
-      api,
-      { enableSourceComposition: true, enableComposedAst: true },
-      () => () => {},
-    );
+    const seen = await run(api, { sources: {} }, () => () => {});
     expect(seen).toEqual([article, shared]);
   });
 
   it("report the source ID and each instance in SICF", async () => {
-    const seen = await run(api, { enableSourceInstanceComposition: true });
+    const seen = await run(api, { sources: {}, sourcesCompilation: "compile-per-occurrence" });
     expect(seen).toEqual([
       article,
       { text: "Note", id: note, instanceId: "note", shortcut: "note", fileId: note },
@@ -120,7 +116,7 @@ describe("source utilities for nodes without a recorded identity", () => {
     const result = await rscApi.evaluate({
       source,
       options: {
-        enableSourceInstanceComposition: true,
+        sourcesCompilation: "compile-per-occurrence",
         sources,
         mdxOptions: { baseUrl, remarkPlugins: [add] },
       },

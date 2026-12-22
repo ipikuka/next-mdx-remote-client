@@ -84,7 +84,8 @@ async function serializeJson(source: string, options: SerializeOptions) {
   const result = await serialize({
     source,
     options: {
-      enableSourceInstanceComposition: true,
+      sources: {},
+      sourcesCompilation: "compile-per-occurrence",
       mdxOptions: { baseUrl, rehypePlugins: [slug] },
       ...options,
     },
@@ -97,7 +98,8 @@ async function errorOf(source: string, options: SerializeOptions) {
   const result = await serialize({
     source,
     options: {
-      enableSourceInstanceComposition: true,
+      sources: {},
+      sourcesCompilation: "compile-per-occurrence",
       mdxOptions: { baseUrl },
       ...options,
     },
@@ -111,28 +113,25 @@ function run(props: Parameters<typeof hydrate>[0]) {
   return { html: renderToStaticMarkup(content), mod };
 }
 
-it("loads only the selected serializer and reports conflicting options", async () => {
+it("loads only the selected serializer and activates CAST with a wrapper alone", async () => {
   expect(getSourceInstance).toBe(rsc.getSourceInstance);
   expectTypeOf<SourceInstance>().toEqualTypeOf<rsc.SourceInstance>();
 
   const source = "# Root";
   const plain = await serialize({ source });
-  const both = { enableSourceComposition: true, enableSourceInstanceComposition: true };
-  expect(await errorOf(source, both)).toBe(
-    '[source instance composition in mdx] "enableSourceComposition" and "enableSourceInstanceComposition" cannot both be enabled.',
+  const remarkPlugins = [operateInComposedAst(mdastToc)];
+  expect(await errorOf(source, { sources: undefined })).toBe(
+    '[source composition in mdx] The "sourcesCompilation" option requires the "sources" option.',
+  );
+  const noSources = await serialize({ source, options: { mdxOptions: { remarkPlugins } } });
+  expect("error" in noSources && noSources.error.message).toBe(
+    '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.',
   );
   expect(loaded).toEqual({ scf: 0, sicf: 0, cast: 0, mdast: 0, hast: 0 });
 
   // A document without lookups carries no runner.
-  for (const sources of [undefined, {}]) {
-    const options = { enableSourceInstanceComposition: true, sources };
-    expect(await serialize({ source, options })).toEqual(plain);
-  }
-
-  const remarkPlugins = [operateInComposedAst(mdastToc)];
-  expect(await errorOf(source, { mdxOptions: { remarkPlugins } })).toBe(
-    "[composed ast in mdx] Using CAST wrappers requires enableComposedAst to be set to true.",
-  );
+  const options = { sources: {}, sourcesCompilation: "compile-per-occurrence" } as const;
+  expect(await serialize({ source, options })).toEqual(plain);
   expect(loaded).toEqual({ scf: 0, sicf: 1, cast: 0, mdast: 0, hast: 0 });
 
   const mdxOptions = {
@@ -146,8 +145,8 @@ it("loads only the selected serializer and reports conflicting options", async (
   const analyzed = await serialize({
     source,
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
+      sources: {},
+      sourcesCompilation: "compile-per-occurrence",
       vfileDataIntoScope: "toc",
       mdxOptions: { remarkPlugins: [operateOnlyInComposedAst(mdastToc)] },
     },
@@ -198,8 +197,7 @@ it.each([undefined, operateInComposedAst, operateOnlyInComposedAst])(
   "matches evaluate() in every sync client API (%o)",
   async (wrap) => {
     const options = () => ({
-      enableSourceInstanceComposition: true,
-      enableComposedAst: !!wrap,
+      sourcesCompilation: "compile-per-occurrence" as const,
       parseFrontmatter: true,
       scope: { who: "me", toc: wrap ? undefined : "none" },
       sources: articleSources,
@@ -263,7 +261,7 @@ export const hidden = (key) => import(key)
   const child = (name: string) =>
     `import { token } from "./leaf.mdx"\nexport { token }\nexport const run = log("${name}")\n\n${name}`;
   const options = () => ({
-    enableSourceInstanceComposition: true,
+    sourcesCompilation: "compile-per-occurrence" as const,
     sources: {
       [`${base}a.mdx`]: child("a"),
       [`${base}b.mdx`]: child("b"),
@@ -382,7 +380,6 @@ it("matches evaluate() configuration errors", async () => {
       source,
       {
         sources: { [note]: "# Note" },
-        enableComposedAst: true,
         vfileDataIntoScope: true,
         mdxOptions: { baseUrl, remarkPlugins: [operateOnlyInComposedAst(composedBinding)] },
       },
@@ -395,7 +392,8 @@ it("matches evaluate() configuration errors", async () => {
     const { error } = await rsc.evaluate({
       source: input,
       options: {
-        enableSourceInstanceComposition: true,
+        sources: {},
+        sourcesCompilation: "compile-per-occurrence",
         mdxOptions: { baseUrl },
         ...options,
       } as rsc.EvaluateOptions,
@@ -416,7 +414,7 @@ it("does not compile an occurrence whose import a recma plugin removed", async (
 
   const source = 'import Note from "./note.mdx"\n\n<Note />';
   const options = {
-    enableSourceInstanceComposition: true,
+    sourcesCompilation: "compile-per-occurrence" as const,
     sources: { [note]: "<Broken" },
     mdxOptions: { baseUrl, recmaPlugins: [removeImports] },
   };

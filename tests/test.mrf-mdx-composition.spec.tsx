@@ -103,9 +103,8 @@ export function Named() { return <Badge>Named JSX</Badge>; }
 <Badge>Featured</Badge>`,
       components: { Badge },
       options: {
-        enableModuleResolution: true,
         modules: { fixture: { label: "kept" } },
-        nativeModuleImportFallback: false,
+        disableNativeImportFallback: true,
       },
     });
     const Named = result.mod.Named as ComponentType;
@@ -178,25 +177,24 @@ export function Badge({ children }) { return <small>{children}</small>; }
     {
       name: "registry-only async",
       options: {
-        enableModuleResolution: true,
         modules: { fixture: { word: "Path" } },
-        nativeModuleImportFallback: false,
+        disableNativeImportFallback: true,
       },
       source: 'import { word } from "fixture";\n\n<Badge>{word}</Badge>',
     },
     {
       name: "MRF sync with imports disabled",
-      options: { enableModuleResolution: true, modules: {}, disableImports: true },
+      options: { modules: {}, disableImports: true },
       source: 'import "removed";\n\n<Badge>Path</Badge>',
     },
     {
       name: "hybrid native fallback",
-      options: { enableModuleResolution: true, modules: {} },
+      options: { modules: {} },
       source: 'import { basename } from "node:path";\n\n<Badge>{basename("/dir/Path")}</Badge>',
     },
     {
       name: "hybrid with exports disabled",
-      options: { enableModuleResolution: true, modules: {}, disableExports: true },
+      options: { modules: {}, disableExports: true },
       source: "export const hidden = 1;\n\n<Badge>Path</Badge>",
     },
   ];
@@ -240,7 +238,6 @@ export const rootAuthor = author;`;
       const { result } = await evaluated({
         source,
         options: {
-          enableSourceComposition: true,
           sources,
           scope,
           vfileDataIntoScope: injectScope ? "author" : undefined,
@@ -275,7 +272,6 @@ export const rootAuthor = author;`;
     const { result } = await evaluated({
       source: "export const readsSeen = author;\nexport const contents = toc;",
       options: {
-        enableSourceComposition: true,
         sources: {},
         scope,
         vfileDataIntoScope: "toc",
@@ -355,7 +351,6 @@ export const contents = toc;
         OverrideBadge: CustomBadge,
       };
       const options: EvaluateOptions = {
-        enableSourceComposition: true,
         sources,
         vfileDataIntoScope: "toc",
         mdxOptions: {
@@ -376,8 +371,8 @@ export const contents = toc;
         options: {
           ...options,
           scope: firstScope,
-          enableModuleResolution: true,
-          nativeModuleImportFallback: false,
+          modules: {},
+          disableNativeImportFallback: true,
         },
       });
       const html = renderToStaticMarkup(output);
@@ -479,7 +474,6 @@ export { left, right };
             },
           ],
         },
-        enableSourceComposition: true,
         sources: {
           [introductionUrl]: `---
 title: Introduction
@@ -547,7 +541,6 @@ ${childDetails}
             source,
             components: { Badge },
             options: {
-              enableSourceComposition: true,
               sources,
               disableRuntimeCache,
               vfileDataIntoScope: "toc",
@@ -582,7 +575,6 @@ ${childDetails}
     const result = await evaluate({
       source: 'import "../partials/Note.mdx";',
       options: {
-        enableSourceComposition: true,
         sources: { [noteUrl]: 'import "../articles/article.mdx";' },
         scope: { author: "Alice" },
         mdxOptions: { baseUrl: rootUrl },
@@ -602,7 +594,6 @@ describe("registering evaluated and precompiled modules", () => {
     const note = await evaluated({
       source: "export const title = notice;\n\n<Badge>{notice}</Badge>",
       options: {
-        enableModuleResolution: true,
         modules,
         scope: { notice: "Note scope" },
         mdxOptions: { baseUrl: noteUrl },
@@ -623,7 +614,6 @@ export const part = author;
 <Badge>{author}</Badge>
 <Note />`,
         options: {
-          enableModuleResolution: true,
           modules,
           scope: { author },
           mdxOptions: { baseUrl },
@@ -645,7 +635,6 @@ export { Introduction, Disclaimer };
 <Introduction.default />
 <Disclaimer.default />`,
       options: {
-        enableModuleResolution: true,
         modules,
         scope: { author: "Root scope" },
         mdxOptions: { baseUrl: rootUrl },
@@ -676,7 +665,6 @@ export { Precompiled };
     const { result } = await evaluated({
       source,
       options: {
-        enableModuleResolution: true,
         modules: { precompiled: namespace },
         scope: { author: "Root", Alternate: CustomBadge },
         mdxOptions: {
@@ -714,7 +702,6 @@ describe("scope collisions and cache isolation", () => {
           source: 'import Child from "../partials/Note.mdx";\n\n<Child />',
           options: {
             scope: injectScope ? undefined : scope,
-            enableSourceComposition: true,
             sources: { [noteUrl]: source },
             vfileDataIntoScope: injectScope ? "basename" : undefined,
             mdxOptions: {
@@ -783,7 +770,6 @@ describe("scope collisions and cache isolation", () => {
               source: raw ? rootSource : source,
               options: {
                 scope: { label },
-                enableSourceComposition: raw,
                 sources,
                 disableRuntimeCache,
                 mdxOptions: { baseUrl: rootUrl },
