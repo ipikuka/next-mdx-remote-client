@@ -129,7 +129,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR35    | README update for MRF, SCF and SICF                                            | Complete                                     |
 | MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                     |
 | MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                     |
-| MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; awaiting the next beta release     |
+| MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; published in beta.10               |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
@@ -153,4 +153,4 @@ All standard production consumer checks are accepted on the maintainer-supplied 
 
 Stable Occurrence Identity is a future research item: consider opt-in author-defined naming or a naming callback, without changing default allocation or promising anchor stability. No API or implementation is approved. The SCF and SICF provenance APIs remain separate.
 
-No changes to runtime behavior or new dependencies in SICF-Audit A or C. See the [SICF guide](../../source-instance-composition.md) and its [SCF CAST versus SICF CAST comparison](../../source-instance-composition.md#scf-cast-versus-sicf-cast).
+No changes to runtime behavior or new dependencies in SICF-Audit A or C. See the [SICF guide](../../source-instance-composition.md) and its [SCF CAST versus SICF CAST comparison](../../source-instance-composition.md#should-i-use-it-always).

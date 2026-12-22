@@ -775,7 +775,7 @@ type SerializeOptions<TScope> = {
 };
 ```
 
-Starting in 3.1.0, the Pages Router can opt in to registry-backed imports. Set `options.enableModuleResolution: true` when calling `serialize` and supply a `modules` registry where the compiled MDX executes, such as on `MDXClient`. See the [Pages Router example](module-resolution.md#render-serialized-mdx-in-the-browser-in-pages-router).
+Starting in 3.1.0, the Pages Router can opt in to registry-backed imports. Set `options.enableModuleResolution: true` when calling `serialize` and supply a `modules` registry where the compiled MDX executes, such as on `MDXClient`. See the [Pages Router example](module-resolution.md#the-same-page-in-the-pages-router).
 
 ### Serialize function accepts the generic type parameters in reverse
 

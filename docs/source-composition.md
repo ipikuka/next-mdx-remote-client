@@ -1,14 +1,122 @@
-# Source Composition Feature in `next-mdx-remote-client`
+# Import MDX documents in MDX
 
-Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`, and in the Pages Router through `serialize` and the client APIs. The guide introduces SCF with React Server Components; see [Use SCF in the Pages Router](#use-scf-in-the-pages-router) for the other path.
+With **`next-mdx-remote-client` v3.1.0** or later, one MDX document can import another:
 
-The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Supplying `sources` enables SCF. To compile each use of a document separately, set `sourcesCompilation: "compile-per-occurrence"` as well; see the [SICF alternative](source-instance-composition.md).
+```mdx
+import Note from "./note.mdx";
 
-> Execute only trusted MDX. Source composition and module resolution are not security sandboxes.
+# My article
 
-## Create and import reusable MDX documents
+<Note />
+```
 
-Suppose your project has the following files:
+This is called the **Source Composition Feature (SCF)**. This guide starts with one document and adds one thing at a time:
+
+1. [Import one document](#1-import-one-document)
+2. [Documents that import other documents](#2-documents-that-import-other-documents)
+3. [Read the documents from files](#3-read-the-documents-from-files)
+4. [Import packages and components too](#4-import-packages-and-components-too)
+5. [Build one table of contents](#5-build-one-table-of-contents)
+
+If an article uses the same document **more than once** and each use needs its own heading IDs, read this guide first and then the [source instance composition guide](source-instance-composition.md).
+
+> [!IMPORTANT]
+> Only render MDX you trust. MDX runs as JavaScript in your application. See [Security](../README.md#security).
+
+## The idea
+
+Your article is a string. It says `import Note from "./note.mdx"`, but a string cannot open a file. So you hand over the text of `note.mdx` too, in `sources`:
+
+```ts
+const sources = {
+  "https://example.com/note.mdx": "This is a **reusable note**.",
+};
+```
+
+- **The key** is the address of the document.
+- **The value** is its text, exactly as the author wrote it.
+
+`next-mdx-remote-client` finds the text, compiles it and puts it where `<Note />` is. You do not compile anything yourself.
+
+## 1. Import one document
+
+### Where is `./note.mdx`?
+
+`./` means "next to this document". The package cannot know where the article is, so you say it with `baseUrl`. It works like a link on a web page:
+
+| | |
+| --- | --- |
+| The article is at (`baseUrl`) | `https://example.com/article.mdx` |
+| It imports | `./note.mdx` |
+| So the key in `sources` is | `https://example.com/note.mdx` |
+
+**The address does not have to be real.** Nothing is downloaded from it. It is only a name.
+
+### In the `app` router
+
+```tsx
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+const source = `
+import Note from "./note.mdx";
+
+# My article
+
+<Note />
+`;
+
+export function Article() {
+  return (
+    <MDXRemote
+      source={source}
+      options={{
+        sources: {
+          "https://example.com/note.mdx": "This is a **reusable note**.",
+        },
+        mdxOptions: { baseUrl: "https://example.com/article.mdx" },
+      }}
+    />
+  );
+}
+```
+
+`evaluate` takes the same options.
+
+### In the `pages` router
+
+Pass the same options to `serialize`. The note is compiled on the server and becomes part of the result, so `MDXClient` needs nothing extra:
+
+```tsx
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({
+    source,
+    options: {
+      sources: {
+        "https://example.com/note.mdx": "This is a **reusable note**.",
+      },
+      mdxOptions: { baseUrl: "https://example.com/article.mdx" },
+    },
+  });
+
+  return { props: { mdxSource } };
+}
+
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return <MDXClient {...mdxSource} />;
+}
+```
+
+> [!WARNING]
+> In the `pages` router, the compiled documents are sent to the browser. Do not put secrets in them.
+
+## 2. Documents that import other documents
+
+An imported document can have its own imports. Suppose you have these files:
 
 ```text
 content/
@@ -16,453 +124,143 @@ content/
 │   ├── article-1.mdx
 │   └── article-2.mdx
 └── partials/
-    ├── Intro.mdx
-    ├── Disclaimer.mdx
-    └── Note.mdx
+    ├── intro.mdx
+    └── note.mdx
 ```
 
-**`article-1.mdx`**
+`content/articles/article-1.mdx`:
 
 ```mdx
-import Intro from "../partials/Intro.mdx";
-import Disclaimer from "../partials/Disclaimer.mdx";
+import Intro from "../partials/intro.mdx";
 
 # My first article
 
 <Intro />
 
-Article content.
-
-<Disclaimer />
+The rest of the article.
 ```
 
-**`article-2.mdx`**
+`content/partials/intro.mdx`:
 
 ```mdx
-import Intro from "../partials/Intro.mdx";
-
-# My second article
-
-<Intro />
-
-This article shares the introduction.
-```
-
-**`Intro.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
+import Note from "./note.mdx";
 
 ## Introduction
 
-Welcome to the article.
-
-Written by **{author}**.
+Written by {author}.
 
 <Note />
 ```
 
-**`Disclaimer.mdx`**
-
-```mdx
-import Note from "./Note.mdx";
-
-## Disclaimer
-
-For reference only.
-
-<Note />
-```
-
-**`Note.mdx`**
+`content/partials/note.mdx`:
 
 ```mdx
 **Please note:** {notice}
 ```
 
-### Register raw MDX sources
+Put every document that can be imported in `sources`, and keep the folders in the keys:
 
-Unlike the [two namespace registration approaches in the MRF guide](module-resolution.md#create-and-import-reusable-mdx-documents), SCF accepts the partials as raw source text and prepares the dependency graph automatically. This approach does not require `@next/mdx` or `mdx-components.tsx`. The shared component mapping and ordinary plugins used in that guide can also be used here.
+```ts
+const options = {
+  sources: {
+    "https://example.com/content/partials/intro.mdx": introText,
+    "https://example.com/content/partials/note.mdx": noteText,
+  },
+  scope: {
+    author: "Alice",
+    notice: "This may change.",
+  },
+  mdxOptions: {
+    baseUrl: "https://example.com/content/articles/article-1.mdx",
+  },
+};
+```
 
-For a local filesystem example:
+`intro.mdx` imports `./note.mdx`. Its own address is used for that, so you set `baseUrl` only for the article.
 
-```tsx
-import { readFile } from "node:fs/promises";
+You can put **all** your partials in `sources`. Only the ones an article really imports are compiled.
+
+### What do the imported documents see?
+
+Your options apply to them as well:
+
+| | In an imported document |
+| --- | --- |
+| Plugins in `mdxOptions` | Work on it, separately from the article |
+| `components` | Can be used |
+| `scope` | Can be used, such as `{author}` above |
+| Frontmatter, with `parseFrontmatter: true` | Each document sees **its own**: `{frontmatter.title}` in `note.mdx` is the title of `note.mdx` |
+| Props | `<Note color="red" />` in the article is `{props.color}` in `note.mdx` |
+
+## 3. Read the documents from files
+
+You do not want to write the addresses by hand. This helper reads one article and all partials. It works in both routers:
+
+```ts
+// lib/read-article.ts
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { MDXRemote } from "next-mdx-remote-client/rsc";
-import remarkGfm from "remark-gfm";
-import rehypeSlug from "rehype-slug";
 
-import { components } from "../../../components/mdx";
+const site = "https://example.com/content/";
+const content = join(process.cwd(), "content");
 
-const origin = "https://example.com/content/";
+export async function readArticle(slug: string) {
+  const names = await readdir(join(content, "partials"));
 
-// In app/articles/[slug]/page.tsx
-export async function Article() {
-  const [source, introSource, disclaimerSource, noteSource] = await Promise.all(
-    [
-      "articles/article-1.mdx",
-      "partials/Intro.mdx",
-      "partials/Disclaimer.mdx",
-      "partials/Note.mdx",
-    ].map((path) => readFile(join(process.cwd(), "content", path), "utf8")),
+  const partials = await Promise.all(
+    names.map(async (name) => [
+      `${site}partials/${name}`, // the key
+      await readFile(join(content, "partials", name), "utf8"), // the text
+    ]),
   );
 
-  const sources = {
-    [new URL("partials/Intro.mdx", origin).href]: introSource,
-    [new URL("partials/Disclaimer.mdx", origin).href]: disclaimerSource,
-    [new URL("partials/Note.mdx", origin).href]: noteSource,
+  return {
+    source: await readFile(join(content, "articles", `${slug}.mdx`), "utf8"),
+    baseUrl: `${site}articles/${slug}.mdx`,
+    sources: Object.fromEntries(partials) as Record<string, string>,
   };
+}
+
+export async function listArticles() {
+  const names = await readdir(join(content, "articles"));
+  return names.map((name) => name.replace(/\.mdx$/, ""));
+}
+```
+
+If your documents are in a CMS or a database, return the same three values from there.
+
+### The page in the `app` router
+
+```tsx
+// app/articles/[slug]/page.tsx
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+import { listArticles, readArticle } from "@/lib/read-article";
+
+export const dynamicParams = false; // only the articles below exist
+
+export async function generateStaticParams() {
+  return (await listArticles()).map((slug) => ({ slug }));
+}
+
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const { source, sources, baseUrl } = await readArticle(slug);
 
   return (
     <MDXRemote
       source={source}
-      components={components}
       options={{
         sources,
-        scope: {
-          author: "Alice",
-          notice: "The information may change over time.",
-        },
-        mdxOptions: {
-          baseUrl: new URL("articles/article-1.mdx", origin),
-          remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeSlug],
-        },
+        scope: { author: "Alice", notice: "This may change." },
+        mdxOptions: { baseUrl },
       }}
     />
   );
 }
 ```
 
-The second article can use the same registry with its own source and `baseUrl`. Unlike the manually evaluated MRF example, `Disclaimer.mdx` is not prepared when only the introduction is imported.
-
-A CMS or database can supply the same strings. The logical URLs are lookup keys; NMRC does not fetch them. With filesystem URLs, derive the root and child keys using `pathToFileURL()`.
-
-### Document URL and registry keys
-
-Relative and root-relative specifiers resolve against the importing document's `baseUrl`. Each reached URL-keyed child uses its own canonical URL. The root needs a valid base URL when a raw document is statically reached. Supply exact bare or alias keys when appropriate, for example `"shared-note"` or `"@/Intro"`; no `.mdx` suffix is required. Such keys do not encode a document location, so their child evaluation uses the configured root base for relative imports and `import.meta.url`. Prefer canonical URL keys for children in different directories. See [module specifiers and baseUrl](module-resolution.md#module-specifiers-and-baseurl).
-
-### Independent compilation and execution
-
-NMRC compiles and executes only raw documents reached through static dependencies, once per evaluation. Both partials above share one `Note.mdx` namespace. The component renders wherever it is used. A source that is not reached is not prepared. Circular dependencies report their chain of keys.
-
-The ordinary `mdxOptions` plugin lists are inherited by reached raw documents; each is compiled with its own document base. A child keeps its own lexical variables, module namespace, exports, frontmatter, VFile and base URL. It receives an independent shallow copy of the final root scope, including selected ordinary root VFile metadata, before registry getters run. It also receives the root component mapping. Explicit props and component overrides continue to work through the compiled component. Child-local metadata is not injected back into the root scope. The root's returned `mod` contains its original compiled default component and named exports.
-
-In this example, `author` and `notice` are available directly in child MDX expressions because SCF inherits the root scope. They do not need to be forwarded through component props. With the MRF precompiled approach, pass values through props; with the manually evaluated approach, explicitly supply each document's scope. Ordinary plugins still see one document at a time; only plugins with a CAST wrapper see the composed document.
-
-A dynamic `import()` can reuse a source already prepared through a static dependency. A raw source reached only dynamically is not automatically prepared. Register a preloaded namespace through MRF instead when dynamic loading is needed.
-
-## Enable SCF and MRF together
-
-With `sources` alone, other imports use native JavaScript loading. If the server cannot load a module, the error names the import that is missing from `sources` and includes the native import error. To provide a dependency bundled with your application, supply `modules` as well:
-
-```tsx
-import * as DateFns from "date-fns";
-import { evaluate } from "next-mdx-remote-client/rsc";
-
-const result = await evaluate({
-  source,
-  options: {
-    modules: { "date-fns": DateFns },
-    sources,
-    mdxOptions: { baseUrl },
-  },
-});
-```
-
-The SCF evaluator handles both registries. The same own specifier cannot appear in both. With `disableNativeImportFallback: true`, an import that is in neither registry is an error instead of a native import, also in the partials and also without `modules`. Existing `disableImports` restrictions still apply to surviving lookups. For production deployments with native imports, including from nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production).
-
-The options follow these rules in `evaluate` and `MDXRemote`:
-
-- `sources` enables SCF, and `modules` enables MRF. `undefined` is the same as omitting them.
-- `sourcesCompilation` defaults to `"compile-once"`, which is SCF. `"compile-per-occurrence"` selects [SICF](source-instance-composition.md).
-- `sourcesCompilation` or an active CAST wrapper without `sources` is an error.
-
-The same rules apply to `serialize`, except that `enableModuleResolution: true` takes the place of `modules`, and [other imports have no native fallback there](#supply-packages-and-components-from-the-application).
-
-## An empty registry
-
-`sources: {}` enables SCF too. You do not need to write it yourself, but your code may return it. Suppose every article of a blog is rendered by the same code, which also builds a table of contents:
-
-```tsx
-// returns {} for an article that uses no partials
-const sources = await getPartials(article);
-
-const { content, scope } = await evaluate({
-  source: article.source,
-  options: {
-    sources,
-    vfileDataIntoScope: "toc",
-    mdxOptions: {
-      baseUrl: article.url,
-      rehypePlugins: [rehypeFlexibleSlug, operateOnlyInComposedAst(rehypeFlexibleToc)],
-    },
-  },
-});
-```
-
-An article without partials still gets its table of contents, made from its own headings. If an empty registry disabled SCF, `operateOnlyInComposedAst` would report an error for that article.
-
-## Discover reusable sources automatically
-
-Applications can construct `sources` at build time or obtain them from the filesystem, database or CMS. NMRC does not scan the filesystem or implement bundler glob APIs.
-
-### Turbopack raw text
-
-Use a query-scoped text rule and eager glob discovery. Register the returned raw strings in `sources`. This discovery pattern has been verified with the published beta.6 package in a Next.js 16.5.3 production application (see [production validation](#production-validation)).
-
-```js
-// next.config.mjs
-export default {
-  turbopack: {
-    rules: {
-      "*.mdx": {
-        condition: { query: "?raw" },
-        type: "text",
-      },
-    },
-  },
-};
-```
-
-```ts
-// app/articles/[slug]/page.tsx
-const partials = import.meta.glob<string>("../../../content/partials/**/*.mdx", {
-  eager: true,
-  import: "default",
-  query: "?raw",
-});
-
-const moduleUrl = new URL(import.meta.url);
-const sources = Object.fromEntries(
-  Object.entries(partials).map(([path, raw]) => [new URL(path, moduleUrl).href, raw]),
-);
-```
-
-Resolve the root document's base URL using the same URL layout. Discover image or other module namespaces separately and register them in `modules`. A raw file import is not a namespace registration. Scope eager discovery to reusable partials because every matched file may be included in the application build, even if a particular evaluation does not prepare it.
-
-Keep raw and precompiled MDX handling separate. For the `import.meta.webpackContext` TypeScript declaration, see the [Webpack supplement](module-resolution-webpack.md#declare-the-typescript-api).
-
-### Webpack raw text
-
-Keep `Intro.mdx`, `Disclaimer.mdx`, and `Note.mdx` under `content/partials/`, as above. Configure Webpack to return the source of each MDX file in that directory. The context makes ordinary file requests, so each lookup already returns a string. The articles stay in `content/articles/` and the page still reads the requested article. [Webpack source assets](https://webpack.js.org/guides/asset-modules/#source-assets)
-
-```js
-// next.config.mjs
-import { fileURLToPath } from "node:url";
-
-const partialsDirectory = fileURLToPath(new URL("./content/partials/", import.meta.url));
-
-export default {
-  webpack(config) {
-    config.module.rules.push({
-      test: /\.mdx$/,
-      include: partialsDirectory,
-      type: "asset/source",
-    });
-    return config;
-  },
-};
-```
-
-At module scope in `app/articles/[slug]/page.tsx`, replace the partial glob with a context. The following code produces the same logical keys as manual registration.
-
-```ts
-const partials = import.meta.webpackContext("../../../content/partials", {
-  recursive: true,
-  regExp: /\.mdx$/,
-  mode: "sync",
-});
-
-const sources = Object.fromEntries(
-  partials.keys().map((path) => {
-    const source = partials(path);
-    if (typeof source !== "string") throw new TypeError(`Expected MDX text for ${path}`);
-    return [new URL(path, "https://example.com/content/partials/").href, source] as const;
-  }),
-);
-```
-
-Pass the resulting `sources` in the options. If you also supply namespace entries, keep them separate in `modules`. This Webpack discovery pattern has also been verified in the same beta.6 production audit.
-
-## Composed AST (CAST)
-
-The composed tree is a **mutable static content-analysis AST**, not the render AST. SCF does not need CAST to render raw source components. Enable CAST only when you need analysis over the composed document: a table of contents, reading time, search indexing or other metadata.
-
-### Register remark and rehype plugins
-
-```ts
-import {
-  operateInComposedAst,
-  operateOnlyInComposedAst,
-  getSourceId,
-} from "next-mdx-remote-client/rsc";
-```
-
-| Registration | Ordinary document AST | Composed AST |
-| --- | --- | --- |
-| `plugin` | Yes | No |
-| `operateInComposedAst(plugin)` | Yes | Yes |
-| `operateOnlyInComposedAst(plugin)` | No | Yes |
-
-Use the normal Unified tuple syntax to pass plugin options. Ordinary compilation retains native Unified registration, presets, settings and option merging. CAST follows a separate, intentionally smaller execution contract:
-
-- Wrapped registrations are initialized without a processor, in their original order, with their own tuple arguments. A registration returning no transformer is ignored. Nested presets contribute their wrapped plugins, not their settings.
-- Each occurrence is independent: a tuple with `false` as its first option skips that occurrence only, and `true` is normalized to `undefined`. Repeated registrations execute repeatedly; no composed deduplication, option merging or inherited options from previous registrations. Option objects are passed by reference, not cloned; ordinary compilation may mutate shared option objects before CAST initializes them.
-- CAST accepts processor-independent plugins returning same-type remark or rehype transformers. The wrappers reject declared AST conversions at the TypeScript level; the developer must still place each plugin in the correct AST stage. No runtime AST-family validation is performed. Plugins requiring `this` (including `this.data("settings")`), parser/compiler setup, or processor-specific state are not supported in the composed phase. Use them as ordinary plugins instead.
-- `unified-ast-transform` executes the resulting transformers sequentially, with synchronous, Promise-based and callback-based completion. Each transformer receives the current tree and VFile, including replacements from earlier transformers. No Unified processor is created for CAST.
-
-A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires `sources`, with SCF or [SICF](source-instance-composition.md#composed-ast-processing); no other option enables CAST. The examples in this guide use SCF. If no enabled wrapped registrations exist, the CAST engine is not loaded.
-
-### Create a table of contents from composed documents
-
-For a TOC that links to the actual heading IDs, use [rehype-flexible-slug](https://github.com/ipikuka/rehype-flexible-slug) in ordinary rehype and [rehype-flexible-toc](https://github.com/ipikuka/rehype-flexible-toc) in composed HAST. Install these optional companion packages separately; neither is an NMRC dependency. The slug plugin assigns IDs during each document's compilation, and the TOC plugin reads the IDs already present in the composed HAST, skipping headings without a usable ID.
-
-```tsx
-import type { Node } from "unist";
-import rehypeFlexibleSlug from "rehype-flexible-slug";
-import rehypeFlexibleToc from "rehype-flexible-toc";
-import {
-  evaluate,
-  getSourceId,
-  operateOnlyInComposedAst,
-} from "next-mdx-remote-client/rsc";
-
-function getPrefix(node: Node): string {
-  const id = getSourceId(node);
-  if (!id) return "";
-  const name = id.split("/").pop()?.replace(/\.mdx?$/i, "");
-  return name ? `${name}-` : "";
-}
-
-const result = await evaluate({
-  source,
-  options: {
-    sources,
-    mdxOptions: {
-      baseUrl: "https://example.com/content/articles/article-1.mdx",
-      rehypePlugins: [
-        [rehypeFlexibleSlug, { prefix: getPrefix }],
-        operateOnlyInComposedAst(rehypeFlexibleToc),
-      ],
-    },
-    vfileDataIntoScope: ["toc"],
-  },
-});
-
-if (result.error) throw result.error;
-```
-
-`getSourceId()` returns the source identity of ordinary nodes of included raw sources with or without CAST, and of their composed mdast or hast copies with effective CAST. Raw children use their exact resolved registry key. Root-origin nodes have no source identity, even when the root has a base URL or VFile path. The example prefix callback therefore leaves root headings unprefixed (`article`, not `article-article`). The prefix function above is a simple demonstration: use unique source identifiers in applications with repeated basenames. The actual heading ID policy belongs to the plugins, not NMRC. The callback keeps working with SICF, where `getSourceId()` returns the source of each instance, but every use of a document still gets the same prefix. To tell the uses apart, use an [instance-based prefix](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix).
-
-Source identity tracks the original node reference, not the AST position or occurrence. With effective CAST, NMRC stores ordinary node identities and uses the composition utilities’ source IDs for composed nodes. Once an effective CAST stage loads its utility, the accessor can also resolve nodes composed independently with the same utility module instance. Before that stage is loaded, such external nodes have no identity through NMRC. Moving an existing node preserves its identity. A new node in an ordinary tree takes the identity of its document; a new node created by a composed transformer has none.
-
-After ordinary compilation and child module execution, NMRC runs the enabled composed transformers on their stage-specific assembled trees and a fresh analysis VFile. Composed remark runs before composed rehype when both are enabled. The final VFile (including any replacement) from composed remark is the input VFile to composed rehype. Composed mdast mutations do not feed composed HAST. Only the final VFile is committed; a replacement may discard earlier metadata or messages. Produced metadata is committed to the original root VFile and selected values are injected into root scope before its module executes. Composed values take precedence on collisions. Already executed child modules retain their earlier scope snapshots. A failure in either composed stage prevents metadata commit; assignment-time setter failures remain nontransactional.
-
-### Why collect the TOC from HAST?
-
-A composed `remark-flexible-toc` can generate slugs from heading text across the entire composed MDAST, while `rehype-flexible-slug` normally assigns IDs with a separate slugger for each independently compiled document. Even with the same prefix callback, those slugger counters can diverge. For example, when two SCF partials import the same `Note.mdx` containing `### Heading For Note`:
-
-| Approach | First Note | Second Note |
-| --- | --- | --- |
-| Rendered heading IDs with ordinary rehype-flexible-slug | `note-heading-for-note` | `note-heading-for-note` |
-| Composed remark-flexible-toc hrefs generated from text | `#note-heading-for-note` | `#note-heading-for-note-1` |
-| Composed rehype-flexible-toc hrefs read from HAST | `#note-heading-for-note` | `#note-heading-for-note` |
-
-The second remark-generated href has no matching rendered ID. Using composed HAST avoids this slug-prediction mismatch, but both HAST TOC entries still refer to the same duplicated ID. SCF compiles the Note component once and renders it twice; CAST only analyzes its static occurrences. Neither CAST nor the TOC plugin rewrites the rendered IDs.
-
-The distinction is not specific to repeated sources: slug generation can also diverge across distinct documents whose headings produce colliding slugs. Composed remark TOC analysis is still useful when heading IDs are assigned explicitly in ordinary remark through `node.data.hProperties.id` and those IDs are preserved by subsequent transforms. For a TOC that follows the final ordinary HAST, the rehype-based approach is recommended. Later recma changes or custom React rendering can still affect the output; verify actual rendered anchor targets.
-
-For distinct generated heading IDs across repeated static source occurrences, consider [SICF with source instances](source-instance-composition.md#give-generated-heading-ids-an-occurrence-specific-prefix) instead of SCF. It allows each eligible occurrence to receive a different prefix during ordinary compilation. Neither mode guarantees unique IDs for arbitrary runtime rendering or custom heading IDs.
-
-### Analyze the composed HAST
-
-Composed rehype is also useful for custom metadata collection. For example, collect the IDs assigned by ordinary rehype plugins without regenerating them:
-
-```tsx
-import type { Root } from "hast";
-import type { Plugin } from "unified";
-import { visit } from "unist-util-visit";
-import rehypeFlexibleSlug from "rehype-flexible-slug";
-
-const collectHeadingIds: Plugin<[], Root> = () => (tree, file) => {
-  const ids: string[] = [];
-  visit(tree, "element", (node) => {
-    if (/^h[1-6]$/.test(node.tagName) && typeof node.properties.id === "string") {
-      ids.push(node.properties.id);
-    }
-  });
-  file.data.headingIds = ids;
-};
-
-const result = await evaluate({
-  source,
-  options: {
-    sources,
-    mdxOptions: {
-      baseUrl: "https://example.com/content/articles/article-1.mdx",
-      rehypePlugins: [
-        [rehypeFlexibleSlug, { prefix: getPrefix }],
-        operateOnlyInComposedAst(collectHeadingIds),
-      ],
-    },
-    vfileDataIntoScope: "headingIds",
-  },
-});
-```
-
-This example uses the `evaluate`, `getPrefix` and wrapper imports from the preceding example and the optional `unist-util-visit` package. The composed HAST is assembled directly from each prepared document's final ordinary HAST, never by converting composed mdast. Only the stages with effective wrapped registrations capture snapshots and load their composition utility. Ordinary identity registration remains available in both stages whenever CAST is effectively active. Repeated heading IDs are preserved, not deduplicated or rewritten.
-
-### Static analysis limits
-
-- Eligible direct default flow JSX component uses of registered raw sources expand in JSX order, including repeated and nested occurrences and props without authored body children. Props and expressions are not evaluated. Lowercase ASCII initial JSX names are intrinsic tags, not default-import component references, even if an import has the same local name.
-- For composed mdast, the final ordinary remark tree (after the configured remark plugins and any enabled internal ESM removal) is authoritative. For composed HAST, the final ordinary rehype tree (after configured rehype plugins) is authoritative, including heading IDs and other ordinary rehype changes. Source mapping uses its default imports and JSX names, not position offsets or later compiler-generated JavaScript. Inserted, reordered and repeated eligible occurrences follow that tree's order.
-- Named/namespace usages, precompiled/native components, runtime expressions, inline JSX and JSX with authored body children are not themselves expanded. All AST children are traversed, including children of HTML elements, fragments, custom components and raw components with authored bodies. A root or raw source layout does not prevent composition. No layout or children runtime behavior is simulated. Only raw documents actually prepared during ordinary compilation and dependency execution are available for expansion; CAST does not compile or execute an additional source when a later plugin removes its import. A use whose source has no prepared snapshot stays opaque.
-- Rehype and recma transformations do not invalidate or reconcile the captured mdast. The composed analysis is not a prediction of the final rendered output. Plugin order, cross-stage compatibility and the consistency of derived metadata are the application's responsibility. Recma transformations likewise do not invalidate the captured HAST. Composed ESTree is not supported.
-- Each expanded occurrence is independently mutable. NMRC uses `mdast-util-compose` and `hast-util-compose` for detached snapshots, cloning safety, tree assembly, occurrence cloning and resource safeguards in their respective stages. Each utility supplies its default expansion limits (depth 100, 10,000 source occurrences, 100,000 output nodes) and internal metadata limits, including its aggregate composition budget. NMRC still determines when to capture snapshots and defers capture errors until the corresponding document contributes to analysis. The utility provides input isolation, not a security sandbox; validation may trigger Proxy traps. Mutations in CAST are not projected into executable ASTs or HTML. Explicitly consumed metadata can change the root output.
-- Repeated occurrences of one component can produce repeated DOM IDs. Static heading allocation across documents is not necessarily identical to each independently rendered document. Choose a suitable ID policy and test actual anchor targets. No runtime heading detection, children substitution, or automatic slug reconciliation is performed.
-
-## Use SCF in the Pages Router
-
-The Pages Router has no Server Components, so compilation and rendering are separate steps. `serialize` compiles the article and its partials on the server, for example in `getStaticProps`. `MDXClient` then renders the result on the server and hydrates it in the browser. Everything related to SCF is configured in `serialize`; the client code is the same as for any other serialized MDX.
-
-### Serialize an article with its partials
-
-Use the [same files as above](#create-and-import-reusable-mdx-documents). First, read an article and register the partials under their logical URLs:
-
-```ts
-// lib/mdx-sources.ts
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-const origin = "https://example.com/content/";
-
-/** Reads an article and registers every partial under its logical URL. */
-export async function readArticle(slug: string) {
-  const content = join(process.cwd(), "content");
-  const names = await readdir(join(content, "partials"));
-  const partials = await Promise.all(
-    names.map(async (name) => [
-      new URL(`partials/${name}`, origin).href,
-      await readFile(join(content, "partials", name), "utf8"),
-    ]),
-  );
-
-  return {
-    source: await readFile(join(content, "articles", `${slug}.mdx`), "utf8"),
-    baseUrl: new URL(`articles/${slug}.mdx`, origin).href,
-    sources: Object.fromEntries(partials) as Record<string, string>,
-  };
-}
-
-export async function listArticles() {
-  const names = await readdir(join(process.cwd(), "content/articles"));
-  return names.map((name) => name.replace(/\.mdx$/, ""));
-}
-```
-
-Then pass the result to `serialize`:
+### The page in the `pages` router
 
 ```tsx
 // pages/articles/[slug].tsx
@@ -470,7 +268,7 @@ import type { GetStaticPaths, GetStaticProps } from "next";
 import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
 import { serialize } from "next-mdx-remote-client/serialize";
 
-import { listArticles, readArticle } from "../../lib/mdx-sources";
+import { listArticles, readArticle } from "@/lib/read-article";
 
 type Props = Pick<MDXClientProps, "compiledSource" | "frontmatter" | "scope">;
 
@@ -486,71 +284,229 @@ export const getStaticProps: GetStaticProps<Props, { slug: string }> = async ({ 
     source,
     options: {
       sources,
-      scope: {
-        author: "Alice",
-        notice: "The information may change over time.",
-      },
+      scope: { author: "Alice", notice: "This may change." },
       mdxOptions: { baseUrl },
     },
   });
+
   if ("error" in result) throw new Error(result.error.message);
 
   const { compiledSource, frontmatter, scope } = result;
   return { props: { compiledSource, frontmatter, scope } };
 };
 
-export default function Article(props: Props) {
+export default function Page(props: Props) {
   return <MDXClient {...props} />;
 }
 ```
 
-`article-1` and `article-2` both work with this page. NMRC follows the static imports, so `Disclaimer.mdx` is not compiled for the second article, and `Note.mdx` is compiled once for the first article even though two partials import it. The compiled partials travel inside `compiledSource`.
+### Let the bundler find the partials
 
-`serialize` returns compilation errors instead of throwing them. Always check its result for `error`, which also reports configuration mistakes, missing sources and circular dependencies.
+The helper above reads files while the server runs or the site is built. You can also make the partials part of your build, so there is nothing to read later. With Turbopack:
 
-You can also [discover the partials with the bundler](#discover-reusable-sources-automatically). Build the `sources` registry at module scope in the page, with logical URLs as keys, and use it only in `getStaticProps` or `getServerSideProps`; Next.js then removes it from the browser bundle.
+```js
+// next.config.mjs
+export default {
+  turbopack: {
+    rules: {
+      // give me the text of the file when I add "?raw"
+      "*.mdx": { condition: { query: "?raw" }, type: "text" },
+    },
+  },
+};
+```
 
-> Every reached partial is sent to the browser in compiled form. Do not put private content or secrets in `sources`.
+```ts
+// app/articles/[slug]/page.tsx
+const partials = import.meta.glob<string>("../../../content/partials/*.mdx", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
 
-### Supply packages and components from the application
+const pageUrl = "https://example.com/app/articles/[slug]/page.tsx";
 
-`serialize` cannot pass functions to the browser, so an import that is not in `sources` must be supplied on the client through `modules`. Set `enableModuleResolution: true` together with `sources` to allow this:
+const sources = Object.fromEntries(
+  Object.entries(partials).map(([path, text]) => [new URL(path, pageUrl).href, text]),
+);
+// { "https://example.com/content/partials/note.mdx": "**Please note:** ...", ... }
+```
 
-```tsx
+The paths start from `page.tsx`, and `new URL` turns them into the keys you already know. In the `pages` router, do the same and use `sources` only in `getStaticProps` or `getServerSideProps`.
+
+For Webpack, see the [Webpack guide](module-resolution-webpack.md).
+
+## 4. Import packages and components too
+
+`sources` is for MDX documents. Packages, components and images go in `modules`, as explained in the [module resolution guide](module-resolution.md). Use both when you need both:
+
+```mdx
+import { format } from "date-fns";
+import Note from "./note.mdx";
+
+Today is {format(new Date(), "yyyy-MM-dd")}.
+
+<Note />
+```
+
+In the `app` router:
+
+```ts
 import * as DateFns from "date-fns";
 
-// Keep the registry outside the component, so that its reference is stable.
-const modules = { "date-fns": DateFns };
+const options = {
+  modules: { "date-fns": DateFns },
+  sources: { "https://example.com/note.mdx": noteText },
+  mdxOptions: { baseUrl: "https://example.com/article.mdx" },
+};
+```
 
-// In getStaticProps
+In the `pages` router, `serialize` gets `enableModuleResolution: true`, and `MDXClient` gets `modules`:
+
+```tsx
+const modules = { "date-fns": DateFns }; // outside the component
+
+// in getStaticProps
 const result = await serialize({
   source,
   options: {
     enableModuleResolution: true,
-    sources,
-    mdxOptions: { baseUrl },
+    sources: { "https://example.com/note.mdx": noteText },
+    mdxOptions: { baseUrl: "https://example.com/article.mdx" },
   },
 });
 
-// In the page
+// in the page
 <MDXClient {...props} modules={modules} />;
 ```
 
-The article and its partials can now import `date-fns`.
+The imported documents can use `modules` as well. The same key must not be in both `modules` and `sources`.
 
-| Options of `serialize` | Import found in `sources` | Any other static import |
-| --- | --- | --- |
-| `sources` | Compiled into `compiledSource` | `serialize` returns an error that names the import |
-| `sources` and `enableModuleResolution: true` | Compiled into `compiledSource` | Resolved from the client `modules` |
+### What if an import is in neither of them?
 
-There is no native import fallback on this path. The same key must not be in both registries. NMRC sees both only when the MDX runs, so it reports such a conflict then, for the sources that the document reaches.
+- **In the `pages` router**, it is an error.
+- **In the `app` router**, the server tries to load it by itself. This can work for an installed package and then fail in production. Set `disableNativeImportFallback: true` to get an error instead. See [imports you did not register](module-resolution.md#imports-you-did-not-register).
 
-### Scope in the article and its partials
+## 5. Build one table of contents
 
-The article and its partials read the `scope` that reaches `MDXClient`. Values from `serialize` and values you add or replace on the client behave in the same way:
+A plugin normally works on **one document at a time**. A table of contents plugin therefore finds the headings of the article, but not those of `intro.mdx`.
+
+To see all of them, the plugin must work on the article **with the imported documents already in their places**. `next-mdx-remote-client` can prepare that for you. Wrap the plugin with `operateOnlyInComposedAst`:
 
 ```tsx
-export default function Article({ scope, ...props }: Props) {
+import {
+  evaluate,
+  operateOnlyInComposedAst, // ← in the pages router, import it from "/serialize"
+} from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import rehypeFlexibleToc, { type TocItem } from "rehype-flexible-toc";
+
+type Scope = { toc?: TocItem[]; [name: string]: unknown };
+
+export async function ArticleWithToc({ source, sources, baseUrl }: {
+  source: string;
+  sources: Record<string, string>;
+  baseUrl: string;
+}) {
+  const { content, scope, error } = await evaluate<Record<string, unknown>, Scope>({
+    source,
+    options: {
+      sources,
+      scope: { author: "Alice", notice: "This may change." },
+      vfileDataIntoScope: "toc", // put the result in "scope.toc"
+      mdxOptions: {
+        baseUrl,
+        rehypePlugins: [
+          rehypeFlexibleSlug, // 1. gives each heading an ID, one document at a time
+          operateOnlyInComposedAst(rehypeFlexibleToc), // 2. collects them all
+        ],
+      },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return (
+    <>
+      <nav>
+        {scope.toc?.map((item) => (
+          <a key={item.href} href={item.href}>
+            {item.value}
+          </a>
+        ))}
+      </nav>
+      {content}
+    </>
+  );
+}
+```
+
+In the `pages` router, pass the same options to `serialize` and read `scope.toc` from its result.
+
+This technique is called **Composed AST (CAST)**. An AST is the tree of headings, paragraphs and other nodes that plugins work on. "Composed" means that the trees of all documents are put together.
+
+### Composed AST (CAST)
+
+There are two wrappers. Choose where a plugin works:
+
+| | On each document | On all documents together |
+| --- | --- | --- |
+| `plugin` | Yes | No |
+| `operateInComposedAst(plugin)` | Yes | Yes |
+| `operateOnlyInComposedAst(plugin)` | No | Yes |
+
+For a plugin with options, write `[operateOnlyInComposedAst(plugin), options]`.
+
+Four things to know:
+
+- **It is for collecting information, not for changing the page.** If a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
+- **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
+- **Only simple uses are included:** `<Note />` or `<Note color="red" />` on its own line. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings.
+- **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
+
+#### Can the article use the table of contents?
+
+Yes. `toc` is in its scope, so the article can say `<Toc items={toc} />`. An imported document cannot see it, because it runs earlier. Pass it as a prop: `<Intro toc={toc} />`, then `{props.toc.length}` in `intro.mdx`.
+
+### The same heading in two documents
+
+If `intro.mdx` and the article both have a heading `## Usage`, both get the ID `usage`, and a link can reach only the first. Add the name of the document to the ID with `getSourceId`, which tells a plugin which document a heading comes from:
+
+```ts
+import { getSourceId } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const id = getSourceId(node); // "https://example.com/content/partials/intro.mdx"
+    if (!id) return ""; // the article itself
+
+    return `${id.split("/").pop()?.replace(".mdx", "")}-`; // "intro-"
+  },
+};
+
+const rehypePlugins = [[rehypeFlexibleSlug, slugOptions]];
+```
+
+The heading in `intro.mdx` now has the ID `intro-usage`.
+
+If the **same** document is used twice, both uses still get the same ID, because the document is compiled once. That is what [source instance composition](source-instance-composition.md) solves.
+
+## An empty registry
+
+`sources: {}` turns the feature on, but `sources: undefined` does not. You will not write `{}` yourself, but your code may produce it: the helper in step 3 returns `{}` if there are no partials.
+
+This is useful. The table of contents above also works for an article without partials, and you do not need a special case for it. If you leave `sources` out completely, `operateOnlyInComposedAst` is an error.
+
+## In the browser
+
+In the `pages` router, `MDXClient` runs the MDX again when `modules`, `scope` or `frontmatter` is a new object. The components in the MDX then lose their state.
+
+- Define `modules` outside the component.
+- If you create a scope in the component, use `useMemo`:
+
+```tsx
+export default function Page({ scope, ...props }: Props) {
   const [author, setAuthor] = useState("Alice");
   const clientScope = useMemo(() => ({ ...scope, author }), [scope, author]);
 
@@ -558,118 +514,23 @@ export default function Article({ scope, ...props }: Props) {
 }
 ```
 
-Nothing is merged for you: `MDXClient` uses exactly the `scope` you pass, so spread the serialized scope when you add to it. Each partial keeps its own frontmatter, unless the scope has a `frontmatter` value.
+`MDXClient` uses exactly the scope you give it, so keep `...scope` to include the values from `serialize`. The imported documents see the new values too.
 
-### Keep client references stable
+## Limitations
 
-`MDXClient` and `MDXClientLazy` run the MDX again when the reference of `modules`, `scope` or `frontmatter` changes. This remounts the content, and components inside it lose their state.
+- **`import("./note.mdx")`** finds a document only if a normal `import` also imports it. Otherwise it is an error.
+- **Documents cannot import each other in a circle.** If `a.mdx` imports `b.mdx` and `b.mdx` imports `a.mdx`, you get an error that shows the circle.
+- **`await` at the top of a document** works only in the `app` router.
 
-- Define `modules` outside the component.
-- Use `useMemo` for a scope that you create in the component. An inline `scope={{ ...scope, author }}` is a new object on every render.
-- Omit `modules` when the MDX was serialized without `enableModuleResolution: true`. It has no effect on the content, but a changing reference still runs the MDX again. The client cannot detect this, because only `compiledSource` reflects the serializer options.
+## Troubleshooting
 
-Changing a scope value also runs the MDX again, as intended, and resets the state of its components.
-
-### Build a table of contents
-
-[CAST](#composed-ast-cast) works in `serialize` too. Import the wrappers and `getSourceId` from `next-mdx-remote-client/serialize`; they are the same functions as in `/rsc`, so both can share a plugin configuration. The analysis runs entirely in `serialize` and adds no code to the browser.
-
-The following example uses the `getPrefix` function from the [RSC example](#create-a-table-of-contents-from-composed-documents):
-
-```tsx
-import rehypeFlexibleSlug from "rehype-flexible-slug";
-import rehypeFlexibleToc, { type TocItem } from "rehype-flexible-toc";
-import { MDXClient, type MDXClientProps } from "next-mdx-remote-client/csr";
-import { operateOnlyInComposedAst, serialize } from "next-mdx-remote-client/serialize";
-
-type Scope = { toc: TocItem[] };
-type Props = Pick<MDXClientProps, "compiledSource" | "frontmatter"> & { scope: Scope };
-
-// In getStaticProps
-const result = await serialize<Record<string, unknown>, Scope>({
-  source,
-  options: {
-    sources,
-    vfileDataIntoScope: "toc",
-    mdxOptions: {
-      baseUrl,
-      rehypePlugins: [
-        [rehypeFlexibleSlug, { prefix: getPrefix }],
-        operateOnlyInComposedAst(rehypeFlexibleToc),
-      ],
-    },
-  },
-});
-
-// The page
-export default function Article({ scope, ...props }: Props) {
-  return (
-    <>
-      <nav>
-        {scope.toc.map(({ href, value }) => (
-          <a key={href} href={href}>
-            {value}
-          </a>
-        ))}
-      </nav>
-      <MDXClient {...props} scope={scope} />
-    </>
-  );
-}
-```
-
-The article itself can also use `toc`. Its partials cannot use the composed value directly. As in RSC, they see the value from before CAST:
-
-| Wrapper | The article sees | Its partials see |
-| --- | --- | --- |
-| `operateInComposedAst` | Composed `toc` | The article's own `toc`, without its partials |
-| `operateOnlyInComposedAst` | Composed `toc` | The initial scope value, otherwise `undefined` |
-
-This applies only to the names that CAST produces and `vfileDataIntoScope` selects. Replacing such a value on the client affects only the article. If a partial needs the composed value, pass it as a prop:
-
-```mdx
-{/* article-1.mdx */}
-
-<Intro toc={toc} />
-```
-
-```mdx
-{/* Intro.mdx */}
-
-This article has {props.toc.length} sections.
-```
-
-### Differences from RSC
-
-| Topic | `evaluate` and `MDXRemote` | `serialize` and `MDXClient` |
-| --- | --- | --- |
-| Import missing from `sources` | Native import, or `modules` | `serialize` error, or client `modules` with `enableModuleResolution: true` |
-| `modules` | Option of `evaluate` | Prop of `MDXClient` or option of `hydrate` |
-| Key in both registries | Configuration error | Error when the MDX runs, for reached sources |
-| Runtime error in a partial | Reported by `evaluate` | Reported on the client, through `onError` or the `hydrate` result |
-| Top-level `await` in MDX | Supported | Not supported |
-
-`MDXClientLazy`, `hydrate`, `hydrateLazy` and `MDXProvider` work as usual. The same setup also works in the App Router when you pass the serialized result to a Client Component, as in the [MRF guide](module-resolution.md#render-serialized-mdx-in-the-browser-in-app-router).
-
-## Feature boundaries
-
-The following table describes RSC with the default `sourcesCompilation`. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
-
-| `modules` | `sources` | CAST wrapper | Result |
-| --- | --- | --- | --- |
-| No | No | No | Standard evaluation |
-| Yes | No | No | MRF only |
-| No | Yes | No | SCF, with native imports on misses |
-| Yes | Yes | No | SCF with preloaded namespaces |
-| Any | Yes | Yes | SCF with CAST |
-| Any | No | Yes | Configuration error |
-
-In `serialize`, the same combinations apply without native imports, with `enableModuleResolution: true` in place of `modules`. The implementation is conditionally loaded; runtime options do not guarantee that a bundler emits no lazy chunk.
-
-## Production validation
-
-The consumer audit against the published `next-mdx-remote-client@3.1.0-beta.6` package used Next.js 16.5.3 App Router, React 19.3.1 and Node 24.22.3. Both Turbopack and Webpack passed production builds and the 112-case Playwright suite (56 cases with JavaScript disabled and 56 with JavaScript enabled), using `next build` and `next start`. Verified scenarios include manual and bundler-discovered raw sources, nested and repeated sources, composed TOC collection, and existing MRF, SCF and CSR behavior. The audit reproduced SCF's repeated heading-ID limitation and verified the SICF alternative. The TOC cases used rehype-flexible-slug 1.0.0, rehype-flexible-toc 1.0.1 and remark-flexible-toc 1.4.1.
-
-This result validates the tested production application behavior, not the emitted bundle graph or every deployment configuration. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) also covered isolated standalone output with both bundlers, confirming that runtime-only dependencies and deployment-relative file URLs must be provided by the application. For the cost of SICF compared with SCF, see [compilation cost](source-instance-composition.md#compilation-cost).
-
-The Pages Router support was checked separately with a locally packed 3.1.0 build on Next.js 16.5.1, React 19.3.1 and Node 24.22.3. Turbopack and Webpack production builds and the Turbopack development server rendered the examples in this guide, including bundler-discovered sources, client modules, a changing scope and a composed TOC, and hydrated them in Chromium.
+| What you see | What to do |
+| --- | --- |
+| `Module "…" is not registered in "sources"` | Add the document to `sources` with exactly the key in the message. If it is not an MDX document, use [`modules`](#4-import-packages-and-components-too). |
+| `Expected a raw MDX source string for "…"` | The value in `sources` must be text. A compiled document or a component goes in `modules`. |
+| `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
+| `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |
+| `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
+| `Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.` | Add `sources`. `{}` is enough. |
+| The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
+| The table of contents misses a heading | The document is used inside a sentence, with content or inside `{...}`. See [Composed AST](#composed-ast-cast). |
