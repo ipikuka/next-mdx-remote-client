@@ -120,16 +120,14 @@ const modules = {
   source={source}
   components={components}
   options={{
-    enableModuleResolution: true,
     modules,
-    enableSourceComposition: true,
     sources,
     mdxOptions: { baseUrl },
   }}
 />;
 ```
 
-In the Pages Router, pass the same options except `modules` to `serialize`, and pass `modules` to `MDXClient`.
+In the Pages Router, pass the same options to `serialize` with `enableModuleResolution: true` in place of `modules`, and pass `modules` to `MDXClient`.
 
 Compute each article's logical base inside the page function, for example `https://example.com/content/articles/article-1.mdx`. The existing MDX imports, such as `../partials/Intro.mdx` and `../assets/logo.png`, resolve to the keys above. See the [dynamic article page](module-resolution.md#build-a-dynamic-nextjs-article-page).
 

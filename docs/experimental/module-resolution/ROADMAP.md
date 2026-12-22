@@ -51,9 +51,9 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 ## Composed MDX analysis
 
 - [MR18 final architecture contract](MR18-FINAL-CONTRACT.md) is approved. It defines the RSC opt-in, detached mutable analysis, document identity and root metadata commit. [MR18A–C](RESEARCH-INDEX.md) remain historical research.
-- [MR18D](STATUS.md#mr18d-composed-ast-implementation) implements the approved architecture and records the production checks. Maintainer review gates MR18E.
-- MR18E audits performance, memory and beta.4 regression behavior. Inspect production module and chunk graphs for active and inactive paths with Webpack and Turbopack.
-- MR18F verifies packed Next.js consumers, streaming, hydration and interoperability with the published `remark-flexible-toc` and `rehype-flexible-slug@1.0.0` packages. The companion packages remain independent of NMRC.
+- [MR18D](STATUS.md#mr18d-composed-ast-implementation) implemented the approved architecture and recorded the production checks. MR19 reworked it before it shipped in beta.5.
+- MR18E was completed only as a source audit. MR19 superseded it; the MR29 performance audit and the beta.6 consumer audit cover its remaining performance and production checks.
+- MR18F is covered by the beta.6 consumer audit, which used packed Next.js consumers with the published `rehype-flexible-slug@1.0.0`, `rehype-flexible-toc@1.0.1` and `remark-flexible-toc@1.4.1`. The companion packages remain independent of NMRC.
 
 ## Test priorities
 
@@ -84,51 +84,52 @@ Use the same machine, Node/React/compiler/dependency versions, fixtures, warmups
 
 The [revised contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
 
-| Stage | Deliverable                                                     | Status                                                        |
-| ----- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| MR19A | Contract and impact analysis                                    | Candidate complete                                            |
-| MR19B | Explicit activation and namespace/source registry separation    | Candidate implemented                                         |
-| MR19C | Independent SCF evaluator                                       | Candidate implemented                                         |
-| MR19D | CAST relocation and two public wrappers                         | Candidate implemented                                         |
-| MR19E | Separate MRF and SCF documentation                              | Candidate prepared; current public guide migration guarded    |
-| MR19F | Regression, coverage, runtime, performance and bundle isolation | Partial static/offline verification; full local gates pending |
-| MR19G | Packed Next.js and companion integration                        | Migration plan prepared; execution pending                    |
+| Stage | Deliverable                                                     | Status                                          |
+| ----- | --------------------------------------------------------------- | ----------------------------------------------- |
+| MR19A | Contract and impact analysis                                    | Released in beta.5                              |
+| MR19B | Explicit activation and namespace/source registry separation    | Released in beta.5                              |
+| MR19C | Independent SCF evaluator                                       | Released in beta.5                              |
+| MR19D | CAST relocation and two public wrappers                         | Released in beta.5                              |
+| MR19E | Separate MRF and SCF documentation                              | Released in beta.5                              |
+| MR19F | Regression, coverage, runtime, performance and bundle isolation | Released in beta.5; performance audited in MR29 |
+| MR19G | Packed Next.js and companion integration                        | Covered by the beta.6 consumer audit            |
 
-No new version, commit or publication until maintainer validation. See [MR19 implementation report](MR19-IMPLEMENTATION-REPORT.md).
+Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATION-REPORT.md).
 
 ## MR20–MR26 — CAST consolidation and release
 
-| Stage   | Deliverable                                                                    | Status / gate                                  |
-| ------- | ------------------------------------------------------------------------------ | ---------------------------------------------- |
-| MR20    | Standalone mdast composition and root identity                                 | Integrated; superseded by MR21–22              |
-| MR21    | Delegate snapshot cloning and safeguards                                       | Maintainer reported all local checks passed    |
-| MR22    | Final mdast authority, remove cross-stage reconciliation                       | Maintainer accepted; formatting fixes local    |
-| MR23A   | Source architecture audit                                                      | Complete                                       |
-| MR23B–C | Remove container whitelist and layout exclusion                                | Implemented in MR23 candidate                  |
-| MR23D   | Processor-free transformer execution                                           | Maintainer confirmed local checks              |
-| MR23E   | Current documentation and contract consolidation                               | Complete                                       |
-| MR23F   | Full regression and dependency isolation                                       | Maintainer confirmed all checks passed         |
-| MR24    | Composed HAST with `hast-util-compose`                                         | Maintainer confirmed local checks              |
-| MR25A.1 | Findings A/B and dependency review                                             | Implemented                                    |
-| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes          | Maintainer confirmed local checks              |
-| MR25A.4 | Remove Unified peer dependency via published type re-exports                   | Implemented; maintainer validation pending     |
-| MR25B   | Performance/memory audit and Next.js consumer integration                      | Pending; packed Turbopack and Webpack tests    |
-| MR26    | Release preparation                                                            | Maintainer approval, versioning and publishing |
-| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)              | Released in beta.7                             |
-| MR28    | Rename `getNodeDocumentId` to `getSourceId`                                    | Released in beta.7                             |
-| MR29    | [beta.7 performance audit](MR29-BETA7-PERFORMANCE-AUDIT.md)                    | Complete                                       |
-| MR30    | [Pages Router composition contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) | Complete                                       |
-| MR31A   | SCF in `serialize`, bundled program                                            | Complete                                       |
-| MR31B   | CAST for SCF in `serialize`                                                    | Complete                                       |
-| MR31C   | SICF in `serialize`, with CAST                                                 | Complete                                       |
-| MR31D   | Public guides and Next.js Pages Router audit                                   | Complete; README done in MR35                  |
-| MR31E   | [Upgrade gates against published 3.0.0](MR31E-UPGRADE-GATES.md)                | Complete; break fixed in MR33                  |
-| MR32    | Clear errors for imports missing from `sources`                                | Complete                                       |
-| MR33    | Non-enumerable `mod.default`                                                   | Complete                                       |
-| MR34    | Feature abbreviations in source file names                                     | Complete                                       |
-| MR35    | README update for MRF, SCF and SICF                                            | Complete                                       |
-| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                       |
-| MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                       |
+| Stage   | Deliverable                                                                    | Status / gate                                |
+| ------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
+| MR20    | Standalone mdast composition and root identity                                 | Integrated; superseded by MR21–22            |
+| MR21    | Delegate snapshot cloning and safeguards                                       | Maintainer reported all local checks passed  |
+| MR22    | Final mdast authority, remove cross-stage reconciliation                       | Maintainer accepted; formatting fixes local  |
+| MR23A   | Source architecture audit                                                      | Complete                                     |
+| MR23B–C | Remove container whitelist and layout exclusion                                | Implemented in MR23 candidate                |
+| MR23D   | Processor-free transformer execution                                           | Maintainer confirmed local checks            |
+| MR23E   | Current documentation and contract consolidation                               | Complete                                     |
+| MR23F   | Full regression and dependency isolation                                       | Maintainer confirmed all checks passed       |
+| MR24    | Composed HAST with `hast-util-compose`                                         | Maintainer confirmed local checks            |
+| MR25A.1 | Findings A/B and dependency review                                             | Implemented                                  |
+| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes          | Maintainer confirmed local checks            |
+| MR25A.4 | Remove Unified peer dependency via published type re-exports                   | Released in beta.5                           |
+| MR25B   | Performance/memory audit and Next.js consumer integration                      | B.1a, B.1c in beta.6; audits: MR29, beta.6   |
+| MR26    | Release preparation                                                            | Superseded by beta.5–beta.9; no stable 3.1.0 |
+| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)              | Released in beta.7                           |
+| MR28    | Rename `getNodeDocumentId` to `getSourceId`                                    | Released in beta.7                           |
+| MR29    | [beta.7 performance audit](MR29-BETA7-PERFORMANCE-AUDIT.md)                    | Complete                                     |
+| MR30    | [Pages Router composition contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) | Complete                                     |
+| MR31A   | SCF in `serialize`, bundled program                                            | Complete                                     |
+| MR31B   | CAST for SCF in `serialize`                                                    | Complete                                     |
+| MR31C   | SICF in `serialize`, with CAST                                                 | Complete                                     |
+| MR31D   | Public guides and Next.js Pages Router audit                                   | Complete; README done in MR35                |
+| MR31E   | [Upgrade gates against published 3.0.0](MR31E-UPGRADE-GATES.md)                | Complete; break fixed in MR33                |
+| MR32    | Clear errors for imports missing from `sources`                                | Complete                                     |
+| MR33    | Non-enumerable `mod.default`                                                   | Complete                                     |
+| MR34    | Feature abbreviations in source file names                                     | Complete                                     |
+| MR35    | README update for MRF, SCF and SICF                                            | Complete                                     |
+| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                     |
+| MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                     |
+| MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; awaiting the next beta release     |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

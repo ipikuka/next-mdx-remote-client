@@ -1,6 +1,6 @@
 # Milestone status and validation history
 
-**No milestone is open.** MR31A–E and MR32–MR37 are accepted. The maintainer published `v3.1.0-beta.9` (MR36 and MR37) on 2026-12-21: npm `gitHead` is `2d3f566`, the `beta` dist-tag points to it, `latest` stays `3.0.0`, and a local `npm pack --dry-run` of that commit has the same shasum (`cb9004b`) and 199 files. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
+**MR38 is complete; the next beta release is up to the maintainer.** MR38A and MR38B are accepted and committed. The [contract](MR38-OPTIONS-CONTRACT.md) removes the `enable*` flags, except `enableModuleResolution` in `serialize`. MR31A–E and MR32–MR37 are accepted. The maintainer published `v3.1.0-beta.9` (MR36 and MR37) on 2026-12-21: npm `gitHead` is `2d3f566`, the `beta` dist-tag points to it, `latest` stays `3.0.0`, and a local `npm pack --dry-run` of that commit has the same shasum (`cb9004b`) and 199 files. **MR29, the beta.7 release and performance audit, is complete.** The maintainer published `v3.1.0-beta.7` with the MR27 optimizations and the MR28 source identity rename. The SCF/SICF performance audit confirmed the expected improvement over beta.6; see the [MR29 report](MR29-BETA7-PERFORMANCE-AUDIT.md). SICF-Audit C native fallback documentation is complete. The standard and isolated standalone Next.js consumer audits cover beta.6 and reported no NMRC runtime defect. No further optimization stage is approved.
 
 **MR9 is the baseline for `3.1.0-beta.0`.** The beta includes the accepted experimental Module Resolution Feature from MR9. The beta was subsequently published. MR10A integrates the feature as an opt-in on the existing entry points, with MR10B reserved for cost measurements.
 
@@ -679,3 +679,24 @@ Files and folders that carry a whole feature now use its abbreviation. Files nam
 - Next.js 16.5.1 consumer with `artifacts/next-mdx-remote-client-3.1.0-beta.8-mr37.tgz`: the four SICF pages (`/context-rsc`, `/context`, `/instances`, `/sicf/[slug]`) were updated to the new names and built with Turbopack and Webpack; all headings had the expected IDs and the TOC links matched. Development servers were not checked.
 - `getSourceInstanceId(target)`, a shortcut for `getSourceInstance(target)?.instanceId`, was added to MR37 at the maintainer's request. It returns `undefined` in SCF, by decision, and is exported from `/rsc` and `/serialize` between `getSourceId` and `getSourceInstance`. After it: 52 files, 657/657 tests, 100% coverage, build, type coverage, ESLint and Prettier passed. The consumer was not rebuilt for this addition.
 - README: the plugin utilities section has the four-column table for a `note.mdx` node. The SICF and SCF guides use the new names and describe the new `getSourceId` behavior.
+
+## MR38A: options without `enable*` flags
+
+- Implements decisions D1–D10 of the [contract](MR38-OPTIONS-CONTRACT.md) in `evaluate`, `MDXRemote` and `serialize`. `SourcesCompilation` is exported from `/rsc` and `/serialize`. The two composition evaluators and serializers receive `sources` as a separate argument. `/csr` is unchanged.
+- `src/lib/sources-compilation.ts` holds the `sourcesCompilation` checks shared by `evaluate` and `serialize`. It is outside `src/lib/scf` so that the standard path loads no composition code.
+- Tests: flags were replaced in 27 existing files; no 3.0.0 test file changed. Assertions changed only for activation and its errors. One case moved: disabling the fallback without a registry was ignored and is now an error (D9). New checks cover empty and `undefined` registries, D6 with `sources` alone in SCF, its children and SICF, and the D7, D9 and D10 errors.
+- Node 24.22.3 / React 19: build, 100% type coverage (8060/8060), TypeScript and ESLint passed; 52 files, 657/657 tests; 100% V8 coverage. React 18 and the Next.js consumer were not run; the consumer is part of MR38C.
+
+## MR38B: documentation of the new options
+
+- The README, the module resolution, Webpack, SCF and SICF guides, both migration guides and CURRENT-SPEC describe the MR38 options. No removed option remains in them.
+- The module resolution and SCF guides each have an "An empty registry" section with an example of why `{}` enables the feature and `undefined` does not (D5); the SICF guide and the README link to them.
+- A temporary test confirmed the guides' claims about empty registries, `disableNativeImportFallback`, CAST wrappers and `baseUrl`. Internal links resolve. The complete guide pages were not run in Next.js; that belongs to MR38C.
+
+## MR38C: packed consumer validation
+
+- The Pages Router consumer (Next.js 16.5.1, React 19.3.1, Node 24.22.3) installs the tarball of commit `81b58f9` (`next-mdx-remote-client-3.1.0-beta.9-mr38.tgz`) and uses the new options. TypeScript passes.
+- Its 18 existing pages return the same HTML and page props as with published beta.9, in the Turbopack production build and in `next dev`. With Webpack, 16 pages are identical; the two `/discovered` pages were left out because they use `import.meta.glob`, which only Turbopack supports.
+- A new `/options` page covers `modules`, `sources`, both, empty and `undefined` registries, `disableNativeImportFallback`, a CAST wrapper with `sources: {}`, and the three configuration errors. Results are the same in Turbopack, Webpack and dev.
+- In the browser, against the Turbopack production build: state, re-render and scope changes work on `/`; counters work on `/instances` and `/variants`; every TOC link has a target; no page errors.
+- React 18.3.1 in a scratch copy: build, types and 622/622 tests. The isolated standalone deployment and performance were not repeated.

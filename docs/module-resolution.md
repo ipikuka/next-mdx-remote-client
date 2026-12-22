@@ -1,6 +1,6 @@
 # Module Resolution in `next-mdx-remote-client`
 
-Starting in `next-mdx-remote-client` **v3.1.0**, you can opt in to the **Module Resolution Feature (MRF)** with `enableModuleResolution: true`. The `modules` registry contains preloaded namespaces only. For automatic composition of raw MDX sources, see the separate [Source Composition Feature (SCF)](source-composition.md). Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
+Starting in `next-mdx-remote-client` **v3.1.0**, you can use the **Module Resolution Feature (MRF)** by supplying a `modules` registry. The registry contains preloaded namespaces only. For automatic composition of raw MDX sources, see the separate [Source Composition Feature (SCF)](source-composition.md). Start with [one package import](#your-first-import), then learn [how document URLs work](#module-specifiers-and-baseurl). The [complete Next.js page](#build-a-dynamic-nextjs-article-page) brings those ideas together with reusable MDX and images.
 
 ## How imports work in remote MDX
 
@@ -49,25 +49,39 @@ const modules = {
 };
 ```
 
-Pass `options={{ enableModuleResolution: true, modules, mdxOptions: { baseUrl } }}` to `MDXRemote`. NMRC uses the URL as the key and takes the component from the registered namespace.
+Pass `options={{ modules, mdxOptions: { baseUrl } }}` to `MDXRemote`. NMRC uses the URL as the key and takes the component from the registered namespace.
 
 ## Enable module resolution
 
-MRF is disabled by default. Set `enableModuleResolution: true` explicitly; supplying `modules` does not enable it.
-
-In RSC, both `evaluate` and `MDXRemote` accept the following options:
+In RSC, supplying `modules` to `evaluate` or `MDXRemote` enables MRF:
 
 | Options | Behavior |
 | --- | --- |
-| `{}` or `{ enableModuleResolution: false }` | Standard evaluation when SCF is also disabled |
-| `{ enableModuleResolution: true }` | MRF with an empty registry |
-| `{ enableModuleResolution: true, modules: {} }` | Same as the previous configuration |
-| `{ enableModuleResolution: true, modules }` | MRF with the supplied namespace registry |
-| `{ modules }` or `{ enableModuleResolution: false, modules }` | Configuration error, even if the registry is empty |
+| `{}` or `{ modules: undefined }` | Standard evaluation when `sources` is also omitted |
+| `{ modules }` | MRF with the supplied registry |
+| `{ modules: {} }` | MRF with an empty registry |
 
-For CSR, enable MRF in the `serialize` options and supply `modules` at execution time, not to `serialize`. See [Entry points and compatibility](#entry-points-and-compatibility).
+For CSR, set `enableModuleResolution: true` in the `serialize` options and supply `modules` at execution time. `serialize` never receives `modules`, so it needs the option to know that they will follow. In short: **supply `modules` where you have them; set `enableModuleResolution` where you will supply them later.** See [Entry points and compatibility](#entry-points-and-compatibility).
 
-MRF and SCF can be enabled independently or together. `modules` accepts only preloaded namespaces. See the SCF guide for combined usage in [RSC](source-composition.md#enable-scf-and-mrf-together) and in the [Pages Router](source-composition.md#supply-packages-and-components-from-the-application).
+MRF and SCF can be used independently or together. `modules` accepts only preloaded namespaces. See the SCF guide for combined usage in [RSC](source-composition.md#enable-scf-and-mrf-together) and in the [Pages Router](source-composition.md#supply-packages-and-components-from-the-application).
+
+### An empty registry
+
+You do not need to write `modules: {}` yourself. The rule matters when your code builds the registry for each article and some articles need no modules:
+
+```tsx
+// returns {} for an article that needs no modules
+const modules = await getModules(article);
+
+<MDXRemote
+  source={article.source}
+  options={{ modules, disableNativeImportFallback: true }}
+/>;
+```
+
+Suppose someone adds `import { format } from "date-fns"` to an article without registering it. The article reports an error whether its registry has other entries or none. If an empty registry disabled MRF, the same page code would treat the two articles differently.
+
+If you only want native imports, omit `modules` and supply `mdxOptions.baseUrl`; standard MDX then loads the imports.
 
 ## Your first import
 
@@ -94,7 +108,7 @@ import { MDXRemote } from "next-mdx-remote-client/rsc";
 const modules = { "date-fns": DateFns };
 
 export function Article({ source }: { source: string }) {
-  return <MDXRemote source={source} options={{ enableModuleResolution: true, modules }} />;
+  return <MDXRemote source={source} options={{ modules }} />;
 }
 ```
 
@@ -195,7 +209,6 @@ export async function Article() {
     <MDXRemote
       source={source}
       options={{
-        enableModuleResolution: true,
         modules: { "@/components/Button": ButtonModule },
         mdxOptions: { baseUrl: pathToFileURL(file) },
       }}
@@ -206,16 +219,17 @@ export async function Article() {
 
 `evaluate` and `MDXRemote` use the same policy.
 
-| `enableModuleResolution` | `disableImports` | `nativeModuleImportFallback` | Resolution |
-| --- | --- | --- | --- |
-| Omitted or `false` | Any | Any | Standard MDX pipeline when SCF and SICF are off; no `modules` option |
-| `true` | Omitted or `false` | Omitted or `true` | Registry first, native import on a miss |
-| `true` | Omitted or `false` | `false` | Registry only |
-| `true` | `true` | Any | Registry only for surviving lookups |
+With `modules`:
 
-When enabled, an omitted registry and `modules: {}` are equivalent. Supplying a registry while MRF is disabled is a configuration error. Without MRF, SCF or SICF, the standard MDX pipeline can require `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
+| `disableImports` | `disableNativeImportFallback` | Resolution |
+| --- | --- | --- |
+| Omitted or `false` | Omitted or `false` | Registry first, native import on a miss |
+| Omitted or `false` | `true` | Registry only |
+| `true` | Any | Registry only for surviving lookups |
 
-The `nativeModuleImportFallback` option belongs to MRF. When SCF or SICF is enabled without MRF, setting it to `false` does not disable ordinary native loading for unregistered external imports. To request registry-only external resolution in either composition feature, also enable MRF and set `nativeModuleImportFallback: false`. Raw sources can still be prepared through the enabled composition feature, and `disableImports` retains its existing restrictions.
+Without `modules` and `sources`, imports follow the standard MDX pipeline, which requires `baseUrl` even for bare specifiers. `disableImports` keeps its existing import-removal behavior and disables fallback for surviving lookups.
+
+`disableNativeImportFallback: true` works in the same way with `sources`, with or without `modules`: an import that is in neither registry is an error instead of a native import. Setting it without `modules` and `sources` is a configuration error, because standard MDX would still load the imports natively.
 
 Fallback runs only when the registry has no own entry for the key. With `{ "date-fns": { format } }`, requesting `addDays` reports a missing export even when a native copy is available. On a miss, native loading follows standard MDX and JavaScript `import()` behavior. A missing native binding can evaluate to `undefined`, and a callable `then` export has JavaScript's usual Promise behavior. [JavaScript `import()` and module namespaces](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/import#module_namespace_object)
 
@@ -274,7 +288,7 @@ export function Article({ source }: { source: string }) {
     <MDXRemote
       source={source}
       components={{ Notice }}
-      options={{ enableModuleResolution: true, scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
+      options={{ scope: { edition: "Winter" }, modules: { "date-fns": DateFns } }}
     />
   );
 }
@@ -292,10 +306,10 @@ import { serialize } from "next-mdx-remote-client/serialize";
 import { MDXClient, MDXClientLazy, hydrate, hydrateLazy } from "next-mdx-remote-client/csr";
 ```
 
-- **RSC.** Set `options.enableModuleResolution: true` and pass preloaded namespaces through `options.modules` to `evaluate` or `MDXRemote`.
+- **RSC.** Pass preloaded namespaces through `options.modules` to `evaluate` or `MDXRemote`.
 - **CSR.** Pass `options.enableModuleResolution: true` to `serialize`, then supply preloaded namespaces as a top-level `modules` prop or argument when the compiled MDX runs. The serializer flag enables lookups in the compiled output. Execution-time `modules` supplies the lookup values. Passing `modules` at execution time does not enable module resolution for MDX compiled without `enableModuleResolution: true`.
 
-Opted-in CSR output can run without a registry if it never executes a registry lookup. A static lookup that needs a registry reports an error during execution. A dynamic lookup rejects when called.
+CSR output compiled with this option can run without a registry if it never executes a registry lookup. A static lookup that needs a registry reports an error during execution. A dynamic lookup rejects when called.
 
 The ESM package requires Node.js `^22.18.0 || >=24.11.0` and matching React and React DOM versions in `^18.3.0 || ^19.0.0`. Your framework may have additional requirements. Use the same NMRC version to serialize and execute `compiledSource`. Regenerate stored compiled output when upgrading.
 
@@ -641,7 +655,6 @@ export function Article({ source }: { source: string }) {
       source={source}
       components={components}
       options={{
-        enableModuleResolution: true,
         modules: partialModules,
         mdxOptions: {
           baseUrl,
@@ -698,7 +711,6 @@ export async function Article({ source }: { source: string }) {
       source: partialSource,
       components,
       options: {
-        enableModuleResolution: true,
         modules: partialModules,
         mdxOptions: { ...mdxOptions, baseUrl },
       },
@@ -713,7 +725,6 @@ export async function Article({ source }: { source: string }) {
       source={source}
       components={components}
       options={{
-        enableModuleResolution: true,
         modules: partialModules,
         mdxOptions: {
           ...mdxOptions,
@@ -743,7 +754,7 @@ Add `default: mod.default` whenever you register a copy that documents import as
 
 ### Compare the two ways
 
-Both ways register ready-to-use namespaces in `modules` and require `enableModuleResolution: true` for the importing article. Neither enables SCF.
+Both ways register ready-to-use namespaces in `modules`. Neither enables SCF.
 
 | | First way: Precompiled via `@next/mdx` | Second way: Independently evaluated via NMRC |
 | --- | --- | --- |
@@ -799,7 +810,6 @@ return (
     source={source}
     components={{ Image }}
     options={{
-      enableModuleResolution: true,
       modules,
       mdxOptions: { baseUrl: "https://example.com/content/articles/article-1.mdx" },
     }}
@@ -955,7 +965,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     <MDXRemote
       source={source}
       components={{ Image }}
-      options={{ enableModuleResolution: true, modules, mdxOptions: { baseUrl } }}
+      options={{ modules, mdxOptions: { baseUrl } }}
     />
   );
 }
@@ -980,7 +990,7 @@ For the same page, import `evaluate` from `next-mdx-remote-client/rsc` in place 
 const result = await evaluate({
   source,
   components: { Image },
-  options: { enableModuleResolution: true, modules, mdxOptions: { baseUrl } },
+  options: { modules, mdxOptions: { baseUrl } },
 });
 
 if (result.error) throw result.error;
@@ -1005,9 +1015,8 @@ If possible, import packages and application modules in the host application and
 import * as DateFns from "date-fns";
 
 const options = {
-  enableModuleResolution: true,
   modules: { "date-fns": DateFns },
-  nativeModuleImportFallback: false,
+  disableNativeImportFallback: true,
 };
 ```
 
@@ -1238,7 +1247,7 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 
 | Symptom                                                                      | What to check                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `The "modules" option requires "enableModuleResolution" to be enabled.` | Set `enableModuleResolution: true` in RSC options or remove `modules`. |
+| `The "disableNativeImportFallback" option requires the "modules" or "sources" option.` | Supply a registry or remove the option. Without a registry, standard MDX loads the imports natively. |
 | `Expected a preloaded namespace for "…"`                                     | Supply a module namespace object, such as the result of `import * as Module`, or an object of selected exports.                                                                           |
 | `Module "…" is not registered`                                               | Use the key printed in the error. For `./` or `../` imports, supply the resolved URL rather than the relative spelling.                                                                   |
 | `"…" is not registered for module "…"`                                       | Include the requested export as an own property of the registry entry. For an aliased import, use the original name. A default import needs a `default` property.                         |
@@ -1246,12 +1255,11 @@ For static article pages, list the slugs with `getStaticPaths` and use `getStati
 | Imports resolve from the wrong directory                                     | Use the MDX document's URL as `baseUrl`. Resolve glob paths from the caller and Webpack context keys from the context directory.                                                         |
 | Native package is not found only in standalone output | Check that the runtime-only package and its dependencies are deployed and resolvable from the generated server module. Use MRF or [explicit tracing includes](#include-runtime-only-native-files-and-packages). |
 | A native local file import refers to the build machine | Use a [runtime-derived file URL](#resolve-local-native-imports-from-the-deployed-document) and include the target file in the deployment. |
-| `nativeModuleImportFallback: false` appears to be ignored | Enable MRF as well as SCF or SICF; the option has no effect without MRF. |
 | Serialized MDX fails after upgrading                                         | Serialize and hydrate with matching NMRC builds and regenerate saved compiled output.                                                                                                     |
 
 ## Performance and compatibility
 
-With MRF, SCF and SICF off, standard RSC evaluation leaves the module-resolution compiler unloaded. Serialization with MRF off also leaves that compiler unloaded. SCF and SICF can reuse module resolution infrastructure even when MRF is off. The CSR bundle still includes the synchronous resolver code. With MRF enabled, the first import lookup initializes the resolver for that execution.
+Without `modules` and `sources`, standard RSC evaluation leaves the module-resolution compiler unloaded. Serialization without `sources` and `enableModuleResolution: true` also leaves that compiler unloaded. SCF and SICF can reuse module resolution infrastructure even when MRF is off. The CSR bundle still includes the synchronous resolver code. With MRF enabled, the first import lookup initializes the resolver for that execution.
 
 During earlier 3.1.0 development, production fixtures built with Vite and Next.js using Turbopack and Webpack added **417–458 gzip bytes** to the initial application JavaScript over v3.0.0 with module resolution off. Those figures cover `MDXClient`, `MDXClientLazy`, `hydrate`, and `hydrateLazy`. They describe the JavaScript requested at startup, measured as gzip-compressed bytes.
 

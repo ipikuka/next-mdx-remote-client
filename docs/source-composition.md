@@ -2,7 +2,7 @@
 
 Starting in v3.1.0, the **Source Composition Feature (SCF)** lets an MDX document import other MDX documents supplied as raw text. It is available in React Server Components through `evaluate` and `MDXRemote`, and in the Pages Router through `serialize` and the client APIs. The guide introduces SCF with React Server Components; see [Use SCF in the Pages Router](#use-scf-in-the-pages-router) for the other path.
 
-The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Neither registry enables its feature automatically. The `enableSourceComposition` option defaults to `false`. Set it to `true` to use SCF; supplying `sources` without enabling SCF or the independent [SICF alternative](source-instance-composition.md) is a configuration error, even when `sources` is empty.
+The [Module Resolution Feature (MRF)](module-resolution.md) is separate. Use `modules` for namespaces that your application has already loaded, including precompiled or evaluated MDX. Use `sources` for raw MDX strings that NMRC should compile and evaluate as independent documents. Supplying `sources` enables SCF. To compile each use of a document separately, set `sourcesCompilation: "compile-per-occurrence"` as well; see the [SICF alternative](source-instance-composition.md).
 
 > Execute only trusted MDX. Source composition and module resolution are not security sandboxes.
 
@@ -119,7 +119,6 @@ export async function Article() {
       source={source}
       components={components}
       options={{
-        enableSourceComposition: true,
         sources,
         scope: {
           author: "Alice",
@@ -150,13 +149,13 @@ NMRC compiles and executes only raw documents reached through static dependencie
 
 The ordinary `mdxOptions` plugin lists are inherited by reached raw documents; each is compiled with its own document base. A child keeps its own lexical variables, module namespace, exports, frontmatter, VFile and base URL. It receives an independent shallow copy of the final root scope, including selected ordinary root VFile metadata, before registry getters run. It also receives the root component mapping. Explicit props and component overrides continue to work through the compiled component. Child-local metadata is not injected back into the root scope. The root's returned `mod` contains its original compiled default component and named exports.
 
-In this example, `author` and `notice` are available directly in child MDX expressions because SCF inherits the root scope. They do not need to be forwarded through component props. With the MRF precompiled approach, pass values through props; with the manually evaluated approach, explicitly supply each document's scope. Ordinary plugins still see one document at a time unless CAST is enabled with effective wrapped plugins.
+In this example, `author` and `notice` are available directly in child MDX expressions because SCF inherits the root scope. They do not need to be forwarded through component props. With the MRF precompiled approach, pass values through props; with the manually evaluated approach, explicitly supply each document's scope. Ordinary plugins still see one document at a time; only plugins with a CAST wrapper see the composed document.
 
 A dynamic `import()` can reuse a source already prepared through a static dependency. A raw source reached only dynamically is not automatically prepared. Register a preloaded namespace through MRF instead when dynamic loading is needed.
 
 ## Enable SCF and MRF together
 
-SCF does not implicitly activate MRF. When SCF is enabled by itself, unregistered imports use native JavaScript loading. If the server cannot load a module, the error names the import that is missing from `sources` and includes the native import error. To provide an application-bundled dependency, explicitly enable MRF:
+With `sources` alone, other imports use native JavaScript loading. If the server cannot load a module, the error names the import that is missing from `sources` and includes the native import error. To provide a dependency bundled with your application, supply `modules` as well:
 
 ```tsx
 import * as DateFns from "date-fns";
@@ -165,8 +164,6 @@ import { evaluate } from "next-mdx-remote-client/rsc";
 const result = await evaluate({
   source,
   options: {
-    enableModuleResolution: true,
-    enableSourceComposition: true,
     modules: { "date-fns": DateFns },
     sources,
     mdxOptions: { baseUrl },
@@ -174,9 +171,38 @@ const result = await evaluate({
 });
 ```
 
-The SCF evaluator handles both registries. The same own specifier cannot appear in both. `nativeModuleImportFallback: false` is an MRF option; when MRF is enabled it makes unregistered external lookups registry-only. SCF alone uses native loading for other imports, even if this option is set to `false`. Existing `disableImports` restrictions still apply to surviving lookups. For production deployments with native imports, including from nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production).
+The SCF evaluator handles both registries. The same own specifier cannot appear in both. With `disableNativeImportFallback: true`, an import that is in neither registry is an error instead of a native import, also in the partials and also without `modules`. Existing `disableImports` restrictions still apply to surviving lookups. For production deployments with native imports, including from nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production).
 
-All RSC feature flags default to `false`. SCF and [SICF](source-instance-composition.md) cannot both be enabled. Supplying a registry with its feature disabled is an error, including `{}`. An enabled feature accepts an empty or omitted registry. `enableComposedAst: true` requires either `enableSourceComposition: true` or `enableSourceInstanceComposition: true`. When both MRF and SCF are enabled, the SCF evaluator handles both; SCF alone does not enable MRF. The same flags and rules apply to `serialize`, except that [other imports have no native fallback there](#supply-packages-and-components-from-the-application).
+The options follow these rules in `evaluate` and `MDXRemote`:
+
+- `sources` enables SCF, and `modules` enables MRF. `undefined` is the same as omitting them.
+- `sourcesCompilation` defaults to `"compile-once"`, which is SCF. `"compile-per-occurrence"` selects [SICF](source-instance-composition.md).
+- `sourcesCompilation` or an active CAST wrapper without `sources` is an error.
+
+The same rules apply to `serialize`, except that `enableModuleResolution: true` takes the place of `modules`, and [other imports have no native fallback there](#supply-packages-and-components-from-the-application).
+
+## An empty registry
+
+`sources: {}` enables SCF too. You do not need to write it yourself, but your code may return it. Suppose every article of a blog is rendered by the same code, which also builds a table of contents:
+
+```tsx
+// returns {} for an article that uses no partials
+const sources = await getPartials(article);
+
+const { content, scope } = await evaluate({
+  source: article.source,
+  options: {
+    sources,
+    vfileDataIntoScope: "toc",
+    mdxOptions: {
+      baseUrl: article.url,
+      rehypePlugins: [rehypeFlexibleSlug, operateOnlyInComposedAst(rehypeFlexibleToc)],
+    },
+  },
+});
+```
+
+An article without partials still gets its table of contents, made from its own headings. If an empty registry disabled SCF, `operateOnlyInComposedAst` would report an error for that article.
 
 ## Discover reusable sources automatically
 
@@ -214,7 +240,7 @@ const sources = Object.fromEntries(
 );
 ```
 
-Resolve the root document's base URL using the same URL layout. Discover image or other module namespaces separately and register them in `modules` with MRF enabled. A raw file import is not a namespace registration. Scope eager discovery to reusable partials because every matched file may be included in the application build, even if a particular evaluation does not prepare it.
+Resolve the root document's base URL using the same URL layout. Discover image or other module namespaces separately and register them in `modules`. A raw file import is not a namespace registration. Scope eager discovery to reusable partials because every matched file may be included in the application build, even if a particular evaluation does not prepare it.
 
 Keep raw and precompiled MDX handling separate. For the `import.meta.webpackContext` TypeScript declaration, see the [Webpack supplement](module-resolution-webpack.md#declare-the-typescript-api).
 
@@ -258,7 +284,7 @@ const sources = Object.fromEntries(
 );
 ```
 
-Pass the resulting `sources` with `enableSourceComposition: true`. If also supplying namespace entries, keep their registry separate and enable MRF. This Webpack discovery pattern has also been verified in the same beta.6 production audit.
+Pass the resulting `sources` in the options. If you also supply namespace entries, keep them separate in `modules`. This Webpack discovery pattern has also been verified in the same beta.6 production audit.
 
 ## Composed AST (CAST)
 
@@ -287,7 +313,7 @@ Use the normal Unified tuple syntax to pass plugin options. Ordinary compilation
 - CAST accepts processor-independent plugins returning same-type remark or rehype transformers. The wrappers reject declared AST conversions at the TypeScript level; the developer must still place each plugin in the correct AST stage. No runtime AST-family validation is performed. Plugins requiring `this` (including `this.data("settings")`), parser/compiler setup, or processor-specific state are not supported in the composed phase. Use them as ordinary plugins instead.
 - `unified-ast-transform` executes the resulting transformers sequentially, with synchronous, Promise-based and callback-based completion. Each transformer receives the current tree and VFile, including replacements from earlier transformers. No Unified processor is created for CAST.
 
-A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires `enableComposedAst: true` together with SCF or [SICF](source-instance-composition.md#composed-ast-processing). The examples in this guide use SCF. If no enabled wrapped registrations exist, the CAST engine is not loaded.
+A plugin running in both phases may intentionally transform already transformed content again. An active wrapper requires `sources`, with SCF or [SICF](source-instance-composition.md#composed-ast-processing); no other option enables CAST. The examples in this guide use SCF. If no enabled wrapped registrations exist, the CAST engine is not loaded.
 
 ### Create a table of contents from composed documents
 
@@ -313,8 +339,6 @@ function getPrefix(node: Node): string {
 const result = await evaluate({
   source,
   options: {
-    enableSourceComposition: true,
-    enableComposedAst: true,
     sources,
     mdxOptions: {
       baseUrl: "https://example.com/content/articles/article-1.mdx",
@@ -375,8 +399,6 @@ const collectHeadingIds: Plugin<[], Root> = () => (tree, file) => {
 const result = await evaluate({
   source,
   options: {
-    enableSourceComposition: true,
-    enableComposedAst: true,
     sources,
     mdxOptions: {
       baseUrl: "https://example.com/content/articles/article-1.mdx",
@@ -463,7 +485,6 @@ export const getStaticProps: GetStaticProps<Props, { slug: string }> = async ({ 
   const result = await serialize({
     source,
     options: {
-      enableSourceComposition: true,
       sources,
       scope: {
         author: "Alice",
@@ -493,7 +514,7 @@ You can also [discover the partials with the bundler](#discover-reusable-sources
 
 ### Supply packages and components from the application
 
-`serialize` cannot pass functions to the browser, so an import that is not in `sources` must be supplied on the client through `modules`. Enable MRF together with SCF to allow this:
+`serialize` cannot pass functions to the browser, so an import that is not in `sources` must be supplied on the client through `modules`. Set `enableModuleResolution: true` together with `sources` to allow this:
 
 ```tsx
 import * as DateFns from "date-fns";
@@ -506,7 +527,6 @@ const result = await serialize({
   source,
   options: {
     enableModuleResolution: true,
-    enableSourceComposition: true,
     sources,
     mdxOptions: { baseUrl },
   },
@@ -518,10 +538,10 @@ const result = await serialize({
 
 The article and its partials can now import `date-fns`.
 
-| Enabled | Import found in `sources` | Any other static import |
+| Options of `serialize` | Import found in `sources` | Any other static import |
 | --- | --- | --- |
-| SCF | Compiled into `compiledSource` | `serialize` returns an error that names the import |
-| MRF and SCF | Compiled into `compiledSource` | Resolved from the client `modules` |
+| `sources` | Compiled into `compiledSource` | `serialize` returns an error that names the import |
+| `sources` and `enableModuleResolution: true` | Compiled into `compiledSource` | Resolved from the client `modules` |
 
 There is no native import fallback on this path. The same key must not be in both registries. NMRC sees both only when the MDX runs, so it reports such a conflict then, for the sources that the document reaches.
 
@@ -546,7 +566,7 @@ Nothing is merged for you: `MDXClient` uses exactly the `scope` you pass, so spr
 
 - Define `modules` outside the component.
 - Use `useMemo` for a scope that you create in the component. An inline `scope={{ ...scope, author }}` is a new object on every render.
-- Omit `modules` when the MDX was serialized without MRF. It has no effect on the content, but a changing reference still runs the MDX again. The client cannot detect this, because only `compiledSource` reflects the serializer options.
+- Omit `modules` when the MDX was serialized without `enableModuleResolution: true`. It has no effect on the content, but a changing reference still runs the MDX again. The client cannot detect this, because only `compiledSource` reflects the serializer options.
 
 Changing a scope value also runs the MDX again, as intended, and resets the state of its components.
 
@@ -569,8 +589,6 @@ type Props = Pick<MDXClientProps, "compiledSource" | "frontmatter"> & { scope: S
 const result = await serialize<Record<string, unknown>, Scope>({
   source,
   options: {
-    enableSourceComposition: true,
-    enableComposedAst: true,
     sources,
     vfileDataIntoScope: "toc",
     mdxOptions: {
@@ -625,7 +643,7 @@ This article has {props.toc.length} sections.
 
 | Topic | `evaluate` and `MDXRemote` | `serialize` and `MDXClient` |
 | --- | --- | --- |
-| Import missing from `sources` | Native import, or `modules` with MRF | `serialize` error, or client `modules` with MRF |
+| Import missing from `sources` | Native import, or `modules` | `serialize` error, or client `modules` with `enableModuleResolution: true` |
 | `modules` | Option of `evaluate` | Prop of `MDXClient` or option of `hydrate` |
 | Key in both registries | Configuration error | Error when the MDX runs, for reached sources |
 | Runtime error in a partial | Reported by `evaluate` | Reported on the client, through `onError` or the `hydrate` result |
@@ -635,18 +653,18 @@ This article has {props.toc.length} sections.
 
 ## Feature boundaries
 
-The following table describes RSC and assumes SICF is disabled. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
+The following table describes RSC with the default `sourcesCompilation`. For independent source instances, see the [SICF comparison and guide](source-instance-composition.md).
 
-| MRF | SCF | CAST | Result |
+| `modules` | `sources` | CAST wrapper | Result |
 | --- | --- | --- | --- |
-| Off | Off | Off | Standard evaluation |
-| On | Off | Off | MRF only |
-| Off | On | Off | SCF, with native imports on misses |
-| On | On | Off | SCF with preloaded namespaces |
-| Off or on | On | On | SCF with optional effective CAST |
-| Off or on | Off | On | Configuration error |
+| No | No | No | Standard evaluation |
+| Yes | No | No | MRF only |
+| No | Yes | No | SCF, with native imports on misses |
+| Yes | Yes | No | SCF with preloaded namespaces |
+| Any | Yes | Yes | SCF with CAST |
+| Any | No | Yes | Configuration error |
 
-In `serialize`, the same combinations apply without native imports. The implementation is conditionally loaded; runtime flags do not guarantee that a bundler emits no lazy chunk.
+In `serialize`, the same combinations apply without native imports, with `enableModuleResolution: true` in place of `modules`. The implementation is conditionally loaded; runtime options do not guarantee that a bundler emits no lazy chunk.
 
 ## Production validation
 

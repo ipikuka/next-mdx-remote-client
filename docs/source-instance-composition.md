@@ -2,7 +2,9 @@
 
 The **Source Instance Composition Feature (SICF)** is an opt-in alternative to the [Source Composition Feature (SCF)](source-composition.md). Use SICF when you want ordinary remark and rehype plugins to process independent static occurrences of reusable raw MDX sources.
 
-Set `enableSourceInstanceComposition: true` in `evaluate` or `MDXRemote`, or in `serialize` for the [Pages Router](#use-sicf-in-the-pages-router). Both features use the existing `sources` registry; they cannot be enabled together. SICF does not require MRF. Optional Composed AST (CAST) processing is enabled separately by `enableComposedAst: true`.
+Supply `sources` and set `sourcesCompilation: "compile-per-occurrence"` in `evaluate` or `MDXRemote`, or in `serialize` for the [Pages Router](#use-sicf-in-the-pages-router). Both features use the same `sources` registry; the default value, `"compile-once"`, selects SCF. SICF does not require `modules`. Optional Composed AST (CAST) processing is enabled by using a [CAST wrapper](#composed-ast-processing).
+
+The option requires `sources`. An empty registry, `sources: {}`, is enough, so the same code also works for an article without partials; see [an empty registry](source-composition.md#an-empty-registry).
 
 ## SCF versus SICF
 
@@ -41,8 +43,8 @@ import Note from "./Note.mdx";
 const { content, error } = await evaluate({
   source,
   options: {
-    enableSourceInstanceComposition: true,
     sources,
+    sourcesCompilation: "compile-per-occurrence",
     mdxOptions: { baseUrl },
   },
 });
@@ -103,8 +105,8 @@ const slugOptions: FlexibleSlugOptions = {
 const { content, error } = await evaluate({
   source,
   options: {
-    enableSourceInstanceComposition: true,
     sources,
+    sourcesCompilation: "compile-per-occurrence",
     mdxOptions: {
       baseUrl,
       rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
@@ -143,7 +145,7 @@ const remarkInspectInstance: Plugin<[], Root> = () => (tree, file) => {
 
 ## Composed AST processing
 
-Enable CAST with SICF using the same `operateInComposedAst` and `operateOnlyInComposedAst` wrappers as SCF. CAST is still optional and analysis-only.
+Use CAST with SICF through the same `operateInComposedAst` and `operateOnlyInComposedAst` wrappers as SCF. CAST is still optional and analysis-only.
 
 ### SCF CAST versus SICF CAST
 
@@ -175,9 +177,8 @@ import rehypeFlexibleToc from "rehype-flexible-toc";
 const { content, scope, error } = await evaluate({
   source,
   options: {
-    enableSourceInstanceComposition: true,
-    enableComposedAst: true,
     sources,
+    sourcesCompilation: "compile-per-occurrence",
     vfileDataIntoScope: "toc",
     mdxOptions: {
       baseUrl,
@@ -214,7 +215,7 @@ A composed `remark-flexible-toc` with an occurrence-based prefix can also produc
 
 ## Use SICF in the Pages Router
 
-`serialize` accepts `enableSourceInstanceComposition` as well. Everything in [Use SCF in the Pages Router](source-composition.md#use-scf-in-the-pages-router) also applies to SICF: how to register sources, supply `modules`, change the `scope` and keep client references stable. This section covers what is specific to SICF.
+`serialize` accepts `sources` and `sourcesCompilation: "compile-per-occurrence"` as well. Everything in [Use SCF in the Pages Router](source-composition.md#use-scf-in-the-pages-router) also applies to SICF: how to register sources, supply `modules`, change the `scope` and keep client references stable. This section covers what is specific to SICF.
 
 The following page repeats a partial and links to each occurrence from a table of contents. Import `getSourceInstance` from `next-mdx-remote-client/serialize`; it is the same function as in `/rsc`.
 
@@ -254,11 +255,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async () => {
   const result = await serialize<Record<string, unknown>, Scope>({
     source,
     options: {
-      enableSourceInstanceComposition: true,
-      enableComposedAst: true,
       sources: {
         "https://content.example/Note.mdx": "## Note\n\nReusable content.",
       },
+      sourcesCompilation: "compile-per-occurrence",
       vfileDataIntoScope: "toc",
       mdxOptions: {
         baseUrl: "https://content.example/article.mdx",
@@ -313,11 +313,11 @@ An eligible site is a childless MDX JSX flow element in the final ordinary HAST 
 
 Inline JSX, JSX with authored children, namespace/member JSX, JSX inside JavaScript expressions, and layout invocation do not create independent instances. These usages use ordinary module semantics rather than creating instances; an instance-based prefix may consequently be empty or shared. For example, `{items.map(item => <Note key={item.id} />)}` can still render the same compiled component multiple times. If a parent uses both static occurrences and noneligible runtime references, an authored reference can render the first canonical instance again. Layouts and custom wrappers can also affect actual render multiplicity. No runtime render interception or ID rewriting is performed.
 
-SICF preserves the SCF source-key/base-URL rules, raw registry format policy, inherited root scope, per-document frontmatter and ordinary compiler options. With MRF enabled, keep `modules` and `sources` disjoint. As in SCF, MRF is optional. In RSC without MRF, native loading applies to unregistered external imports even if `nativeModuleImportFallback: false` is supplied. Enable MRF as well to make that option effective; existing `disableImports` restrictions still apply. For native imports from root or nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production). Generated instance bindings are private and cannot be retrieved through authored dynamic imports. They are not user-addressable registry keys.
+SICF preserves the SCF source-key/base-URL rules, raw registry format policy, inherited root scope, per-document frontmatter and ordinary compiler options. `modules` is optional, as in SCF; when you supply it, keep `modules` and `sources` disjoint. In RSC, an import that is in neither registry is loaded natively, unless `disableNativeImportFallback: true` is set; existing `disableImports` restrictions still apply. For native imports from root or nested raw sources, see [native imports in production](module-resolution.md#native-imports-in-production). Generated instance bindings are private and cannot be retrieved through authored dynamic imports. They are not user-addressable registry keys.
 
 ## Raw-source discovery and production validation
 
-The [SCF raw-source discovery examples](source-composition.md#discover-reusable-sources-automatically) also apply to SICF: use the same raw `sources` registry and enable `enableSourceInstanceComposition` instead of `enableSourceComposition`.
+The [SCF raw-source discovery examples](source-composition.md#discover-reusable-sources-automatically) also apply to SICF: use the same raw `sources` registry and add `sourcesCompilation: "compile-per-occurrence"`.
 
 The [beta.6 production audit](source-composition.md#production-validation) verified SICF with manual and bundler-discovered sources under both Turbopack and Webpack. The nested Note fixture produced distinct IDs (`note-heading-for-note` and `note-1-heading-for-note`) and matching TOC targets without changes to the companion plugins. Ordinary instances without CAST and static occurrence semantics were additionally checked through Node SSR. A subsequent beta.6 [native import audit](module-resolution.md#native-imports-in-production) verified the expected successful and failed standalone imports under both bundlers, with and without explicit file tracing includes. Deployment files and runtime-relative URLs remain application responsibilities.
 
@@ -334,6 +334,6 @@ These are medians of `evaluate` without CAST, measured with beta.7 on one Intel 
 
 Every evaluation may compile up to 256 raw source instances (the root does not count), with a maximum source dependency depth of 100 (root depth 0). Module-only raw dependencies also count. Cycles are detected along the active chain of canonical source keys; sibling repetitions and diamond graphs are valid. Exceeding a limit returns an evaluation error, not partially rendered content. These are internal safeguards, not public options or bounds on arbitrary plugin execution, source size or rendering.
 
-SICF is enabled in `evaluate`, `MDXRemote` or `serialize`. The client entry points need no option for it. `enableComposedAst: true` requires SCF or SICF. The same wrappers are supported by both features. Enabling both composition features is a configuration error.
+SICF is selected in `evaluate`, `MDXRemote` or `serialize`. The client entry points need no option for it. SCF and SICF support the same CAST wrappers. Setting `sourcesCompilation` without `sources`, or to an unknown value, is a configuration error.
 
 MDX is trusted executable code. SICF does not sandbox content, plugins, scope or imported modules.

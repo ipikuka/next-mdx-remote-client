@@ -65,7 +65,7 @@ The compiler registers its built-in ESM removal plugin only when `disableImports
 
 ### Opt-in module resolution
 
-For RSC, set `options.enableModuleResolution: true` and supply `options.modules` to `evaluate` or `MDXRemote`. Supplying `modules` alone does not opt in and reports a configuration error. For CSR, set `options.enableModuleResolution: true` in `serialize`, then supply `modules` at execution. See the [module resolution guide](module-resolution.md) and [Webpack supplement](module-resolution-webpack.md).
+For RSC, supply `options.modules` to `evaluate` or `MDXRemote`. For CSR, set `options.enableModuleResolution: true` in `serialize`, then supply `modules` at execution. See the [module resolution guide](module-resolution.md) and [Webpack supplement](module-resolution-webpack.md).
 
 ### Registry-backed imports in RSC and CSR
 
@@ -73,7 +73,7 @@ Both paths accept preloaded module namespaces for static and dynamic imports. CS
 
 ### Reusable raw MDX modules
 
-`evaluate`, `MDXRemote` and `serialize` accept raw MDX strings in `options.sources`, under canonical document URLs, with the opt-in [source composition](source-composition.md) or [source instance composition](source-instance-composition.md) feature. With source composition, each reachable static dependency is prepared once with its own base URL, and shared imports receive the same module namespace. Source instance composition prepares each static occurrence separately. Cycles produce an error. For an MDX dependency reached only through a dynamic import, supply a precompiled namespace.
+`evaluate`, `MDXRemote` and `serialize` accept raw MDX strings in `options.sources`, under canonical document URLs. Supplying `sources` enables [source composition](source-composition.md); adding `sourcesCompilation: "compile-per-occurrence"` selects [source instance composition](source-instance-composition.md) instead. With source composition, each reachable static dependency is prepared once with its own base URL, and shared imports receive the same module namespace. Source instance composition prepares each static occurrence separately. Cycles produce an error. For an MDX dependency reached only through a dynamic import, supply a precompiled namespace.
 
 ### Selective module registration and binding validation
 
@@ -81,7 +81,7 @@ Register the exports your MDX needs to give the bundler a chance to drop unused 
 
 ### Native module import fallback in RSC
 
-With module resolution enabled, RSC checks the registry first and tries a native import by default when the registry lacks the key. A missing export on a registered module produces a binding error. Static fallback runs at the import site, and dynamic fallback waits for the call. Set `nativeModuleImportFallback: false` for registry-only behavior. `disableImports: true` disables fallback for surviving lookups.
+With module resolution enabled, RSC checks the registry first and tries a native import by default when the registry lacks the key. A missing export on a registered module produces a binding error. Static fallback runs at the import site, and dynamic fallback waits for the call. Set `disableNativeImportFallback: true` to get an error instead of a native import; the option also works with `sources`. `disableImports: true` disables fallback for surviving lookups.
 
 ### Lazy module resolution
 

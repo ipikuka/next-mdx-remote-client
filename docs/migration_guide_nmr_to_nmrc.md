@@ -765,6 +765,8 @@ type SerializeOptions = {
 type SerializeOptions<TScope> = {
   mdxOptions?: SerializeMdxOptions;
   enableModuleResolution?: boolean; // since 3.1.0
+  sources?: Sources; // since 3.1.0
+  sourcesCompilation?: "compile-once" | "compile-per-occurrence"; // since 3.1.0
   disableExports?: boolean; // <---
   disableImports?: boolean; // <---
   parseFrontmatter?: boolean;
