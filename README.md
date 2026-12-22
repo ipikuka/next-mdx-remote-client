@@ -96,7 +96,7 @@ npm install next-mdx-remote-client
 
 ## What's new in v3
 
-Version 3 **supports both React 18 and React 19**, so you no longer need to choose a major version of this package according to your React version.
+**`next-mdx-remote-client` ver.3 supports both React 18 and React 19**, so you no longer need to choose a major version of this package according to your React version.
 
 ### Optimizations
 
@@ -112,22 +112,24 @@ Version 3 **supports both React 18 and React 19**, so you no longer need to choo
 - **Source composition feature (SCF):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
 - **Source instance composition feature (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [SICF](#source-instance-composition-feature-sicf).
 - **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
-- **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="Alice" />`.
+- **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="ipikuka" />`.
 
-## Which of the new features do I need?
+### Which of the new features do I need?
 
-**Maybe none.** If you only pass components and values to MDX, `components` and `scope` are enough. **The new features are opt-in:** if you do not use them, your existing project works without code changes and performs almost the same as before.
+**Maybe none.** If you only pass components and values to MDX, **`components`** and **`scope`** are **enough**.
+
+**The new features are opt-in:** if you do not use them, your existing project works without code changes and performs almost the same as before.
 
 You need the new features only if your MDX has `import` statements:
 
 - **It imports packages, components or images**, such as `import { format } from "date-fns"`\
-  → supply them in `modules`. This is [MRF](#module-resolution-feature-mrf).
+  → supply them in `modules`. This is [module resolution (MRF)](#module-resolution-feature-mrf).
 
 - **It imports other MDX documents**, such as `import Note from "./note.mdx"`\
-  → supply them in `sources`. This is [SCF](#source-composition-feature-scf).
+  → supply them in `sources`. This is [source composition (SCF)](#source-composition-feature-scf).
 
 - **It uses the same imported document more than once**, and each use needs its own heading IDs\
-  → supply `sources` and add `sourcesCompilation: "compile-per-occurrence"`. This is [SICF](#source-instance-composition-feature-sicf).
+  → supply `sources` and add `sourcesCompilation: "compile-per-occurrence"`. This is [source instance composition (SICF)](#source-instance-composition-feature-sicf).
 
 You can use `modules` and `sources` together.
 
@@ -1614,7 +1616,7 @@ export default function App({ Component, pageProps }) {
 
 ## Module Resolution Feature (MRF)
 
-Starting in 3.1.0, **remote MDX can import** npm packages, local modules, components and assets from your application. Register the modules under the names that the MDX uses.
+Starting in v3.1.0, **remote MDX can import** npm packages, local modules, components and assets from your application. Register the modules under the names that the MDX uses.
 
 ```mdx
 import { format } from "date-fns";
@@ -1677,7 +1679,7 @@ See the **[module resolution guide](docs/module-resolution.md)** for relative im
 
 ## Source Composition Feature (SCF)
 
-Starting in 3.1.0, an MDX document can import other MDX documents that you supply as raw strings. Register each document in `sources` under its URL.
+Starting in v3.1.0, **an MDX document can import other MDX documents** that you supply as raw strings. Register each document in `sources` under its URL.
 
 ```mdx
 import Note from "./note.mdx";
@@ -1740,7 +1742,7 @@ export async function getStaticProps() {
 }
 ```
 
-SCF does not require MRF. If your documents also import packages or components, use both: add `modules` in the `app` router, or set `enableModuleResolution: true` and supply `modules` on the client in the `pages` router.
+Source composition (SCF) does not require module resolution (MRF). If your documents also import packages or components, use both: add `modules` in the `app` router, or set `enableModuleResolution: true` and supply `modules` on the client in the `pages` router.
 
 Wrapped with `operateOnlyInComposedAst`, remark and rehype plugins can also analyze the article together with its partials, for example to build a single table of contents.
 
@@ -1748,7 +1750,7 @@ See the **[source composition guide](docs/source-composition.md)** for nested do
 
 ## Source Instance Composition Feature (SICF)
 
-SICF is an alternative to SCF for articles that use the same document more than once. Supply `sources` as for SCF, and set `sourcesCompilation` to `"compile-per-occurrence"`.
+Source instance composition (SICF) is an alternative to source composition (SCF) for articles that use the same document more than once. Supply `sources` as for SCF, and set `sourcesCompilation` to `"compile-per-occurrence"`.
 
 ```mdx
 import Note from "./note.mdx";
@@ -1803,7 +1805,7 @@ export function Article({ source }: { source: string }) {
 
 If each use does not need different output, prefer SCF. SICF compiles more and, in the `pages` router, sends a larger payload.
 
-See the **[source instance composition guide](docs/source-instance-composition.md)** for a detailed comparison with SCF, nested documents, Composed AST (CAST) and limits.
+See the **[source instance composition guide](docs/source-instance-composition.md)** for a detailed comparison with source composition (SCF), nested documents, Composed AST (CAST) and limits.
 
 ## MDX Components
 
