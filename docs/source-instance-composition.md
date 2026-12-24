@@ -82,7 +82,7 @@ The result:
 Collect the headings of all documents with `operateOnlyInComposedAst`, as in the [source composition guide](source-composition.md#5-build-one-table-of-contents). The links now reach the right heading, because every ID is different.
 
 > [!IMPORTANT]
-> **Collect the table of contents with a rehype plugin, not a remark plugin**, if you also use a plugin that builds a new tree, such as `rehype-raw`. Otherwise the headings of the imported documents are missing, and there is no error. Do not wrap `rehype-raw` itself with `operateInComposedAst` or `operateOnlyInComposedAst`; see [Composed AST](source-composition.md#composed-ast-cast).
+> **Collect the table of contents with a rehype plugin, not a remark plugin**, if you also use a plugin that builds a new tree, such as `rehype-raw`. Otherwise the headings of the imported documents are missing, and there is no error. See [an example](#if-you-use-rehype-raw). Do not wrap `rehype-raw` itself with `operateInComposedAst` or `operateOnlyInComposedAst`; see [Composed AST](source-composition.md#composed-ast-cast).
 
 This is a complete page for the `pages` router:
 
@@ -174,6 +174,52 @@ const rehypePlugins = [
 ```
 
 If the title in `note.mdx` is "Usage", the two headings get the IDs `note-usage` and `note-1-usage`, and both links have the text "Usage".
+
+### If you use `rehype-raw`
+
+Say that `note.mdx` has the heading `## Usage`, and the article is:
+
+```mdx
+import Note from "./note.mdx"
+
+<Note />
+
+## The end
+```
+
+Here a **remark** plugin collects the table of contents:
+
+```ts
+import { nodeTypes } from "@mdx-js/mdx";
+
+// Do not do this
+const remarkPlugins = [operateOnlyInComposedAst(remarkFlexibleToc)];
+const rehypePlugins = [
+  [rehypeRaw, { passThrough: nodeTypes }],
+  [rehypeFlexibleSlug, slugOptions],
+];
+```
+
+|  | Headings on the page | Table of contents |
+| --- | --- | --- |
+| Without `rehype-raw` | Usage, The end | Usage, The end |
+| With `rehype-raw` | Usage, The end | **The end** |
+
+The page is correct, but `Usage` is missing from the table of contents.
+
+Why? Remark plugins run first, then rehype plugins. The package remembers which `<Note />` in the remark tree became which `<Note />` in the rehype tree. `rehype-raw` replaces every node with a copy, so this connection is lost, and the package can no longer add the note to the tree that the remark plugin sees.
+
+A **rehype** plugin does not need this connection, so collect the table of contents with one:
+
+```ts
+const rehypePlugins = [
+  [rehypeRaw, { passThrough: nodeTypes }],
+  [rehypeFlexibleSlug, slugOptions],
+  operateOnlyInComposedAst(rehypeFlexibleToc),
+];
+```
+
+Now the table of contents has both headings. The same is true for every plugin that builds a new tree, not only `rehype-raw`.
 
 ## How are the names chosen?
 
