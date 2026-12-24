@@ -50,7 +50,7 @@ export async function serialize<
   try {
     assertSourcesCompilation(sourcesCompilation, sources);
 
-    // Disabled registrations must still be unwrapped before ordinary compilation.
+    // Without "sources", the wrapped plugins run as ordinary plugins.
     // Active CAST routing is owned by the selected composition serializer.
     if (sources === undefined) {
       const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);

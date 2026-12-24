@@ -100,15 +100,13 @@ function render(props: Parameters<typeof hydrate>[0]) {
   return renderToStaticMarkup(content);
 }
 
-it("reports inactive CAST configuration without loading the engine", async () => {
-  const message =
-    '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.';
-  for (const mdxOptions of [
-    { remarkPlugins: [operateInComposedAst(mdastToc)] },
-    { rehypePlugins: [operateOnlyInComposedAst(hastToc)] },
-  ]) {
-    const result = await serialize({ source: "# a", options: { mdxOptions } });
-    expect("error" in result && result.error.message).toBe(message);
+it("runs wrapped plugins without sources and without loading the engine", async () => {
+  for (const wrapper of [operateInComposedAst, operateOnlyInComposedAst]) {
+    const result = await serializeJson("# a", {
+      vfileDataIntoScope: "toc",
+      mdxOptions: { remarkPlugins: [wrapper(mdastToc)] },
+    });
+    expect(result.scope).toEqual({ toc: ["root:a"] });
   }
 
   // A registration disabled with false is unwrapped for ordinary compilation.

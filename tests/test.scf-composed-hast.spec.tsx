@@ -255,14 +255,15 @@ describe("composed HAST", () => {
     expect(inspect).toHaveBeenCalledTimes(1);
   });
 
-  it("requires sources for rehype wrappers and permits disabled tuples", async () => {
+  it("runs rehype wrappers without sources and permits disabled tuples", async () => {
     const plugin = vi.fn();
     const wrapped = operateInComposedAst(plugin);
-    const active = await evaluate({
+    await evaluated({
       source: "# Root",
       options: { mdxOptions: { rehypePlugins: [wrapped] } },
     });
-    expect(active.error?.message).toContain('requires the "sources" option');
+    expect(plugin).toHaveBeenCalledTimes(1);
+    plugin.mockClear();
     for (const sources of [undefined, {}]) {
       await evaluated({
         source: "# Root",

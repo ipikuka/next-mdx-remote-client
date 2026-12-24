@@ -123,6 +123,8 @@ It is useful because a bundler does not see natively loaded packages, so an impo
 
 Both have no effect without `sources`, and ignoring them silently would hide a mistake, for example a table of contents that never appears. The messages name `sources` as the missing option, and are returned through the existing error results of `evaluate`, `MDXRemote` and `serialize`.
 
+> Superseded in part by MR40: a CAST wrapper without `sources` now runs as an ordinary plugin, so nothing is ignored. `sourcesCompilation` without `sources` is still an error.
+
 ### D8. No errors and no aliases for the removed flags
 
 The flags only existed in betas, and TypeScript already reports unknown options. The migration table in section 2 goes into the release note.

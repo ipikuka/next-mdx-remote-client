@@ -124,9 +124,7 @@ it("loads only the selected serializer and activates CAST with a wrapper alone",
     '[source composition in mdx] The "sourcesCompilation" option requires the "sources" option.',
   );
   const noSources = await serialize({ source, options: { mdxOptions: { remarkPlugins } } });
-  expect("error" in noSources && noSources.error.message).toBe(
-    '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.',
-  );
+  expect("error" in noSources).toBe(false);
   expect(loaded).toEqual({ scf: 0, sicf: 0, cast: 0, mdast: 0, hast: 0 });
 
   // A document without lookups carries no runner.

@@ -617,7 +617,7 @@ An empty registry, `sources: {}`, also enables the feature; `undefined` does not
 
 The same specifier cannot appear in both `modules` and `sources`.
 
-With `sources`, remark and rehype plugins can also analyze the article together with its imported documents, for example to build a single table of contents. Wrap the plugins with `operateInComposedAst` or `operateOnlyInComposedAst`; using a wrapper without `sources` is an error. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast).
+With `sources`, remark and rehype plugins can also analyze the article together with its imported documents, for example to build a single table of contents. Wrap the plugins with `operateInComposedAst` or `operateOnlyInComposedAst`; without `sources`, the wrapped plugins work on the article alone. See [Composed AST (CAST)](docs/source-composition.md#composed-ast-cast).
 
 #### `sourcesCompilation`
 

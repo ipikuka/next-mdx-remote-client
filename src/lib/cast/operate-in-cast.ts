@@ -30,6 +30,10 @@ type SameTreeResult<Result> = Result extends (...parameters: infer Args) => unkn
 type SameTreeAttacher<P extends Attacher> = P &
   ([ReturnType<NoInfer<P>>] extends [SameTreeResult<ReturnType<NoInfer<P>>>] ? unknown : never);
 
+function initialize(plugin: Attacher, options: unknown[]): Transformer | void {
+  return (plugin as (...options: unknown[]) => Transformer | void)(...options);
+}
+
 function wrap<P extends Attacher>(
   plugin: P,
   onlyComposed: boolean,
@@ -48,16 +52,26 @@ function wrap<P extends Attacher>(
   return marker;
 }
 
-/** Runs a remark or rehype plugin in ordinary documents and in the composed analysis tree. */
+/**
+ * Runs a remark or rehype plugin in ordinary documents and in the composed analysis tree.
+ * Without `sources`, the plugin runs as if it had no wrapper.
+ */
 export function operateInComposedAst<P extends Attacher>(plugin: SameTreeAttacher<P>) {
   return wrap<P>(plugin, false);
 }
 
-/** Runs a remark or rehype plugin only in the composed analysis tree. */
+/**
+ * Runs a remark or rehype plugin only in the composed analysis tree. Without `sources`, the
+ * plugin runs on the document itself, after the other plugins of its list.
+ */
 export function operateOnlyInComposedAst<P extends Attacher>(plugin: SameTreeAttacher<P>) {
   return wrap<P>(plugin, true);
 }
 
+/**
+ * Separates the wrapped plugins from the ordinary ones. Without `sources` the document is the
+ * whole composition, so every enabled plugin is returned as an ordinary plugin.
+ */
 export function routeComposedPlugins(
   plugins: PluggableList | null | undefined,
   hasSources: boolean,
@@ -87,6 +101,7 @@ export function routeComposedPlugins(
           const options = tuple ? entry.slice(1) : [];
           if (options[0] === true) options[0] = undefined;
           composed.push([plugin, ...options]);
+          if (onlyComposed) deferred.push(() => initialize(plugin, options));
         }
 
         return onlyComposed ? [] : [routed];
@@ -101,14 +116,13 @@ export function routeComposedPlugins(
     });
   }
 
+  // Composed plugins see the final tree, so these run last. Each one has its own attacher,
+  // because unified merges repeated plugins and the composed tree does not.
+  const deferred: (() => Transformer | void)[] = [];
   const composed: ComposedRegistration[] = [];
   const ordinaryPlugins = ordinary(plugins, composed);
   if (!composed.length) return { ordinaryPlugins };
-  if (!hasSources) {
-    throw new Error(
-      '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.',
-    );
-  }
+  if (!hasSources) return { ordinaryPlugins: [...ordinaryPlugins, ...deferred] };
 
   return { ordinaryPlugins, composed };
 }

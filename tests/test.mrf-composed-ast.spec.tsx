@@ -13,14 +13,12 @@ import type { Pluggable, Plugin } from "unified";
 import { VFile } from "vfile";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-import { serialize } from "../src/csr/serialize.js";
 import { visit } from "../src/lib/mrf/plugins/mdx-module-ast.js";
 import {
   evaluate,
   getSourceId,
   operateInComposedAst,
   operateOnlyInComposedAst,
-  MDXRemote,
 } from "../src/rsc/index.js";
 import type { EvaluateProps } from "../src/rsc/types.js";
 
@@ -256,23 +254,8 @@ describe("composed remark plugin configuration", () => {
     expect(result.error).toBeInstanceOf(TypeError);
   });
 
-  it("rejects active wrappers before compiling and keeps the error in both RSC APIs", async () => {
-    const ordinary = vi.fn();
+  it("rejects invalid wrapper arguments and wrappers outside remarkPlugins and rehypePlugins", async () => {
     const wrapped = operateInComposedAst(collect([]));
-    const options = { mdxOptions: { remarkPlugins: [ordinary, wrapped] } };
-    const message =
-      '[composed ast in mdx] Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.';
-    for (const registries of [{}, { sources: undefined }, { modules: {} }]) {
-      const result = await evaluate({
-        source: "# title",
-        options: { ...options, ...registries },
-      });
-      expect(result.error?.message).toBe(message);
-      expect(result.mod).toEqual({});
-    }
-
-    await expect(MDXRemote({ source: "# title", options })).rejects.toThrow(message);
-    expect(ordinary).not.toHaveBeenCalled();
     expect(() => operateInComposedAst(wrapped)).toThrow(
       "Expected an unwrapped remark or rehype plugin",
     );
@@ -287,8 +270,6 @@ describe("composed remark plugin configuration", () => {
     );
     expectTypeOf<Parameters<typeof operateInComposedAst>["length"]>().toEqualTypeOf<1>();
     expectTypeOf<Parameters<typeof operateOnlyInComposedAst>["length"]>().toEqualTypeOf<1>();
-    const serialized = await serialize({ source: "# title", options });
-    expect("error" in serialized && serialized.error?.message).toBe(message);
     const unsupported = await evaluate({
       source: "# title",
       options: {

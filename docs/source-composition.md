@@ -459,7 +459,7 @@ For a plugin with options, write `[operateOnlyInComposedAst(plugin), options]`.
 
 Four things to know:
 
-- **It is for collecting information, not for changing the page.** If a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
+- **It is for collecting information, not for changing the page.** With `sources`, if a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
 - **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
 - **Only simple uses are included:** `<Note />` or `<Note color="red" />` on its own line. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings.
 - **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
@@ -475,6 +475,15 @@ Four things to know:
 >   operateOnlyInComposedAst(rehypeFlexibleToc),
 > ];
 > ```
+
+#### Without `sources`
+
+You can use the same plugin list for an article that has no `sources`. The article is then the only document, so the wrapped plugins work on the article itself:
+
+- `operateInComposedAst(plugin)` works like `plugin` without a wrapper.
+- `operateOnlyInComposedAst(plugin)` works after all other plugins in the list, so a table of contents has the final IDs.
+
+There is one difference: without `sources`, a wrapped plugin works on the real page, not on a copy. If it changes a heading, the page changes too.
 
 #### Can the article use the table of contents?
 
@@ -549,7 +558,7 @@ If the **same** document is used twice, both uses still get the same ID, because
 
 `sources: {}` turns the feature on, but `sources: undefined` does not. You will not write `{}` yourself, but your code may produce it: the helper in step 3 returns `{}` if there are no partials.
 
-This is useful. The table of contents above also works for an article without partials, and you do not need a special case for it. If you leave `sources` out completely, `operateOnlyInComposedAst` is an error.
+This is useful. The table of contents above also works for an article without partials, and you do not need a special case for it. It also works if you leave `sources` out completely; see [without `sources`](#without-sources).
 
 ## In the browser
 
@@ -584,7 +593,6 @@ export default function Page({ scope, ...props }: Props) {
 | `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
 | `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |
 | `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
-| `Using "operateInComposedAst" or "operateOnlyInComposedAst" requires the "sources" option.` | Add `sources`. `{}` is enough. |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
 | A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
 | The headings of an imported document are missing from the table of contents | The document is used inside a sentence, with content or inside `{...}`. See [Composed AST](#composed-ast-cast). |

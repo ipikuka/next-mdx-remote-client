@@ -126,8 +126,10 @@ describe("SICF CAST", () => {
           source: "# Root",
           options: { mdxOptions: { rehypePlugins: [only(collect(hast))] } },
         })
-      ).error?.message,
-    ).toContain('requires the "sources" option');
+      ).error,
+    ).toBeUndefined();
+    expect(hast).toHaveLength(2);
+    expect(loaded).toEqual({ composition: 1, mdast: 1, hast: 1 });
   });
 
   it("shares actual readable zones with ordinary plugins, preserves root identity and uses final heading IDs", async () => {

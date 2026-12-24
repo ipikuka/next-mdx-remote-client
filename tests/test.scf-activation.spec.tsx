@@ -387,7 +387,7 @@ it("does not prepare invalid or dynamic-only raw sources and rejects raw strings
   expect(read).not.toHaveBeenCalled();
 });
 
-it("routes disabled markers without CAST, rejects active markers without sources and runs them with sources", async () => {
+it("routes disabled markers without CAST and runs active markers without and with sources", async () => {
   const transform = vi.fn();
   const plugin = vi.fn(() => transform);
   const wrapped = operateInComposedAst(plugin);
@@ -396,10 +396,12 @@ it("routes disabled markers without CAST, rejects active markers without sources
     options: { mdxOptions: { remarkPlugins: [[wrapped, false]] } },
   });
   expect(disabled.error).toBeUndefined();
+  expect(plugin).not.toHaveBeenCalled();
   const mdxOptions = { remarkPlugins: [wrapped] };
   const active = await evaluate({ source: "# Root", options: { mdxOptions } });
-  expect(active.error?.message).toContain('requires the "sources" option');
-  expect(plugin).not.toHaveBeenCalled();
+  expect(active.error).toBeUndefined();
+  expect(transform).toHaveBeenCalledTimes(1);
+  transform.mockClear();
   const composed = await evaluate({ source: "# Root", options: { sources: {}, mdxOptions } });
   expect(composed.error).toBeUndefined();
   expect(transform).toHaveBeenCalledTimes(2);

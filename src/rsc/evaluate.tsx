@@ -42,7 +42,7 @@ export async function evaluate<
       );
     }
 
-    // Disabled registrations must still be unwrapped before ordinary compilation.
+    // Without "sources", the wrapped plugins run as ordinary plugins.
     // Active CAST routing is owned by the selected composition evaluator.
     if (sources === undefined) {
       const remark = routeComposedPlugins(options.mdxOptions?.remarkPlugins, false);
