@@ -81,6 +81,9 @@ The result:
 
 Collect the headings of all documents with `operateOnlyInComposedAst`, as in the [source composition guide](source-composition.md#5-build-one-table-of-contents). The links now reach the right heading, because every ID is different.
 
+> [!IMPORTANT]
+> **Collect the table of contents with a rehype plugin, not a remark plugin**, if you also use a plugin that builds a new tree, such as `rehype-raw`. Otherwise the headings of the imported documents are missing, and there is no error. Do not wrap `rehype-raw` itself with `operateInComposedAst` or `operateOnlyInComposedAst`; see [Composed AST](source-composition.md#composed-ast-cast).
+
 This is a complete page for the `pages` router:
 
 ```tsx
@@ -233,7 +236,6 @@ In the `pages` router, the page also gets larger. An article with three document
 
 - An article can contain at most **256** imported documents, counting every use, and documents can be nested at most **100** levels deep. Beyond that, you get an error.
 - The package only gives you the names. It does not check that all IDs on the page are unique. For example, an ID that you write by hand in `note.mdx` appears once for each use.
-- If you use a rehype plugin that builds a new tree, such as `rehype-raw`, a **remark** plugin wrapped with `operateInComposedAst` or `operateOnlyInComposedAst` does not see the headings of the imported documents. There is no error. Collect the table of contents with a rehype plugin, as in [the example](#add-a-table-of-contents); that works.
 
 ## Troubleshooting
 
