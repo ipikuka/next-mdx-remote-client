@@ -313,13 +313,17 @@ In a plugin, you can also pass the file instead of a node: `getSourceInstance(fi
 
 ## What counts as a use?
 
-Only a simple tag on its own line gets a name:
+Only a simple tag that stands alone, without text next to it, gets a name. It can also be inside a list, a quote or another tag:
 
 | In the MDX | Gets its own name? |
 | --- | --- |
 | `<Note />` | Yes |
 | `<Note color="red" />` | Yes |
+| `- <Note />` | Yes |
+| `> <Note />` | Yes |
+| `<div><Note /></div>` | Yes |
 | `Some text <Note /> more text` | No |
+| `- Some text <Note />` | No |
 | `<Note>content</Note>` | No |
 | `{items.map((item) => <Note key={item} />)}` | No |
 
@@ -353,6 +357,6 @@ In the `pages` router, the page also gets larger. An article with three document
 | All uses still have the same ID | Add the name to the ID, as in [the example](#give-each-use-its-own-heading-ids). The option alone does not change IDs. |
 | A link inside the document goes nowhere, or an ID that you wrote yourself is repeated | Use the plugin in [this section](#if-the-document-has-its-own-ids-or-links) instead of `prefix`. |
 | A heading ID ends with `-`, and its link is empty | The heading contains a value. See [the solution](#if-a-heading-contains-a-value). |
-| `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, the use is not [a simple tag on its own line](#what-counts-as-a-use), or a plugin that builds a new tree is wrapped. See [Composed AST](source-composition.md#composed-ast-cast). |
+| `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, the use is not [a simple tag that stands alone](#what-counts-as-a-use), or a plugin that builds a new tree is wrapped. See [Composed AST](source-composition.md#composed-ast-cast). |
 
 For other errors, see the [source composition guide](source-composition.md#troubleshooting).

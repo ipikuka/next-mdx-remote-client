@@ -461,7 +461,7 @@ Four things to know:
 
 - **It is for collecting information, not for changing the page.** With `sources`, if a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
 - **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
-- **Only simple uses are included:** `<Note />` or `<Note color="red" />` on its own line. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings.
+- **Only simple uses are included:** `<Note />` or `<Note color="red" />` without text next to it, also inside a list, a quote or another tag. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings.
 - **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
 
 > [!IMPORTANT]
