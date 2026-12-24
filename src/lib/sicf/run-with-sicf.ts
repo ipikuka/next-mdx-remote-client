@@ -10,7 +10,7 @@ import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
 import { explainNativeImportError } from "../mrf/native-import-error.js";
 import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
-import { instanceError } from "./instance-plan.js";
+import { instanceError } from "./plan-instances.js";
 
 /** Execute SICF's static-only private bindings without exposing them to authored import(). */
 export async function runWithSourceInstances(

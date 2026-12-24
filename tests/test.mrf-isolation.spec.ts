@@ -185,7 +185,7 @@ it("keeps the MRF compiler and RSC-only modules behind the public async import b
     const files = walkImports(entry, false);
     expect(
       files.some((file) =>
-        /mrf\/plugins\/|(?:-with-mrf|-with-scf|prepare-raw-mdx-modules|run-with-native-fallback|\/composed-ast)\.js$/.test(
+        /mrf\/plugins\/|(?:-with-mrf|-with-scf|prepare-raw-mdx-modules|run-with-native-fallback|\/cast-with-scf|\/cast-with-sicf)\.js$/.test(
           file.replaceAll("\\", "/"),
         ),
       ),
@@ -205,8 +205,8 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
       expect(file.replaceAll("\\", "/")).not.toMatch(
         // "/serialize" exports the lightweight CAST wrappers and source accessor.
         entry === "dist/csr/serialize.js"
-          ? /\/scf\/(?!(?:operate-in-composed-ast|source-id)\.js$)|-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/
-          : /\/scf\/|\/evaluate-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/,
+          ? /\/scf\/(?!source-id\.js$)|\/cast\/(?!operate-in-cast\.js$)|-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/
+          : /\/scf\/|\/cast\/|\/evaluate-with-scf\.js$|\/prepare-raw-mdx-modules\.js$/,
       );
     }
   }
@@ -222,7 +222,7 @@ it("isolates SCF and CAST implementation from MRF, CSR and serialization", () =>
 
   const scf = walkImports("dist/rsc/evaluate-with-scf.js", false);
   expect(scf.some((file) => file.endsWith("/prepare-raw-mdx-modules.js"))).toBe(true);
-  expect(scf.some((file) => file.endsWith("/composed-ast.js"))).toBe(false);
+  expect(scf.some((file) => /\/cast-with-(?:scf|sicf)\.js$/.test(file))).toBe(false);
   expect(scf.some((file) => file.endsWith("/evaluate-with-mrf.js"))).toBe(false);
 });
 
@@ -245,7 +245,7 @@ it("keeps standalone composition and transformer utilities behind the CAST loadi
     }
   }
 
-  const engine = readFileSync(resolve(dist, "lib/scf/composed-ast.js"), "utf8");
+  const engine = readFileSync(resolve(dist, "lib/cast/cast-with-scf.js"), "utf8");
   expect(importsFrom(engine)).toContain("mdast-util-compose");
   expect(importsFrom(engine)).toContain("hast-util-compose");
   const staticImports = ts

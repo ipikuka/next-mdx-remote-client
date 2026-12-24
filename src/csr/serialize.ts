@@ -10,7 +10,7 @@ import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/compile.js";
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { assertSourcesCompilation } from "../lib/sources-compilation.js";
 
 import type {
@@ -23,10 +23,7 @@ import type {
 
 export type { SerializeResult, SerializeProps, SerializeOptions, Sources, SourcesCompilation };
 
-export {
-  operateInComposedAst,
-  operateOnlyInComposedAst,
-} from "../lib/scf/operate-in-composed-ast.js";
+export { operateInComposedAst, operateOnlyInComposedAst } from "../lib/cast/operate-in-cast.js";
 export { getSourceId } from "../lib/scf/source-id.js";
 export {
   getSourceInstanceId,

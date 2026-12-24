@@ -18,15 +18,15 @@ import {
   type InstanceDocument,
   type InstanceLink,
 } from "../lib/scf/bundle-documents.js";
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
-import type { InstanceComposition } from "../lib/sicf/composed-ast.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
+import type { InstanceComposition } from "../lib/cast/cast-with-sicf.js";
 import {
   assertInstanceScope,
   assertLateImports,
   instanceError,
   planInstances,
   type InstancePlan,
-} from "../lib/sicf/instance-plan.js";
+} from "../lib/sicf/plan-instances.js";
 import {
   associateSourceInstance,
   createSourceInstanceAllocator,
@@ -234,7 +234,7 @@ export async function serializeWithSourceInstanceComposition<
         ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
       };
       if (remark?.composed || rehype?.composed) {
-        const { createInstanceComposition } = await import("../lib/sicf/composed-ast.js");
+        const { createInstanceComposition } = await import("../lib/cast/cast-with-sicf.js");
         composition = await createInstanceComposition(
           remark?.composed,
           rehype?.composed,

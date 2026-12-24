@@ -21,7 +21,7 @@ import {
 } from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ composition: 0, mdast: 0, hast: 0 }));
-vi.mock("../src/lib/sicf/composed-ast.js", async (original) => {
+vi.mock("../src/lib/cast/cast-with-sicf.js", async (original) => {
   loaded.composition++;
   return original();
 });

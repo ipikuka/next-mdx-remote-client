@@ -9,14 +9,14 @@ import type {} from "mdast-util-mdx";
 import { VFile } from "vfile";
 import { transform, type Transformer } from "unified-ast-transform";
 
-import { defaultBindings, type ObserveInstance } from "./instance-plan.js";
+import { defaultBindings, type ObserveInstance } from "../sicf/plan-instances.js";
 import {
   recordedSourceInstance,
   registerSourceInstance,
   type SourceInstance,
-} from "./source-instance.js";
+} from "../sicf/source-instance.js";
 import { openTreeScope, shareSourceContext } from "../source-context.js";
-import type { ComposedRegistration } from "../scf/operate-in-composed-ast.js";
+import type { ComposedRegistration } from "./operate-in-cast.js";
 import type { CompileMdxOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import type { Sources } from "../../rsc/types.js";

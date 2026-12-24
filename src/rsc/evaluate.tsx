@@ -9,7 +9,7 @@ import { registerSourceContext } from "../lib/source-context.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { assertSourcesCompilation } from "../lib/sources-compilation.js";
 import type { EvaluateProps, EvaluateResult } from "./types.js";
 

@@ -21,7 +21,7 @@ import {
 import * as rsc from "../src/rsc/index.js";
 
 const loaded = vi.hoisted(() => ({ cast: 0, mdast: 0, hast: 0 }));
-vi.mock("../src/lib/scf/composed-ast.js", async (original) => {
+vi.mock("../src/lib/cast/cast-with-scf.js", async (original) => {
   loaded.cast++;
   return original();
 });

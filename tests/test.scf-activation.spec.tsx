@@ -35,7 +35,7 @@ vi.mock("../src/rsc/prepare-raw-mdx-modules.js", async (original) => {
   loaded.prepare++;
   return original();
 });
-vi.mock("../src/lib/scf/composed-ast.js", async (original) => {
+vi.mock("../src/lib/cast/cast-with-scf.js", async (original) => {
   loaded.cast++;
   return original();
 });

@@ -20,7 +20,7 @@ import {
   instanceError,
   planInstances,
   type InstancePlan,
-} from "../lib/sicf/instance-plan.js";
+} from "../lib/sicf/plan-instances.js";
 import { runWithSourceInstances } from "../lib/sicf/run-with-sicf.js";
 import {
   associateSourceInstance,
@@ -28,8 +28,8 @@ import {
   type SourceInstance,
 } from "../lib/sicf/source-instance.js";
 import type { RunResult } from "../lib/types.js";
-import type { InstanceComposition } from "../lib/sicf/composed-ast.js";
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import type { InstanceComposition } from "../lib/cast/cast-with-sicf.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
 
 const MAX_SOURCE_INSTANCE_DEPTH = 100;
@@ -317,7 +317,7 @@ export async function evaluateWithSourceInstanceComposition<
         ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
       };
       if (remark?.composed || rehype?.composed) {
-        const { createInstanceComposition } = await import("../lib/sicf/composed-ast.js");
+        const { createInstanceComposition } = await import("../lib/cast/cast-with-sicf.js");
         composition = await createInstanceComposition(
           remark?.composed,
           rehype?.composed,

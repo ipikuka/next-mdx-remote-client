@@ -13,8 +13,8 @@ import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
-import type { Composition } from "../lib/scf/composed-ast.js";
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import type { Composition } from "../lib/cast/cast-with-scf.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepareRawMdxModules, type PrepareDependencies } from "./prepare-raw-mdx-modules.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
@@ -76,7 +76,7 @@ export async function evaluateWithSourceComposition<
         },
       };
       if (remark?.composed || rehype?.composed) {
-        const { createComposition } = await import("../lib/scf/composed-ast.js");
+        const { createComposition } = await import("../lib/cast/cast-with-scf.js");
         composition = await createComposition(remark?.composed, rehype?.composed);
       }
     }

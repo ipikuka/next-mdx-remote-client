@@ -31,7 +31,7 @@ vi.mock("../src/csr/serialize-with-sicf.js", async (original) => {
   loaded.sicf++;
   return original();
 });
-vi.mock("../src/lib/sicf/composed-ast.js", async (original) => {
+vi.mock("../src/lib/cast/cast-with-sicf.js", async (original) => {
   loaded.cast++;
   return original();
 });

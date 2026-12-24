@@ -18,8 +18,8 @@ import {
   recordedSourceId,
   registerComposedSourceLookup,
   registerSourceId,
-} from "./source-id.js";
-import type { ComposedRegistration } from "./operate-in-composed-ast.js";
+} from "../scf/source-id.js";
+import type { ComposedRegistration } from "./operate-in-cast.js";
 
 type RootContent = Root["children"][number];
 type HastContent = HastRoot["children"][number];

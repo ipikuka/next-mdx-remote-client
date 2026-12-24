@@ -5,10 +5,7 @@
 
 export { MDXRemote } from "./MDXRemote.js";
 export { evaluate } from "./evaluate.js";
-export {
-  operateInComposedAst,
-  operateOnlyInComposedAst,
-} from "../lib/scf/operate-in-composed-ast.js";
+export { operateInComposedAst, operateOnlyInComposedAst } from "../lib/cast/operate-in-cast.js";
 export { getSourceId } from "../lib/scf/source-id.js";
 export {
   getSourceInstanceId,

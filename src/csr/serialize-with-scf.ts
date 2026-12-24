@@ -13,8 +13,8 @@ import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
-import type { Composition } from "../lib/scf/composed-ast.js";
-import { routeComposedPlugins } from "../lib/scf/operate-in-composed-ast.js";
+import type { Composition } from "../lib/cast/cast-with-scf.js";
+import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
@@ -137,7 +137,7 @@ export async function serializeWithSourceComposition<
         ...(rehype && { rehypePlugins: rehype.ordinaryPlugins }),
       };
       if (remark?.composed || rehype?.composed) {
-        const { createComposition } = await import("../lib/scf/composed-ast.js");
+        const { createComposition } = await import("../lib/cast/cast-with-scf.js");
         composition = await createComposition(remark?.composed, rehype?.composed);
       }
     }
