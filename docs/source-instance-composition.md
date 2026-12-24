@@ -77,6 +77,8 @@ The result:
 | First `<Note />` | `note` | `note-usage` | `usage` |
 | Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
 
+If a heading has the same text as the file name, the word appears twice: `## Intro` in `intro.mdx` gets the ID `intro-intro`. This is correct. The first part is the name of the use, and it keeps the ID different from an `## Intro` in the article.
+
 ### If the document has its own IDs or links
 
 The prefix above is enough for simple headings. It does not help in two cases:
