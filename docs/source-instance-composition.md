@@ -77,6 +77,67 @@ The result:
 | First `<Note />` | `note` | `note-usage` | `usage` |
 | Second `<Note />` | `note-1` | `note-1-usage` | `usage` |
 
+### If the document has its own IDs or links
+
+The prefix above is enough for simple headings. It does not help in two cases:
+
+- **The heading already has an ID**, for example from a plugin that reads `## Usage \{#custom}`. `rehype-flexible-slug` does not change it, so both uses have the ID `custom`.
+- **The document links to its own heading**, for example `[read this](#usage)`. The heading now has the ID `note-usage`, so the link goes nowhere.
+
+There is no error in either case. To solve both, use a small plugin **instead of** the `prefix` option:
+
+```ts
+import type { Root } from "hast";
+import { getSourceInstanceId } from "next-mdx-remote-client/rsc";
+import { visit } from "unist-util-visit";
+import type { VFile } from "vfile";
+
+function rehypeSeparateIds() {
+  return (tree: Root, file: VFile) => {
+    const name = getSourceInstanceId(file); // "note" or "note-1"
+    if (!name) return; // the article itself
+
+    // 1. Put the name in every ID of this document
+    const ids = new Map<string, string>();
+    visit(tree, "element", ({ properties }) => {
+      if (typeof properties.id !== "string") return;
+      const id = `${name}-${properties.id}`;
+      ids.set(properties.id, id);
+      properties.id = id;
+    });
+
+    // 2. Update the links and labels that use these IDs
+    visit(tree, "element", ({ properties }) => {
+      const { href, ariaDescribedBy } = properties;
+
+      if (typeof href === "string" && href.startsWith("#")) {
+        const id = ids.get(decodeURIComponent(href.slice(1)));
+        if (id) properties.href = `#${id}`;
+      }
+
+      if (Array.isArray(ariaDescribedBy)) {
+        properties.ariaDescribedBy = ariaDescribedBy.map((id) => ids.get(String(id)) ?? id);
+      }
+    });
+  };
+}
+```
+
+Put it after the plugins that create IDs, and use `rehypeFlexibleSlug` without `prefix`:
+
+```ts
+const rehypePlugins = [rehypeFlexibleSlug, rehypeSeparateIds];
+```
+
+| In `note.mdx` | First `<Note />` | Second `<Note />` |
+| --- | --- | --- |
+| `## Usage` | `note-usage` | `note-1-usage` |
+| `## Usage \{#custom}` | `note-custom` | `note-1-custom` |
+| `[read this](#usage)` | `#note-usage` | `#note-1-usage` |
+| `[the end](#the-end)`, a heading of the article | `#the-end` | `#the-end` |
+
+It also separates the footnotes of each use. It does not change IDs and links that are written as JSX, such as `<a href="#usage">`.
+
 ## Add a table of contents
 
 Collect the headings of all documents with `operateOnlyInComposedAst`, as in the [source composition guide](source-composition.md#5-build-one-table-of-contents). The links now reach the right heading, because every ID is different.
@@ -290,6 +351,7 @@ In the `pages` router, the page also gets larger. An article with three document
 | `The "sourcesCompilation" option requires the "sources" option.` | Add `sources`. `{}` is enough. |
 | `The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".` | Check the spelling. |
 | All uses still have the same ID | Add the name to the ID, as in [the example](#give-each-use-its-own-heading-ids). The option alone does not change IDs. |
+| A link inside the document goes nowhere, or an ID that you wrote yourself is repeated | Use the plugin in [this section](#if-the-document-has-its-own-ids-or-links) instead of `prefix`. |
 | A heading ID ends with `-`, and its link is empty | The heading contains a value. See [the solution](#if-a-heading-contains-a-value). |
 | `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, the use is not [a simple tag on its own line](#what-counts-as-a-use), or a plugin that builds a new tree is wrapped. See [Composed AST](source-composition.md#composed-ast-cast). |
 
