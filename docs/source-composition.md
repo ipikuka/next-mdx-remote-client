@@ -530,6 +530,8 @@ const rehypePlugins = [
 
 This also works for values from `scope`, such as `## Version {version}`. In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
 
+You do not need `sources` for this. The same list works for an article without imported documents.
+
 ### The same heading in two documents
 
 If `intro.mdx` and the article both have a heading `## Usage`, both get the ID `usage`, and a link can reach only the first. Add the name of the document to the ID with `getSourceId`, which tells a plugin which document a heading comes from:

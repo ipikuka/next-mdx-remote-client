@@ -1968,6 +1968,8 @@ It returns the use of a document that a node belongs to, in SICF: `{ sourceId, i
 
 It returns the values that the MDX expressions of the node's document see at run time: `frontmatter`, and every name of `scope`. Each imported document gets its own frontmatter, and with SICF each use gets its own result.
 
+Unlike the other three functions, it does not need `sources`: it works in every compilation, also for an article without imports.
+
 Slug and table of contents plugins read the text of a heading, but `# {frontmatter.title}` contains an expression, not text, so they produce an empty ID. With `getSourceContext`, a plugin can find the value that the expression will show:
 
 ```tsx
