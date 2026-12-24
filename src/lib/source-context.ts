@@ -4,6 +4,7 @@
  */
 
 import type { Node } from "mdast-util-compose";
+import type { Pluggable, PluggableList } from "unified-ast-transform";
 import type { VFile } from "vfile";
 
 type Values = {
@@ -64,20 +65,46 @@ export function shareSourceContext(file: VFile, from: VFile): void {
 
 /**
  * Opens a scope for the trees of one run. Run `observe` as the first transformer of each
- * stage and call `close` when the run ends.
+ * stage, or put the plugins of the stage through `observePlugins`, and call `close` when the
+ * run ends.
  */
 export function openTreeScope(resolve: TreeScope["resolve"]) {
   const scope: TreeScope = { trees: [], resolve };
   open.add(scope);
 
+  function observe(tree: object): void {
+    if (tree !== scope.trees.at(-1)) scope.trees.push(tree);
+  }
+
   return {
-    observe: (tree: object) => {
-      scope.trees.push(tree);
-    },
+    observe,
+    observePlugins: (plugins: PluggableList | null | undefined): PluggableList => [
+      () => observe,
+      ...observeEach(plugins ?? [], observe),
+    ],
     close: () => {
       open.delete(scope);
     },
   };
+}
+
+/**
+ * Adds the observer after every plugin, because a plugin such as `rehype-raw` returns a new
+ * tree. Each observer is a separate attacher, because unified merges repeated plugins.
+ */
+function observeEach(plugins: PluggableList, observe: (tree: object) => void): PluggableList {
+  return plugins.flatMap<Pluggable>((entry) => {
+    // Invalid entries are left for unified to report.
+    if (
+      entry &&
+      typeof entry === "object" &&
+      "plugins" in entry &&
+      Array.isArray(entry.plugins)
+    )
+      return [{ ...entry, plugins: observeEach(entry.plugins, observe) }];
+
+    return [entry, () => observe];
+  });
 }
 
 function contextOf(file: VFile): Readonly<Record<string, unknown>> | undefined {

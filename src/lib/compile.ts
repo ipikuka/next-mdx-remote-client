@@ -5,7 +5,6 @@
 
 import { compile as compileMDX, type CompileOptions as CompileMDXOptions } from "@mdx-js/mdx";
 import type { VFile } from "vfile";
-import type { PluggableList } from "unified-ast-transform";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
 
 import { openTreeScope } from "./source-context.js";
@@ -20,12 +19,11 @@ import { createFormattedMDXError } from "./util.js";
  */
 function composeCompileOptions(
   options: CompileOptions = {},
-  observe: (tree: object) => void,
+  observePlugins: ReturnType<typeof openTreeScope>["observePlugins"],
 ): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports } = options;
 
-  // A separate attacher per stage, because unified merges repeated plugins.
-  const remarkPlugins: PluggableList = [() => observe, ...(mdxOptions.remarkPlugins || [])];
+  const remarkPlugins = observePlugins(mdxOptions.remarkPlugins);
 
   if (disableImports || disableExports) {
     remarkPlugins.push([
@@ -37,7 +35,7 @@ function composeCompileOptions(
   return {
     ...mdxOptions,
     remarkPlugins,
-    rehypePlugins: [() => observe, ...(mdxOptions.rehypePlugins || [])],
+    rehypePlugins: observePlugins(mdxOptions.rehypePlugins),
     outputFormat: "function-body",
   };
 }
@@ -53,7 +51,7 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
   try {
     const compiledSource = await compileMDX(
       vfile,
-      composeCompileOptions(options, trees.observe),
+      composeCompileOptions(options, trees.observePlugins),
     ).finally(trees.close);
 
     // for debugging

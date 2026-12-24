@@ -130,6 +130,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                     |
 | MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                     |
 | MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; published in beta.10               |
+| MR39    | Source identity after a plugin rebuilds the tree, see CURRENT-SPEC §9          | Implemented; awaiting review                 |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

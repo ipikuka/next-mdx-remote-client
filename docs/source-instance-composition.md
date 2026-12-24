@@ -233,6 +233,7 @@ In the `pages` router, the page also gets larger. An article with three document
 
 - An article can contain at most **256** imported documents, counting every use, and documents can be nested at most **100** levels deep. Beyond that, you get an error.
 - The package only gives you the names. It does not check that all IDs on the page are unique. For example, an ID that you write by hand in `note.mdx` appears once for each use.
+- If you use a rehype plugin that builds a new tree, such as `rehype-raw`, a **remark** plugin wrapped with `operateInComposedAst` or `operateOnlyInComposedAst` does not see the headings of the imported documents. There is no error. Collect the table of contents with a rehype plugin, as in [the example](#add-a-table-of-contents); that works.
 
 ## Troubleshooting
 
@@ -242,6 +243,6 @@ In the `pages` router, the page also gets larger. An article with three document
 | `The "sourcesCompilation" option must be "compile-once" or "compile-per-occurrence".` | Check the spelling. |
 | All uses still have the same ID | Add the name to the ID, as in [the example](#give-each-use-its-own-heading-ids). The option alone does not change IDs. |
 | A heading ID ends with `-`, and its link is empty | The heading contains a value. See [the solution](#if-a-heading-contains-a-value). |
-| `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, or the use is not [a simple tag on its own line](#what-counts-as-a-use). |
+| `getSourceInstanceId` returns `undefined` | The heading is in the article itself, the option is missing, the use is not [a simple tag on its own line](#what-counts-as-a-use), or a plugin that builds a new tree is wrapped. See [Composed AST](source-composition.md#composed-ast-cast). |
 
 For other errors, see the [source composition guide](source-composition.md#troubleshooting).

@@ -464,6 +464,18 @@ Four things to know:
 - **Only simple uses are included:** `<Note />` or `<Note color="red" />` on its own line. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings.
 - **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
 
+> [!WARNING]
+> **Do not wrap a plugin that builds a new tree**, such as `rehype-raw`. After it, `getSourceId`, `getSourceInstanceId` and `getSourceContext` return `undefined` for the wrapped plugins that follow, because nothing in the new tree tells which document a heading came from. Put it in the list without a wrapper:
+>
+> ```ts
+> import { nodeTypes } from "@mdx-js/mdx";
+>
+> const rehypePlugins = [
+>   [rehypeRaw, { passThrough: nodeTypes }],
+>   operateOnlyInComposedAst(rehypeFlexibleToc),
+> ];
+> ```
+
 #### Can the article use the table of contents?
 
 Yes. `toc` is in its scope, so the article can say `<Toc items={toc} />`. An imported document cannot see it, because it runs earlier. Pass it as a prop: `<Intro toc={toc} />`, then `{props.toc.length}` in `intro.mdx`.

@@ -136,7 +136,7 @@ The contract also records the maintainer's policy for all opt-in features: devel
 - `undefined` outside NMRC compilation, for example with `@next/mdx`.
 - Not included: names declared in the MDX itself (`export const`), `props`, and names bound inside JSX. Plugins must skip shadowed names.
 - Pages Router: the values are those of `serialize`. If the client replaces `scope`, IDs built from it are not updated.
-- Implementation: `src/lib/source-context.ts`. Each evaluator registers a document's frontmatter and scope before compiling it. Both compile functions add an attacher at the start of the remark and rehype stages that records the tree, and both CAST engines do the same for the composed tree. Nodes are indexed only when `getSourceContext` is called with a node it does not know yet. The ordinary attachers are separate functions per stage, because unified merges a repeated plugin.
+- Implementation: `src/lib/source-context.ts`. Each evaluator registers a document's frontmatter and scope before compiling it. Both compile functions add an attacher at the start of the remark and rehype stages and after every user plugin, also inside presets. It records the tree when a plugin such as `rehype-raw` has returned a new one. Both CAST engines record the composed tree only at the start: it mixes documents, so the nodes of a tree rebuilt there have no known origin and the utilities return `undefined`. Nodes are indexed only when `getSourceContext` is called with a node it does not know yet. The ordinary attachers are separate functions per stage, because unified merges a repeated plugin.
 
 ## 10. Source identity for plugins (MR37, implemented for beta.9)
 
