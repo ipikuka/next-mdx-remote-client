@@ -103,6 +103,18 @@ export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
 > [!TIP]
 > Define `modules` outside the component, as above. If you create it inside, it is a new object on every render. `MDXClient` then runs the MDX again, and the components in it lose their state.
 
+### Which option goes where?
+
+| Router | Where | For packages and components | For [MDX documents](source-composition.md) |
+| --- | --- | --- | --- |
+| `app` | `evaluate`, `MDXRemote` | `options.modules` | `options.sources` |
+| `pages`, step 1 | `serialize` | `options.enableModuleResolution: true` | `options.sources` |
+| `pages`, step 2 | `MDXClient`, `hydrate` | `modules` | Nothing |
+
+`sources` is plain text, so `serialize` can take it directly.
+
+`MDXClientLazy` and `hydrateLazy` take `modules` too. `MDXClientAsync` and `hydrateAsync` do not.
+
 The steps below show only `modules`. It is the same object in both routers.
 
 ### Register only the exports you need
