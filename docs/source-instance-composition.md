@@ -83,10 +83,24 @@ If a heading has the same text as the file name, the word appears twice: `## Int
 
 The prefix above is enough for simple headings. It does not help in two cases:
 
-- **The heading already has an ID**, for example from a plugin that reads `## Usage \{#custom}`. `rehype-flexible-slug` does not change it, so both uses have the ID `custom`.
+- **The heading already has an ID**, for example from a plugin that reads `## Usage \{#custom}`. `rehype-flexible-slug` does not change it by default, so both uses have the ID `custom`.
 - **The document links to its own heading**, for example `[read this](#usage)`. The heading now has the ID `note-usage`, so the link goes nowhere.
 
-There is no error in either case. To solve both, use a small plugin **instead of** the `prefix` option:
+There is no error in either case.
+
+For the first case, add `prefixExistingIds: true` to the options. It needs `rehype-flexible-slug` 1.1.0 or later:
+
+```ts
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const name = getSourceInstanceId(node); // "note" or "note-1"
+    return name ? `${name}-` : ""; // no prefix for the article itself
+  },
+  prefixExistingIds: true, // also for IDs such as {#custom}
+};
+```
+
+For the second case, add a small plugin that updates the links:
 
 ```ts
 import type { Root } from "hast";
@@ -94,41 +108,41 @@ import { getSourceInstanceId } from "next-mdx-remote-client/rsc";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
 
-function rehypeSeparateIds() {
+function decodeHash(href: string): string {
+  try {
+    return decodeURIComponent(href.slice(1));
+  } catch {
+    return href.slice(1); // not a valid link, such as "#%E0"
+  }
+}
+
+function rehypeSeparateLinks() {
   return (tree: Root, file: VFile) => {
     const name = getSourceInstanceId(file); // "note" or "note-1"
     if (!name) return; // the article itself
 
-    // 1. Put the name in every ID of this document
-    const ids = new Map<string, string>();
+    // 1. Collect the IDs of this document
+    const ids = new Set<string>();
     visit(tree, "element", ({ properties }) => {
-      if (typeof properties.id !== "string") return;
-      const id = `${name}-${properties.id}`;
-      ids.set(properties.id, id);
-      properties.id = id;
+      if (typeof properties.id === "string") ids.add(properties.id);
     });
 
-    // 2. Update the links and labels that use these IDs
+    // 2. "#usage" becomes "#note-usage", if this document has the ID "note-usage"
     visit(tree, "element", ({ properties }) => {
-      const { href, ariaDescribedBy } = properties;
+      const { href } = properties;
+      if (typeof href !== "string" || !href.startsWith("#")) return;
 
-      if (typeof href === "string" && href.startsWith("#")) {
-        const id = ids.get(decodeURIComponent(href.slice(1)));
-        if (id) properties.href = `#${id}`;
-      }
-
-      if (Array.isArray(ariaDescribedBy)) {
-        properties.ariaDescribedBy = ariaDescribedBy.map((id) => ids.get(String(id)) ?? id);
-      }
+      const id = `${name}-${decodeHash(href)}`;
+      if (ids.has(id)) properties.href = `#${id}`;
     });
   };
 }
 ```
 
-Put it after the plugins that create IDs, and use `rehypeFlexibleSlug` without `prefix`:
+Put it after `rehypeFlexibleSlug`, because it needs the final IDs:
 
 ```ts
-const rehypePlugins = [rehypeFlexibleSlug, rehypeSeparateIds];
+const rehypePlugins = [[rehypeFlexibleSlug, slugOptions], rehypeSeparateLinks];
 ```
 
 | In `note.mdx` | First `<Note />` | Second `<Note />` |
@@ -138,7 +152,10 @@ const rehypePlugins = [rehypeFlexibleSlug, rehypeSeparateIds];
 | `[read this](#usage)` | `#note-usage` | `#note-1-usage` |
 | `[the end](#the-end)`, a heading of the article | `#the-end` | `#the-end` |
 
-It also separates the footnotes of each use. It does not change IDs and links that are written as JSX, such as `<a href="#usage">`.
+Two things do not change:
+
+- **Footnotes.** Each use has the same footnote IDs, such as `user-content-fn-1`. So a footnote link in the second use can go to the footnote of the first use.
+- **IDs and links written as JSX**, such as `<a href="#usage">`.
 
 ## Add a table of contents
 
