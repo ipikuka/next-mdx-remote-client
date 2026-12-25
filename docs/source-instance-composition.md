@@ -347,7 +347,102 @@ Only a simple tag that stands alone, without text next to it, gets a name. It ca
 | `<Note>content</Note>` | No |
 | `{items.map((item) => <Note key={item} />)}` | No |
 
-The others still render, but without their own name. They share one compiled document, as in normal source composition.
+The others still appear on the page. The table is only about the name, not about what the reader sees. If `note.mdx` has only simple text, such as `**bold**`, the difference does not matter.
+
+A use without its own name shares the compiled document of the first `<Note />` that has a name. If there is no such use, they share one document without a name.
+
+### What changes without its own name?
+
+The three examples below use the same article:
+
+```mdx
+import Note from "./note.mdx"
+
+<Note />
+
+<Note />
+
+Some text <Note />
+
+Other text <Note />
+```
+
+The first two stand alone, so they get their own names: `note` and `note-1`. The last two are next to text, so they share the first one.
+
+**1. Plugins**
+
+`note.mdx` contains only `Hello`. This plugin adds the name of the use to the start of the document:
+
+```ts
+import type { Root } from "hast";
+import { getSourceInstanceId } from "next-mdx-remote-client/rsc";
+import type { VFile } from "vfile";
+
+function rehypeShowName() {
+  return (tree: Root, file: VFile) => {
+    const name = getSourceInstanceId(file);
+    if (!name) return; // the article itself
+
+    tree.children.unshift({
+      type: "element",
+      tagName: "small",
+      properties: {},
+      children: [{ type: "text", value: `Use: ${name}` }],
+    });
+  };
+}
+```
+
+| In the article | On the page |
+| --- | --- |
+| First `<Note />` | Use: note |
+| Second `<Note />` | Use: note-1 |
+| `Some text <Note />` | Use: note |
+| `Other text <Note />` | Use: note |
+
+The plugin does not run separately for the last two, so it cannot give them a different output.
+
+**2. Table of contents**
+
+`note.mdx` contains `## Usage`. The page shows four "Usage" headings, but `operateOnlyInComposedAst(rehypeFlexibleToc)` collects only two of them:
+
+```text
+#note-usage
+#note-1-usage
+```
+
+The headings of the last two uses are not in the list. Their ID is `note-usage`, the same as in the first use.
+
+**3. `export const`**
+
+`note.mdx` has a counter, and adds one each time it is shown:
+
+```mdx
+export const counter = { value: 0 }
+
+Number {++counter.value}
+```
+
+| In the article | On the page |
+| --- | --- |
+| First `<Note />` | Number 1 |
+| Second `<Note />` | Number 1 |
+| `Some text <Note />` | Number 2 |
+| `Other text <Note />` | Number 3 |
+
+The second `<Note />` has its own counter, so it starts from 1. The last two share the counter of the first one, so they continue with 2 and 3.
+
+**Also: a paragraph inside a paragraph**
+
+This is not about the name, but it is another reason to write `<Note />` alone. `Some text <Note />` is a paragraph, and the text in `note.mdx` is a paragraph too. If `note.mdx` contains `**bold** and *italic*`, the result is:
+
+```html
+<p>Some text <p><strong>bold</strong> and <em>italic</em></p></p>
+```
+
+HTML does not allow a `<p>`, a heading or a list inside a `<p>`. The browser changes the structure, and React reports in development that this will cause a hydration error. The same happens with the default, `"compile-once"`.
+
+**In short:** if a use needs its own IDs, plugin output or values, write `<Note />` alone on its own line, with an empty line before and after it.
 
 ## Should I use it always?
 
