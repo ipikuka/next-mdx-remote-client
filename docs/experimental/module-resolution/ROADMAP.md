@@ -132,7 +132,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; published in beta.10               |
 | MR39    | Source identity after a plugin rebuilds the tree, see CURRENT-SPEC §9          | Complete; published in beta.11               |
 | MR40    | CAST wrappers run as ordinary plugins without `sources`                        | Complete; published in beta.13               |
-| MR41    | The original error in `error.cause`, see CURRENT-SPEC                          | Implemented; not released                    |
+| MR41    | The original error in `error.cause`, see CURRENT-SPEC                          | Complete; published in beta.14               |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
