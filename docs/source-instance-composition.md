@@ -341,6 +341,7 @@ Only a simple tag that stands alone, without text next to it, gets a name. It ca
 | `- <Note />` | Yes |
 | `> <Note />` | Yes |
 | `<div><Note /></div>` | Yes |
+| `<Note />` in a container (`::: tip`), with `remark-flexible-containers` | Yes |
 | `Some text <Note /> more text` | No |
 | `- Some text <Note />` | No |
 | `<Note>content</Note>` | No |
