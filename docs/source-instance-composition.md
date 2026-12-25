@@ -444,6 +444,65 @@ HTML does not allow a `<p>`, a heading or a list inside a `<p>`. The browser cha
 
 **In short:** if a use needs its own IDs, plugin output or values, write `<Note />` alone on its own line, with an empty line before and after it.
 
+### If you need it inside a sentence
+
+Sometimes a document is made for a sentence, for example a link that you keep in one place:
+
+```mdx
+See <Note /> for more.
+```
+
+The link works, and it does not need its own name, because it goes to the same place in every use. Only the extra `<p>` is a problem. There are two ways to remove it.
+
+**1. Write the link as JSX.** MDX does not put a `<p>` around JSX that stands alone. This is `note.mdx`:
+
+```mdx
+<a href="https://example.com">the docs</a>
+```
+
+This is the easiest way. But a plugin that changes only markdown links does not see this link.
+
+**2. Keep the markdown link and use a small plugin.** Mark the document in its frontmatter:
+
+```mdx
+---
+inline: true
+---
+[the docs](https://example.com)
+```
+
+The plugin removes the `<p>` only from the marked documents. It needs `parseFrontmatter: true` in the options:
+
+```ts
+import type { Root } from "hast";
+import { getSourceContext } from "next-mdx-remote-client/rsc";
+import type { VFile } from "vfile";
+
+function rehypeInlineDocument() {
+  return (tree: Root, file: VFile) => {
+    const frontmatter = getSourceContext(file)?.frontmatter as { inline?: boolean } | undefined;
+    if (!frontmatter?.inline) return;
+
+    tree.children = tree.children.flatMap((node) =>
+      node.type === "element" && node.tagName === "p" ? node.children : [node],
+    );
+  };
+}
+
+const rehypePlugins = [rehypeInlineDocument];
+```
+
+Both ways give the same result, also with the default, `"compile-once"`:
+
+```html
+<p>See <a href="https://example.com">the docs</a> for more.</p>
+```
+
+The `<p>` is also missing where `<Note />` stands alone, so keep a document for sentences in its own file.
+
+> [!NOTE]
+> Each document is compiled separately. If you write `[the docs][d]` in `note.mdx`, the line `[d]: https://example.com` must be in `note.mdx` too, not in the article.
+
 ## Should I use it always?
 
 No. Use it only if each use must be different. Otherwise, keep the default.
