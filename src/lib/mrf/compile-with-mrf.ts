@@ -102,7 +102,7 @@ export async function compile(
       compiledSource,
       staticDependencies: [...state.staticDependencies],
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     throw createFormattedMDXError(error, String(vfile));
   }
 }

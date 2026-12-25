@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { serializeError } from "serialize-error";
 import type { VFile } from "vfile";
 
 import { compile } from "../lib/mrf/compile-with-mrf.js";
@@ -15,6 +14,7 @@ import { assertRuntimeScope } from "../lib/run.js";
 import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
 import type { Composition } from "../lib/cast/cast-with-scf.js";
 import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
+import { toSerializableError } from "../lib/serialize-error.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
@@ -168,7 +168,7 @@ export async function serializeWithSourceComposition<
     };
   } catch (error: unknown) {
     return {
-      error: serializeError(error) as Error,
+      error: toSerializableError(error),
       frontmatter,
       scope,
     };

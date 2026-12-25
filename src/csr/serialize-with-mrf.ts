@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { serializeError } from "serialize-error";
-
 import type { CompileMdxOptions } from "../lib/types.js";
+import { toSerializableError } from "../lib/serialize-error.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
@@ -57,7 +56,7 @@ export async function serializeWithModuleResolution<
     };
   } catch (error: unknown) {
     return {
-      error: serializeError(error) as Error,
+      error: toSerializableError(error),
       frontmatter,
       scope,
     };

@@ -64,7 +64,7 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
     return {
       compiledSource,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     throw createFormattedMDXError(error, String(vfile));
   }
 }

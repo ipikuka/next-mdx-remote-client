@@ -37,18 +37,26 @@ function parsePositionInformationFromErrorMessage(message: string): SourceLocati
   };
 }
 
+function getErrorMessage(error: unknown): string {
+  return typeof error === "object" && error !== null && "message" in error
+    ? String(error.message)
+    : String(error);
+}
+
 /**
  * prints a nicely formatted error message from an error caught during MDX compilation.
  *
- * @param error Error caught from the mdx compiler
+ * @param error Value caught from the mdx compiler; a plugin can throw anything, also a string
  * @param source Raw MDX string
- * @returns Error
+ * @returns Error, with the caught value as its `cause`
  */
-export function createFormattedMDXError(error: Error, source: string): Error {
+export function createFormattedMDXError(error: unknown, source: string): Error {
+  const message = getErrorMessage(error);
+
   const position =
-    "position" in error && Boolean(error.position)
+    typeof error === "object" && error !== null && "position" in error && error.position
       ? (error.position as SourceLocation)
-      : parsePositionInformationFromErrorMessage(error.message);
+      : parsePositionInformationFromErrorMessage(message);
 
   const codeFrames =
     position?.start?.line !== undefined
@@ -70,10 +78,13 @@ export function createFormattedMDXError(error: Error, source: string): Error {
         )
       : "";
 
-  const formattedError = new Error(`[next-mdx-remote-client] error compiling MDX:
-${error.message}
+  const formattedError = new Error(
+    `[next-mdx-remote-client] error compiling MDX:
+${message}
 ${codeFrames ? "\n" + codeFrames + "\n" : ""}
-More information: https://mdxjs.com/docs/troubleshooting-mdx`);
+More information: https://mdxjs.com/docs/troubleshooting-mdx`,
+    { cause: error },
+  );
 
   // commented since React Flight throws an error if error stack is mutated
   // when the error object is a prop in a rsc

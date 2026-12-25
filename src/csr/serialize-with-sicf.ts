@@ -4,7 +4,6 @@
  */
 
 import type { Program } from "estree-jsx";
-import { serializeError } from "serialize-error";
 import type { Plugin } from "unified-ast-transform";
 import type { VFile } from "vfile";
 
@@ -32,6 +31,7 @@ import {
   createSourceInstanceAllocator,
   type SourceInstance,
 } from "../lib/sicf/source-instance.js";
+import { toSerializableError } from "../lib/serialize-error.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
@@ -272,7 +272,7 @@ export async function serializeWithSourceInstanceComposition<
     };
   } catch (error: unknown) {
     return {
-      error: serializeError(error) as Error,
+      error: toSerializableError(error),
       frontmatter,
       scope,
     };

@@ -113,6 +113,7 @@ npm install next-mdx-remote-client
 - **Source instance composition feature (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [SICF](#source-instance-composition-feature-sicf).
 - **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
 - **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="ipikuka" />`.
+- **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. See [Find the plugin that throws](#find-the-plugin-that-throws).
 
 ### Which of the new features do I need?
 
@@ -524,6 +525,41 @@ If you provide the generic **type parameters**, as in `await evaluate<Frontmatte
 > The type parameters `Frontmatter` and `Scope` should extend `Record<string, unknown>`. You should use **`type`** instead of **`interface`** for type parameters otherwise, you will receive an error saying `Type 'Xxxx' does not satisfy the constraint 'Record<string, unknown>'.` See this [issue](https://github.com/ipikuka/next-mdx-remote-client/issues/2) for more explanation.
 
 In the above example, I assume you use **`remark-flexible-toc`** remark plugin in order to collect the headings from MDX content, and you pass that information into the `scope` via `vfileDataIntoScope` option.
+
+### Find the plugin that throws
+
+If the MDX cannot be compiled, `error.message` tells what went wrong, and `error.cause` is the original error. If a remark, rehype or recma plugin threw it, its `stack` shows the file and the line:
+
+```tsx
+const { content, error } = await evaluate({ source, options });
+
+if (error) {
+  console.error(error.message);
+  // [next-mdx-remote-client] error compiling MDX:
+  // Cannot read properties of undefined (reading 'value')
+
+  if (error.cause instanceof Error) console.error(error.cause.stack);
+  // TypeError: Cannot read properties of undefined (reading 'value')
+  //     at .../node_modules/remark-foo/index.js:42:15
+}
+```
+
+Syntax errors of MDX, and errors that a plugin reports with `file.fail()`, have an empty `stack`. Look at `error.cause.source` and `error.cause.ruleId` instead.
+
+`MDXRemote` passes the same `error` to the `onError` component. If that component is a Client Component, React replaces the error with a general message in production, and `error.cause` is missing. Use a Server Component to read it.
+
+`serialize` returns `error.cause` too, but as a plain object with `name`, `message`, `stack` and the other fields of the error. So `instanceof Error` does not work there:
+
+```tsx
+const result = await serialize({ source, options });
+
+if ("error" in result) {
+  const cause = result.error.cause as Error | undefined;
+  console.error(cause?.stack);
+}
+```
+
+Next.js sends the props of a page to the browser. If you do not want to show the file paths of your server there, do not return `error.cause` and `error.stack` from `getStaticProps` or `getServerSideProps`.
 
 ### The evaluate options (`EvaluateOptions`)
 
