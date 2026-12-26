@@ -11,36 +11,99 @@ import { codeFrameColumns } from "@babel/code-frame";
 
 export type SourceLocation = Parameters<typeof codeFrameColumns>[1];
 
-/**
- * Attempt to parse position information from an error message originating from the MDX compiler.
- *
- * @param message error message
- * @returns the position of the error indicator
- */
-function parsePositionInformationFromErrorMessage(message: string): SourceLocation | undefined {
-  const positionInfoPattern = /\d+:\d+(-\d+:\d+)/g;
+type Point = { line: number; column: number };
+type Range = { start: Point; end?: Point };
 
-  const match = message.match(positionInfoPattern);
+/** A longer range, such as a whole document, is marked only at its start. */
+const MAX_MARKED_LINES = 10;
 
-  if (!match) return;
+const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null;
 
-  // take the last match, that seems to be the most reliable source of the error.
-  const lastMatch = match.slice(-1)[0];
+const isBefore = (a: Point, b: Point): boolean =>
+  a.line < b.line || (a.line === b.line && a.column <= b.column);
 
-  const [line, column] = lastMatch.split("-")[0].split(":");
+/** Returns a point that exists in the source, because a plugin can report anything. */
+function toPoint(value: unknown, lines: readonly string[]): Point | undefined {
+  if (!isObject(value) || !("line" in value)) return undefined;
 
+  const { line } = value;
+  const column = "column" in value ? value.column : undefined;
+  if (typeof line !== "number" || lines[line - 1] === undefined) return undefined;
+
+  // The column after the last character is valid, for example at the end of the file.
   return {
-    start: {
-      line: Number.parseInt(line, 10),
-      column: Number.parseInt(column, 10),
-    },
+    line,
+    column:
+      typeof column === "number" && column >= 1
+        ? Math.min(column, lines[line - 1].length + 1)
+        : 1,
   };
 }
 
+/** Accepts a range or a single point. */
+function toRange(value: unknown, lines: readonly string[]): Range | undefined {
+  if (!isObject(value)) return undefined;
+
+  const start = toPoint("start" in value ? value.start : value, lines);
+  const end = toPoint("end" in value ? value.end : undefined, lines);
+  if (!start || (end && !isBefore(start, end))) return undefined;
+
+  return { start, end };
+}
+
+/** Reads the last range in the message, such as `(3:1-3:16)`, the most reliable one. */
+function rangeInMessage(message: string, lines: readonly string[]): Range | undefined {
+  const match = [...message.matchAll(/(\d+):(\d+)-(\d+):(\d+)/g)].at(-1);
+  if (!match) return undefined;
+
+  const [line, column, endLine, endColumn] = match.slice(1).map(Number);
+  return toRange({ start: { line, column }, end: { line: endLine, column: endColumn } }, lines);
+}
+
+/**
+ * Finds the position that an error reports.
+ *
+ * MDX names a tag in the message and gives the place separately. A range inside the place is
+ * more precise, such as a tag in a paragraph. Any other range is about something else, such as
+ * the opening tag that a wrong closing tag does not match.
+ */
+function findRange(
+  error: unknown,
+  message: string,
+  lines: readonly string[],
+): Range | undefined {
+  const { position, place: reported } = (isObject(error) ? error : {}) as {
+    position?: unknown;
+    place?: unknown;
+  };
+  const explicit = toRange(position, lines);
+  if (explicit) return explicit;
+
+  const place = toRange(reported, lines);
+  const range = rangeInMessage(message, lines);
+  if (!place || !range) return place ?? range;
+
+  const isInside =
+    place.end &&
+    isBefore(place.start, range.start) &&
+    isBefore(range.end ?? range.start, place.end);
+  return isInside ? range : place;
+}
+
+function createCodeFrame(source: string, { start, end }: Range): string {
+  const isShort = end && end.line - start.line < MAX_MARKED_LINES;
+  const toLocation = ({ line, column }: Point) => ({ line, column: column - 1 });
+
+  return codeFrameColumns(
+    source,
+    { start: toLocation(start), end: isShort ? toLocation(end) : undefined },
+    { linesAbove: 2, linesBelow: 2 },
+  );
+}
+
 function getErrorMessage(error: unknown): string {
-  return typeof error === "object" && error !== null && "message" in error
-    ? String(error.message)
-    : String(error);
+  return isObject(error) && "message" in error ? String(error.message) : String(error);
 }
 
 /**
@@ -53,30 +116,9 @@ function getErrorMessage(error: unknown): string {
 export function createFormattedMDXError(error: unknown, source: string): Error {
   const message = getErrorMessage(error);
 
-  const position =
-    typeof error === "object" && error !== null && "position" in error && error.position
-      ? (error.position as SourceLocation)
-      : parsePositionInformationFromErrorMessage(message);
-
-  const codeFrames =
-    position?.start?.line !== undefined
-      ? codeFrameColumns(
-          source,
-          {
-            start: {
-              line: position.start.line,
-              column: position.start.column - 1,
-            },
-            end: position.end
-              ? {
-                  line: position.end.line,
-                  column: position.end.column - 1,
-                }
-              : undefined,
-          },
-          { linesAbove: 2, linesBelow: 2 },
-        )
-      : "";
+  // The same line ends as in the code frame.
+  const range = findRange(error, message, source.split(/\r\n|[\n\r\u2028\u2029]/));
+  const codeFrames = range ? createCodeFrame(source, range) : "";
 
   const formattedError = new Error(
     `[next-mdx-remote-client] error compiling MDX:

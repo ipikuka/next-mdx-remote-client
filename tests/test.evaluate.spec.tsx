@@ -578,7 +578,7 @@ describe("error handling in evaluate", () => {
       Expected a closing tag for \`<GITHUB_USER>\` (1:25-1:38) before the end of \`paragraph\`
 
       > 1 | This is very bad syntax <GITHUB_USER>
-          |                         ^
+          |                         ^^^^^^^^^^^^^
 
       More information: https://mdxjs.com/docs/troubleshooting-mdx]
     `);

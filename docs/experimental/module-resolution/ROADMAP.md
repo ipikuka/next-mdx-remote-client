@@ -134,7 +134,8 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR40    | CAST wrappers run as ordinary plugins without `sources`                        | Complete; published in beta.13               |
 | MR41    | The original error in `error.cause`, see CURRENT-SPEC                          | Complete; published in beta.14               |
 | MR42    | `getSourceDeclarations` for plugins, see CURRENT-SPEC §9                       | Complete; published in beta.15               |
-| MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                | Planned for beta.16                          |
+| MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                | Complete; not published                      |
+| MR44    | The exact place of MDX errors in the code frame, see CURRENT-SPEC              | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

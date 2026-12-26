@@ -526,6 +526,24 @@ If you provide the generic **type parameters**, as in `await evaluate<Frontmatte
 
 In the above example, I assume you use **`remark-flexible-toc`** remark plugin in order to collect the headings from MDX content, and you pass that information into the `scope` via `vfileDataIntoScope` option.
 
+### Find the syntax error
+
+If the MDX has a syntax error, `error.message` marks its place in the source:
+
+```
+[next-mdx-remote-client] error compiling MDX:
+Expected a closing tag for `<Toc>` (3:1-3:16)
+
+  1 | a
+  2 |
+> 3 | <Toc toc={toc}>
+    | ^^^^^^^^^^^^^^^
+  4 |
+  5 | ## H
+```
+
+A plugin can mark a node in the same way with `file.fail("...", node)`. If the error is in an imported document from `sources`, the lines are those of that document. With `parseFrontmatter: true`, the lines are counted without the frontmatter.
+
 ### Find the plugin that throws
 
 If the MDX cannot be compiled, `error.message` tells what went wrong, and `error.cause` is the original error. If a remark, rehype or recma plugin threw it, its `stack` shows the file and the line:
@@ -2102,6 +2120,7 @@ Keep in mind:
 - One item can contain several statements, if there is no blank line between them.
 - A document without statements gives an empty list. A node that does not come from a document, for example one that a composed plugin created, gives `undefined`.
 - Do not change the returned nodes, because the page may be compiled from them.
+- The list does not change while one plugin runs. If a plugin adds or removes a statement, the next plugin sees it.
 
 ## Types
 

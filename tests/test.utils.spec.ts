@@ -189,7 +189,7 @@ describe("createFormattedMDXError", () => {
       Expected a closing tag for \`<GITHUB_USER>\` (1:4-1:17) before the end of \`paragraph\`
 
       > 1 | Hi <GITHUB_USER>
-          |    ^
+          |    ^^^^^^^^^^^^^
 
       More information: https://mdxjs.com/docs/troubleshooting-mdx"
     `);

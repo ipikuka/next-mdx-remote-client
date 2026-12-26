@@ -511,7 +511,7 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
           Expected a closing tag for \`<GITHUB_USER>\` (1:25-1:38) before the end of \`paragraph\`
 
           > 1 | This is very bad syntax <GITHUB_USER>
-              |                         ^
+              |                         ^^^^^^^^^^^^^
 
           More information: https://mdxjs.com/docs/troubleshooting-mdx]
         `);
@@ -523,7 +523,7 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
         Expected a closing tag for \`<GITHUB_USER>\` (1:25-1:38) before the end of \`paragraph\`
 
         > 1 | This is very bad syntax <GITHUB_USER>
-            |                         ^
+            |                         ^^^^^^^^^^^^^
 
         More information: https://mdxjs.com/docs/troubleshooting-mdx]
       `);
@@ -552,7 +552,7 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
         Expected a closing tag for \`&lt;GITHUB_USER&gt;\` (1:25-1:38) before the end of \`paragraph\`
 
         &gt; 1 | This is very bad syntax &lt;GITHUB_USER&gt;
-            |                         ^
+            |                         ^^^^^^^^^^^^^
 
         More information: https://mdxjs.com/docs/troubleshooting-mdx</div>"
       `);
