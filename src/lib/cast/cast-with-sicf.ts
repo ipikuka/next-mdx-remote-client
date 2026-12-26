@@ -15,7 +15,11 @@ import {
   registerSourceInstance,
   type SourceInstance,
 } from "../sicf/source-instance.js";
-import { openTreeScope, shareSourceContext } from "../source-context.js";
+import {
+  openTreeScope,
+  registerSourceDeclarations,
+  shareSourceContext,
+} from "../source-context.js";
 import type { ComposedRegistration } from "./operate-in-cast.js";
 import type { CompileMdxOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
@@ -80,6 +84,7 @@ function createStage<T extends Root>(
 
     try {
       const copy = utility.clone(tree);
+      registerSourceDeclarations(file, copy);
       sites = snapshotSites(tree, copy);
       document = { tree: copy };
     } catch (cause) {

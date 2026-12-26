@@ -11,7 +11,11 @@ import { VFile } from "vfile";
 
 import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
 import { exportName } from "../mrf/plugins/mdx-module-ast.js";
-import { openTreeScope, shareSourceContext } from "../source-context.js";
+import {
+  openTreeScope,
+  registerSourceDeclarations,
+  shareSourceContext,
+} from "../source-context.js";
 import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import {
@@ -122,6 +126,7 @@ function createStage<T extends Root | HastRoot>(
       try {
         document.tree = utility.clone(tree);
         document.defaults = documentImports(document.tree, baseUrl ?? undefined);
+        registerSourceDeclarations(file, document.tree);
         stripEsm(document.tree);
       } catch (cause) {
         const canonical = baseUrl && URL.canParse(baseUrl) ? new URL(baseUrl).href : undefined;

@@ -13,7 +13,7 @@ import {
 } from "./plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "./plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance, type Provenance } from "./plugins/rehype-module-provenance.js";
-import { openTreeScope } from "../source-context.js";
+import { openDocumentScope } from "../source-context.js";
 import type { CompileOptions, CompileResult } from "../types.js";
 import { createFormattedMDXError } from "../util.js";
 
@@ -34,7 +34,7 @@ export type ModuleCompilation = {
 function composeCompileOptions(
   state: ModuleCompilation,
   options: CompileOptions = {},
-  observePlugins: ReturnType<typeof openTreeScope>["observePlugins"],
+  observePlugins: ReturnType<typeof openDocumentScope>["observePlugins"],
 ): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports, observers } = options;
 
@@ -83,7 +83,7 @@ export async function compile(
   vfile: VFile,
   options?: ModuleCompileOptions,
 ): Promise<ModuleCompileResult> {
-  const trees = openTreeScope(() => vfile);
+  const trees = openDocumentScope(vfile);
 
   try {
     const state: ModuleCompilation = {

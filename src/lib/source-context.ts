@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import type { Program } from "estree-jsx";
 import type { Node } from "mdast-util-compose";
 import type { Pluggable, PluggableList } from "unified-ast-transform";
 import type { VFile } from "vfile";
@@ -11,6 +12,15 @@ type Values = {
   frontmatter: Record<string, unknown>;
   scope: Record<string, unknown>;
   merged?: Readonly<Record<string, unknown>>;
+  /** The declarations of the detached copy that a composed AST uses. */
+  declarations?: readonly SourceDeclaration[];
+};
+
+/** An `mdxjsEsm` node: the `import` and `export` statements of an MDX document. */
+export type SourceDeclaration = Node & {
+  type: "mdxjsEsm";
+  value: string;
+  data?: { estree?: Program | null };
 };
 
 /** The trees of one compilation or composed run, and the document each node belongs to. */
@@ -22,6 +32,8 @@ type TreeScope = {
 const documents = new WeakMap<object, Values>();
 const owners = new WeakMap<object, TreeScope>();
 const open = new Set<TreeScope>();
+/** The documents in ordinary compilation, whose declarations are still in the tree. */
+const compiling = new WeakMap<VFile, TreeScope>();
 
 /**
  * Returns the values that the MDX expressions of a document see at run time: its
@@ -32,6 +44,21 @@ export function getSourceContext(
 ): Readonly<Record<string, unknown>> | undefined {
   const file = getSourceFile(target);
   return file && contextOf(file);
+}
+
+/**
+ * Returns the `import` and `export` statements of a document in document order, also in a
+ * composed AST, where they are not in the tree.
+ */
+export function getSourceDeclarations(
+  target: Node | VFile,
+): readonly SourceDeclaration[] | undefined {
+  const file = getSourceFile(target);
+  if (!file) return undefined;
+
+  // The current tree is read on every call, because a plugin may add or remove statements.
+  const tree = compiling.get(file)?.trees.at(-1);
+  return tree ? declarationsOf(tree) : documents.get(file)?.declarations;
 }
 
 /** Returns the VFile of the document that a node comes from, or the VFile itself. */
@@ -57,6 +84,12 @@ export function registerSourceContext(
   documents.set(file, { frontmatter, scope });
 }
 
+/** Records the declarations of a detached copy before they are removed from it. */
+export function registerSourceDeclarations(file: VFile, copy: object): void {
+  const values = documents.get(file);
+  if (values) values.declarations = declarationsOf(copy);
+}
+
 /** Gives a file the values of another document, such as a CAST analysis file. */
 export function shareSourceContext(file: VFile, from: VFile): void {
   const values = documents.get(from);
@@ -77,6 +110,7 @@ export function openTreeScope(resolve: TreeScope["resolve"]) {
   }
 
   return {
+    scope,
     observe,
     observePlugins: (plugins: PluggableList | null | undefined): PluggableList => [
       () => observe,
@@ -84,6 +118,20 @@ export function openTreeScope(resolve: TreeScope["resolve"]) {
     ],
     close: () => {
       open.delete(scope);
+    },
+  };
+}
+
+/** Opens a tree scope for the ordinary compilation of one document. */
+export function openDocumentScope(file: VFile) {
+  const { scope, ...trees } = openTreeScope(() => file);
+  compiling.set(file, scope);
+
+  return {
+    ...trees,
+    close: () => {
+      compiling.delete(file);
+      trees.close();
     },
   };
 }
@@ -114,6 +162,19 @@ function contextOf(file: VFile): Readonly<Record<string, unknown>> | undefined {
   // The runtime passes the scope after frontmatter, so a "frontmatter" key in scope wins.
   values.merged ??= { frontmatter: values.frontmatter, ...values.scope };
   return values.merged;
+}
+
+/** Collects the statements at any depth, because a plugin may have wrapped them. */
+function declarationsOf(tree: object): SourceDeclaration[] {
+  const declarations: SourceDeclaration[] = [];
+  const pending: object[] = [tree];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if ("type" in node && node.type === "mdxjsEsm")
+      declarations.push(node as SourceDeclaration);
+    const { children } = node as { children?: unknown };
+    if (Array.isArray(children)) pending.push(...[...(children as object[])].reverse());
+  }
+  return declarations;
 }
 
 function index(scope: TreeScope): void {

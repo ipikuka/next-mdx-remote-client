@@ -136,9 +136,18 @@ The contract also records the maintainer's policy for all opt-in features: devel
 - `getSourceContext(node)` works in ordinary compilation and in CAST and returns the result of the document the node came from, so a plugin does not need to know which phase it runs in. Root-origin nodes get the root result. `getSourceContext(file)` returns the result of the document being compiled and serves as a fallback for nodes that a plugin created itself.
 - Values are not copied. Only the top-level object is new, created once per document on the first call and kept in a `WeakMap`. A plugin that changes a nested value changes the rendered page; the types are read-only and the guides say so.
 - `undefined` outside NMRC compilation, for example with `@next/mdx`.
-- Not included: names declared in the MDX itself (`export const`), `props`, and names bound inside JSX. Plugins must skip shadowed names.
+- Not included: names declared in the MDX itself (`export const`, see "Declarations of a document"), `props`, and names bound inside JSX. Plugins must skip shadowed names.
 - Pages Router: the values are those of `serialize`. If the client replaces `scope`, IDs built from it are not updated.
 - Implementation: `src/lib/source-context.ts`. Each evaluator registers a document's frontmatter and scope before compiling it. Both compile functions add an attacher at the start of the remark and rehype stages and after every user plugin, also inside presets. It records the tree when a plugin such as `rehype-raw` has returned a new one. Both CAST engines record the composed tree only at the start: it mixes documents, so the nodes of a tree rebuilt there have no known origin and the utilities return `undefined`. Nodes are indexed only when `getSourceContext` is called with a node it does not know yet. The ordinary attachers are separate functions per stage, because unified merges a repeated plugin.
+
+### Declarations of a document (MR42)
+
+`getSourceDeclarations(target: Node | VFile): readonly SourceDeclaration[] | undefined` returns the `mdxjsEsm` nodes of the target's document in document order, at any depth. It is exported from `/rsc` and `/serialize` with the type `SourceDeclaration`. NMRC returns statements and computes no values; `unified-mdx-expression-values` does that.
+
+- Reason: CAST removes ESM, so a composed plugin did not find a declared name, and with `serialize` it took the value from `scope` although the declared name wins at run time. Imports are included because they also shadow `scope`, even though their values are unknown.
+- In ordinary compilation it reads the current tree on every call, so it follows changes by earlier plugins. In CAST it returns the statements of the detached copy, recorded before they are removed. If both stages have composed plugins, the rehype copy is used in both.
+- `[]` for a document without statements. `undefined` for unknown nodes, outside NMRC, and after compilation unless a composed stage recorded the document.
+- A name in both `scope` and an `export const` of the root document is a JavaScript error (`Identifier 'x' has already been declared`), as in 3.0.0. NMRC does not handle it, by decision. Imported documents differ: `serialize` compiles them as nested functions, so the declared name wins; `evaluate` passes the inherited scope to each document, so the same error occurs. NMRC does not handle this either, by decision.
 
 ## 10. Source identity for plugins (MR37, implemented for beta.9)
 

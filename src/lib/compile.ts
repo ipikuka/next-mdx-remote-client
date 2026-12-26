@@ -7,7 +7,7 @@ import { compile as compileMDX, type CompileOptions as CompileMDXOptions } from 
 import type { VFile } from "vfile";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
 
-import { openTreeScope } from "./source-context.js";
+import { openDocumentScope } from "./source-context.js";
 import type { CompileOptions, CompileResult } from "./types.js";
 import { createFormattedMDXError } from "./util.js";
 
@@ -19,7 +19,7 @@ import { createFormattedMDXError } from "./util.js";
  */
 function composeCompileOptions(
   options: CompileOptions = {},
-  observePlugins: ReturnType<typeof openTreeScope>["observePlugins"],
+  observePlugins: ReturnType<typeof openDocumentScope>["observePlugins"],
 ): CompileMDXOptions {
   const { mdxOptions = {}, disableImports, disableExports } = options;
 
@@ -46,7 +46,7 @@ function composeCompileOptions(
  * returns the compiled source.
  */
 export async function compile(vfile: VFile, options?: CompileOptions): Promise<CompileResult> {
-  const trees = openTreeScope(() => vfile);
+  const trees = openDocumentScope(vfile);
 
   try {
     const compiledSource = await compileMDX(

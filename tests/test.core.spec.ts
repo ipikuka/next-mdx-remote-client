@@ -16,6 +16,7 @@ test("should expose the public apis", async function () {
 
   assert.deepEqual(Object.keys(await import("../src/csr/serialize.js")).sort(), [
     "getSourceContext",
+    "getSourceDeclarations",
     "getSourceId",
     "getSourceInstance",
     "getSourceInstanceId",
@@ -28,6 +29,7 @@ test("should expose the public apis", async function () {
     "MDXRemote",
     "evaluate",
     "getSourceContext",
+    "getSourceDeclarations",
     "getSourceId",
     "getSourceInstance",
     "getSourceInstanceId",

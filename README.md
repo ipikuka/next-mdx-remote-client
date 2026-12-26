@@ -1950,7 +1950,7 @@ If you provide the generic **type parameter**, it ensures the `frontmatter` gets
 
 ## Utilities for remark and rehype plugins
 
-Four functions tell a remark or rehype plugin where a node comes from and which values its MDX expressions see at run time. Import them from `next-mdx-remote-client/rsc` in the `app` router, or from `next-mdx-remote-client/serialize` in the `pages` router. Each accepts a node or a VFile. They never throw, and return `undefined` when there is nothing to report.
+Five functions tell a remark or rehype plugin where a node comes from and which values its MDX expressions see at run time. Import them from `next-mdx-remote-client/rsc` in the `app` router, or from `next-mdx-remote-client/serialize` in the `pages` router. Each accepts a node or a VFile. They never throw, and return `undefined` when there is nothing to report.
 
 | Function | Answers the question |
 | --- | --- |
@@ -1958,6 +1958,7 @@ Four functions tell a remark or rehype plugin where a node comes from and which 
 | `getSourceInstanceId(node)` | Which `<Note />` does this node belong to: the first (`note`) or the second (`note-1`)? |
 | `getSourceInstance(node)` | The same, together with its document and the document that contains it |
 | `getSourceContext(node)` | Which `frontmatter` and `scope` values do the expressions of this node's document see? |
+| `getSourceDeclarations(node)` | Which `import` and `export` statements does this node's document contain? |
 
 For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx` has `title: Note Title` in its frontmatter, and the options contain `scope: { version: "2.4.0" }`. For a node of `note.mdx`, such as a heading in it, the functions return:
 
@@ -1967,11 +1968,12 @@ For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx
 | `getSourceInstanceId` | `undefined` | First `<Note />`: `"note"`<br>Second `<Note />`: `"note-1"` |
 | `getSourceInstance` | `undefined` | First `<Note />`: `{ sourceId: "https://example.com/note.mdx", instanceId: "note" }`<br>Second `<Note />`: the same `sourceId`, with `instanceId: "note-1"` |
 | `getSourceContext` | `{ frontmatter: { title: "Note Title" }, version: "2.4.0" }` | The same values |
+| `getSourceDeclarations` | The `import` and `export` statements of `note.mdx` | The same statements |
 
 - **With `sources`**, `note.mdx` is compiled once and both `<Note />` share the result. A plugin cannot know which `<Note />` a heading belongs to, so `getSourceInstanceId` and `getSourceInstance` return `undefined`.
 - **With `"compile-per-occurrence"`**, `note.mdx` is compiled once for each `<Note />`, so each one has its own name.
 - **Without `sources`**, your plugins never see the content of `note.mdx`, only the article.
-- **For a node of the article itself**, `getSourceContext` returns the frontmatter of the article and the `scope`. The other three functions return `undefined`.
+- **For a node of the article itself**, `getSourceContext` returns the frontmatter of the article and the `scope`, and `getSourceDeclarations` returns the statements of the article. The other three functions return `undefined`.
 - Using **a composed AST (CAST) wrapper** in the plugin list does not change any of these results.
 
 ### `getSourceId`
@@ -2004,7 +2006,7 @@ It returns the use of a document that a node belongs to, in SICF: `{ sourceId, i
 
 It returns the values that the MDX expressions of the node's document see at run time: `frontmatter`, and every name of `scope`. Each imported document gets its own frontmatter, and with SICF each use gets its own result.
 
-Unlike the other three functions, it does not need `sources`: it works in every compilation, also for an article without imports.
+Unlike the three functions above, it does not need `sources`: it works in every compilation, also for an article without imports.
 
 Slug and table of contents plugins read the text of a heading, but `# {frontmatter.title}` contains an expression, not text, so they produce an empty ID. With `getSourceContext`, a plugin can find the value that the expression will show:
 
@@ -2053,9 +2055,53 @@ To write such a plugin yourself, note that `getSourceContext(file)` returns the 
 Keep in mind:
 
 - The values are not copied. Do not change them, because the page uses the same objects.
-- Names declared in the MDX itself, such as `export const`, and `props` are not included.
+- Names declared in the MDX itself, such as `export const`, are not included. Use [`getSourceDeclarations`](#getsourcedeclarations) for them. `props` are not included either.
 - In the `pages` router, the values are those passed to `serialize`. If the client passes a different `scope`, IDs built from it are not updated.
 - Outside NMRC, for example with `@next/mdx`, the function returns `undefined`.
+
+### `getSourceDeclarations`
+
+It returns the `import` and `export` statements of the node's document, in document order. Like `getSourceContext`, it does not need `sources`.
+
+For example, `note.mdx` declares a name and uses it in a heading:
+
+```mdx
+export const name = "local";
+
+## Hi {name}
+```
+
+The page shows "Hi local", but `getSourceContext` returns only the frontmatter and the `scope`, so a plugin cannot find the value there. It has to look at the declarations:
+
+```tsx
+import { getSourceDeclarations } from "next-mdx-remote-client/rsc";
+import type { Root } from "hast";
+import { visit } from "unist-util-visit";
+
+function rehypeShowDeclarations() {
+  return (tree: Root) => {
+    visit(tree, "element", (node) => {
+      if (!/^h[1-6]$/.test(node.tagName)) return;
+
+      for (const declaration of getSourceDeclarations(node) ?? []) {
+        console.log(declaration.value, declaration.data?.estree?.body);
+      }
+    });
+  };
+}
+```
+
+This logs `export const name = "local";` and its syntax tree.
+
+Why not read these statements from the tree? In an ordinary plugin you can. But a **composed AST (CAST)** contains the article and its imported documents without their `import` and `export` statements, so a plugin wrapped with `operateOnlyInComposedAst` cannot find them there. This function gives each node the statements of its own document, also when two documents declare the same name.
+
+Keep in mind:
+
+- Look at the declarations before `getSourceContext`. If `scope` has the same name, the name declared in an imported document wins in the `pages` router. In the `app` router, and for the article itself in both routers, using the same name in both places is a JavaScript error: `Identifier 'name' has already been declared`.
+- It returns the code, not the values. `export const name = getName()` has no value before the MDX runs.
+- One item can contain several statements, if there is no blank line between them.
+- A document without statements gives an empty list. A node that does not come from a document, for example one that a composed plugin created, gives `undefined`.
+- Do not change the returned nodes, because the page may be compiled from them.
 
 ## Types
 

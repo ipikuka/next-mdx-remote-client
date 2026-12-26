@@ -12,7 +12,11 @@ export {
   getSourceInstance,
   type SourceInstance,
 } from "../lib/sicf/source-instance.js";
-export { getSourceContext } from "../lib/source-context.js";
+export {
+  getSourceContext,
+  getSourceDeclarations,
+  type SourceDeclaration,
+} from "../lib/source-context.js";
 
 export type {
   MDXRemoteProps,
