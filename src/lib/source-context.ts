@@ -27,6 +27,8 @@ export type SourceDeclaration = Node & {
 type TreeScope = {
   trees: object[];
   resolve: (node: object) => VFile | undefined;
+  /** The declarations in the current tree, kept while one plugin runs. */
+  declarations?: readonly SourceDeclaration[];
 };
 
 const documents = new WeakMap<object, Values>();
@@ -56,9 +58,13 @@ export function getSourceDeclarations(
   const file = getSourceFile(target);
   if (!file) return undefined;
 
-  // The current tree is read on every call, because a plugin may add or remove statements.
-  const tree = compiling.get(file)?.trees.at(-1);
-  return tree ? declarationsOf(tree) : documents.get(file)?.declarations;
+  const scope = compiling.get(file);
+  const tree = scope?.trees.at(-1);
+  if (!scope || !tree) return documents.get(file)?.declarations;
+
+  // A plugin may ask for every heading, so the tree is read once for each plugin.
+  scope.declarations ??= declarationsOf(tree);
+  return scope.declarations;
 }
 
 /** Returns the VFile of the document that a node comes from, or the VFile itself. */
@@ -107,6 +113,8 @@ export function openTreeScope(resolve: TreeScope["resolve"]) {
 
   function observe(tree: object): void {
     if (tree !== scope.trees.at(-1)) scope.trees.push(tree);
+    // The plugin that ran may have added or removed statements.
+    scope.declarations = undefined;
   }
 
   return {

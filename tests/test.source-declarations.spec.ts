@@ -129,6 +129,33 @@ describe.each(apis)("getSourceDeclarations in %s", (_, compile) => {
     ]);
   });
 
+  it("reads the statements once for each plugin", async () => {
+    const lists: unknown[][] = [];
+    const ask = (tree: Tree, file: VFile) => {
+      const first = rsc.getSourceDeclarations(file);
+      const again = [tree, ...tree.children].map((node) => rsc.getSourceDeclarations(node));
+      expect(again.every((list) => list === first)).toBe(true);
+      lists.push(values(first)!);
+    };
+    const add = () => (tree: Tree) => {
+      const node = tree.children.find(({ type }) => (type as string) === "mdxjsEsm")!;
+      tree.children.push({ ...node, value: "export const added = 1;" } as never);
+    };
+    const remove = () => (tree: Tree) => {
+      tree.children.pop();
+    };
+    await run(compile, document("one"), {
+      mdxOptions: {
+        // Separate functions, because unified merges a repeated plugin.
+        remarkPlugins: [() => ask, add, () => ask],
+        rehypePlugins: [() => ask, remove, () => ask],
+      },
+    });
+
+    const added = [...one, "export const added = 1;"];
+    expect(lists).toEqual([one, added, added, one]);
+  });
+
   it.each([undefined, "compile-once", "compile-per-occurrence"] as const)(
     "gives each source its own statements with sourcesCompilation %s",
     async (sourcesCompilation) => {
