@@ -815,6 +815,8 @@ describe("error handling in serialize & hydrate", () => {
       > 1 | This is very bad <GITHUB_USER>
           |                  ^^^^^^^^^^^^^
 
+      Line numbers do not count the frontmatter: this is line 4 of the file.
+
       More information: https://mdxjs.com/docs/troubleshooting-mdx"
     `);
   });

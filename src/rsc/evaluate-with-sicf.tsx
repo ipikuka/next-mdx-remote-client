@@ -181,7 +181,7 @@ export async function evaluateWithSourceInstanceComposition<
       }
 
       compilations++;
-      const child = prepare(raw, parseFrontmatter);
+      const child = prepare(raw, parseFrontmatter, sourceId);
       return prepareDocument(
         child.vfile,
         child.frontmatter,

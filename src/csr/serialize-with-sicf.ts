@@ -205,7 +205,7 @@ export async function serializeWithSourceInstanceComposition<
     }
 
     compilations++;
-    const child = prepare(raw, parseFrontmatter);
+    const child = prepare(raw, parseFrontmatter, sourceId);
     // Raw sources run with the scope supplied to the root at execution.
     registerSourceContext(child.vfile, child.frontmatter, scope);
 

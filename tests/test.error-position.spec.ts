@@ -245,11 +245,35 @@ describe("the position of MDX syntax errors", () => {
     `);
   });
 
-  it("counts lines without the frontmatter, like the message of MDX", async () => {
-    const error = await failure("---\ntitle: T\n---\na\n\n<b>\n", { parseFrontmatter: true });
-    const [, line] = /\((\d+):1-/.exec(error.message)!;
-    expect(error.message).toContain(`> ${line} | <b>`);
-    expect(marked(error.message)).toEqual(["<b>", "^^^"]);
+  it.each([
+    ["LF", "\n"],
+    ["CRLF", "\r\n"],
+  ])("tells the line of the file after a frontmatter with %s", async (_, end) => {
+    const source = "---\ntitle: a\ntags:\n  - x\n---\n\ntext\n\n<Toc>\n".replaceAll("\n", end);
+    const { message } = await failure(source, { parseFrontmatter: true });
+    // MDX counts without the frontmatter, and so does the code frame.
+    expect(message).toContain("(4:1-4:6)");
+    expect(message).toContain("> 4 | <Toc>");
+    expect(message).toContain(
+      "\n\nLine numbers do not count the frontmatter: this is line 9 of the file.\n\nMore",
+    );
+    expect(source.split(end)[9 - 1]).toBe("<Toc>");
+  });
+
+  it("does not mention the frontmatter when it changes nothing", async () => {
+    const without = await failure("text\n\n<Toc>\n", { parseFrontmatter: true });
+    expect(without.message).not.toContain("frontmatter");
+
+    // The error has no position.
+    const fail = () => () => {
+      throw new Error("Failed");
+    };
+    const unknown = await failure("---\ntitle: a\n---\ntext\n", {
+      parseFrontmatter: true,
+      mdxOptions: { remarkPlugins: [fail] },
+    });
+    expect(unknown.message).toContain("Failed");
+    expect(unknown.message).not.toContain("frontmatter");
   });
 
   const baseUrl = "https://content.example/article.mdx";
@@ -260,16 +284,44 @@ describe("the position of MDX syntax errors", () => {
     "shows the lines of the article and of an imported document with %s",
     async (sourcesCompilation) => {
       const options = { sources, sourcesCompilation, mdxOptions: { baseUrl } };
-      expect(marked((await failure(`${article}\n<Toc>\n`, options)).message)).toEqual([
-        "<Toc>",
-        "^^^^^",
-      ]);
+      const root = (await failure(`${article}\n<Toc>\n`, options)).message;
+      expect(marked(root)).toEqual(["<Toc>", "^^^^^"]);
+      expect(root).toMatch(/^\[next-mdx-remote-client\] error compiling MDX:\n/);
 
       const child = (await failure(article, options)).message;
       expect(marked(child)).toEqual(["{1 + }", "     ^"]);
       expect(child).toContain("> 3 |");
+      expect(child).toMatch(/^\[next-mdx-remote-client\] error compiling MDX in a\.mdx:\n/);
     },
   );
+
+  it.each(["compile-once", "compile-per-occurrence"] as const)(
+    "names a nested document and counts its own frontmatter with %s",
+    async (sourcesCompilation) => {
+      const { message } = await failure(`---\na: 1\nb: 2\n---\n${article}`, {
+        parseFrontmatter: true,
+        sourcesCompilation,
+        sources: {
+          "https://content.example/a.mdx":
+            'import N from "./guides/note.mdx";\n\n<N />\n\n<N />\n',
+          "https://content.example/guides/note.mdx": "---\nc: 3\n---\nx\n\n{1 + }\n",
+        },
+        mdxOptions: { baseUrl },
+      });
+      expect(message).toContain("error compiling MDX in /guides/note.mdx:\n");
+      expect(message).toContain("> 3 | {1 + }");
+      expect(message).toContain("this is line 6 of the file.");
+      expect(message.match(/error compiling MDX/g)).toHaveLength(1);
+    },
+  );
+
+  it("names a document with a bare key", async () => {
+    const { message } = await failure('import A from "note";\n\n<A />\n', {
+      sources: { note: "{1 + }\n" },
+      mdxOptions: { baseUrl },
+    });
+    expect(message).toContain("error compiling MDX in note:\n");
+  });
 
   it.each(["an ordinary plugin", "a plugin of a source"])(
     "marks the node that %s reports",
@@ -375,6 +427,23 @@ describe("the position of other errors", () => {
     expect(format(place(11), "Failed", text)).toEqual(["x", "^"]);
     // The range in the message still counts as inside the long place.
     expect(format(place(20), "At (15:1-15:2)", text)).toEqual(["x", "^"]);
+  });
+
+  it.each([
+    ["https://example.com/p.mdx", "p.mdx"],
+    ["https://example.com/guides/note.mdx", "/guides/note.mdx"],
+    ["file:///Users/ada/blog/p.mdx", "/Users/ada/blog/p.mdx"],
+    ["https://example.com/my%20note.mdx?v=2", "my note.mdx?v=2"],
+    ["https://example.com/100%.mdx", "100%.mdx"],
+    ["https://example.com/", "https://example.com/"],
+    ["note", "note"],
+    ["@scope/note.mdx", "@scope/note.mdx"],
+    ["cms:note", "cms:note"],
+  ])("shortens the source key %s to %s", (sourceKey, name) => {
+    const { message } = createFormattedMDXError("Failed", source, { sourceKey });
+    expect(message.split("\n")[0]).toBe(
+      `[next-mdx-remote-client] error compiling MDX in ${name}:`,
+    );
   });
 
   it.each(["text", 42, null, undefined])("accepts %s as the thrown value", (value) => {

@@ -7,6 +7,7 @@ import { compile as compileMDX, type CompileOptions as CompileMDXOptions } from 
 import type { VFile } from "vfile";
 import remarkMdxRemoveEsm from "remark-mdx-remove-esm";
 
+import { getDocumentInfo } from "./prepare.js";
 import { openDocumentScope } from "./source-context.js";
 import type { CompileOptions, CompileResult } from "./types.js";
 import { createFormattedMDXError } from "./util.js";
@@ -65,6 +66,6 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
       compiledSource,
     };
   } catch (error: unknown) {
-    throw createFormattedMDXError(error, String(vfile));
+    throw createFormattedMDXError(error, String(vfile), getDocumentInfo(vfile));
   }
 }

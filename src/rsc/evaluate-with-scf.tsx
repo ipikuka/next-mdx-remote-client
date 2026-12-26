@@ -136,7 +136,7 @@ async function evaluateDocument<
     debug,
   } = options;
 
-  const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
+  const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter, sourceKey);
   registerSourceContext(vfile, frontmatter, scope);
   if (!isRoot && sourceKey !== undefined) registerSourceId(vfile, sourceKey);
 

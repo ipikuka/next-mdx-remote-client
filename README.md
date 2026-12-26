@@ -542,7 +542,24 @@ Expected a closing tag for `<Toc>` (3:1-3:16)
   5 | ## H
 ```
 
-A plugin can mark a node in the same way with `file.fail("...", node)`. If the error is in an imported document from `sources`, the lines are those of that document. With `parseFrontmatter: true`, the lines are counted without the frontmatter.
+A plugin can mark a node in the same way with `file.fail("...", node)`.
+
+The message also helps you find the right file and line:
+
+```
+[next-mdx-remote-client] error compiling MDX in p.mdx:
+Expected a closing tag for `<Toc>` (4:1-4:16)
+
+  2 | text
+  3 |
+> 4 | <Toc toc={toc}>
+    | ^^^^^^^^^^^^^^^
+
+Line numbers do not count the frontmatter: this is line 9 of the file.
+```
+
+- **`in p.mdx`** means that the error is in an imported document from `sources`. For a URL key, the message shows only the path: `p.mdx` for `https://example.com/p.mdx`, and `/guides/note.mdx` for a document in a folder. An error in the article itself has no name.
+- **The last line** appears with `parseFrontmatter: true`, if the document has a frontmatter. NMRC removes the frontmatter before the compilation, so MDX starts to count after it.
 
 ### Find the plugin that throws
 

@@ -513,6 +513,8 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
           > 1 | This is very bad syntax <GITHUB_USER>
               |                         ^^^^^^^^^^^^^
 
+          Line numbers do not count the frontmatter: this is line 4 of the file.
+
           More information: https://mdxjs.com/docs/troubleshooting-mdx]
         `);
       }
@@ -524,6 +526,8 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
 
         > 1 | This is very bad syntax <GITHUB_USER>
             |                         ^^^^^^^^^^^^^
+
+        Line numbers do not count the frontmatter: this is line 4 of the file.
 
         More information: https://mdxjs.com/docs/troubleshooting-mdx]
       `);
@@ -553,6 +557,8 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
 
         &gt; 1 | This is very bad syntax &lt;GITHUB_USER&gt;
             |                         ^^^^^^^^^^^^^
+
+        Line numbers do not count the frontmatter: this is line 4 of the file.
 
         More information: https://mdxjs.com/docs/troubleshooting-mdx</div>"
       `);

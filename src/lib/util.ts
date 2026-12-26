@@ -9,6 +9,8 @@
 
 import { codeFrameColumns } from "@babel/code-frame";
 
+import type { DocumentInfo } from "./prepare.js";
+
 export type SourceLocation = Parameters<typeof codeFrameColumns>[1];
 
 type Point = { line: number; column: number };
@@ -106,24 +108,51 @@ function getErrorMessage(error: unknown): string {
   return isObject(error) && "message" in error ? String(error.message) : String(error);
 }
 
+/** Shortens a key of `sources`: `p.mdx`, or `/guides/p.mdx` for a document in a folder. */
+function displayName(sourceKey: string): string {
+  if (!URL.canParse(sourceKey)) return sourceKey;
+
+  // The origin is often made up, such as `https://example.com`.
+  const { pathname, search } = new URL(sourceKey);
+  if (!/^\/./.test(pathname)) return sourceKey;
+
+  const path = pathname.lastIndexOf("/") === 0 ? pathname.slice(1) : pathname;
+  try {
+    return decodeURIComponent(path) + search;
+  } catch {
+    return path + search;
+  }
+}
+
 /**
  * prints a nicely formatted error message from an error caught during MDX compilation.
  *
  * @param error Value caught from the mdx compiler; a plugin can throw anything, also a string
  * @param source Raw MDX string
+ * @param document Names the document, and counts the lines that the source does not contain
  * @returns Error, with the caught value as its `cause`
  */
-export function createFormattedMDXError(error: unknown, source: string): Error {
+export function createFormattedMDXError(
+  error: unknown,
+  source: string,
+  { sourceKey, frontmatterLines = 0 }: Partial<DocumentInfo> = {},
+): Error {
   const message = getErrorMessage(error);
 
   // The same line ends as in the code frame.
   const range = findRange(error, message, source.split(/\r\n|[\n\r\u2028\u2029]/));
   const codeFrames = range ? createCodeFrame(source, range) : "";
 
+  const name = sourceKey === undefined ? "" : ` in ${displayName(sourceKey)}`;
+  const note =
+    range && frontmatterLines
+      ? `\nLine numbers do not count the frontmatter: this is line ${range.start.line + frontmatterLines} of the file.\n`
+      : "";
+
   const formattedError = new Error(
-    `[next-mdx-remote-client] error compiling MDX:
+    `[next-mdx-remote-client] error compiling MDX${name}:
 ${message}
-${codeFrames ? "\n" + codeFrames + "\n" : ""}
+${codeFrames ? "\n" + codeFrames + "\n" : ""}${note}
 More information: https://mdxjs.com/docs/troubleshooting-mdx`,
     { cause: error },
   );

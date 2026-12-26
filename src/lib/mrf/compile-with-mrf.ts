@@ -13,6 +13,7 @@ import {
 } from "./plugins/recma-module-provenance.js";
 import { recmaModuleResolution } from "./plugins/recma-module-resolution.js";
 import { rehypeModuleProvenance, type Provenance } from "./plugins/rehype-module-provenance.js";
+import { getDocumentInfo } from "../prepare.js";
 import { openDocumentScope } from "../source-context.js";
 import type { CompileOptions, CompileResult } from "../types.js";
 import { createFormattedMDXError } from "../util.js";
@@ -103,6 +104,6 @@ export async function compile(
       staticDependencies: [...state.staticDependencies],
     };
   } catch (error: unknown) {
-    throw createFormattedMDXError(error, String(vfile));
+    throw createFormattedMDXError(error, String(vfile), getDocumentInfo(vfile));
   }
 }
