@@ -2066,7 +2066,19 @@ const { content } = await evaluate({
 });
 ```
 
-With `title: Getting Started` in the frontmatter, `## {frontmatter.title}` gets the ID `getting-started`, and `## What is new in {version}` gets `what-is-new-in-240`. In imported documents, each heading gets the values of its own document, and with SICF, of its own use. With CAST, wrap a table of contents over the article and its imported documents with `operateOnlyInComposedAst`, for example `operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext))`.
+With `title: Getting Started` in the frontmatter, `## {frontmatter.title}` gets the ID `getting-started`, and `## What is new in {version}` gets `what-is-new-in-240`. In imported documents, each heading gets the values of its own document, and with SICF, of its own use. Names that a document declares with `export const` work too, from version 1.1.0 of `unified-mdx-expression-values`.
+
+With CAST, wrap a table of contents over the article and its imported documents with `operateOnlyInComposedAst`, and pass [`getSourceDeclarations`](#getsourcedeclarations):
+
+```tsx
+operateOnlyInComposedAst(
+  withExpressionValues(rehypeFlexibleToc, getSourceContext, {
+    getDeclarations: getSourceDeclarations,
+  }),
+);
+```
+
+Without `getDeclarations`, the table of contents misses the value of an `export const`, or shows the value of the same name in `scope`. An ordinary plugin, such as the slug plugin above, does not need it, because it finds the `export const` in the tree.
 
 To write such a plugin yourself, note that `getSourceContext(file)` returns the values of the document being compiled, for nodes that the plugin created and has not added to the tree yet.
 

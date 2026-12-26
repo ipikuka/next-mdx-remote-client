@@ -512,14 +512,22 @@ npm install unified-mdx-expression-values
 Then wrap **both** plugins with `withExpressionValues`. `getSourceContext` gives them the frontmatter and the scope of each document:
 
 ```ts
-import { getSourceContext, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import {
+  getSourceContext,
+  getSourceDeclarations,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
 import rehypeFlexibleSlug from "rehype-flexible-slug";
 import rehypeFlexibleToc from "rehype-flexible-toc";
 import { withExpressionValues } from "unified-mdx-expression-values";
 
 const rehypePlugins = [
   withExpressionValues(rehypeFlexibleSlug, getSourceContext),
-  operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext)),
+  operateOnlyInComposedAst(
+    withExpressionValues(rehypeFlexibleToc, getSourceContext, {
+      getDeclarations: getSourceDeclarations,
+    }),
+  ),
 ];
 ```
 
@@ -528,7 +536,17 @@ const rehypePlugins = [
 | Without `withExpressionValues` | empty | no link |
 | With `withExpressionValues` | `getting-started` | Getting started |
 
-This also works for values from `scope`, such as `## Version {version}`. In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
+This also works for values from `scope`, such as `## Version {version}`, and for values that a document declares itself:
+
+```mdx
+export const name = "Ada"
+
+## Hello {name}
+```
+
+The last one is the reason for `getDeclarations`. The table of contents plugin works on the article and its imported documents together, and that tree does not contain their `import` and `export` lines. `getSourceDeclarations` gives the plugin the lines of the document that a heading comes from. Without it, the link text is only "Hello". The slug plugin does not need it, because it works on each document separately, with its `export` lines. This needs `unified-mdx-expression-values` 1.1.0 or later.
+
+In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
 
 You do not need `sources` for this. The same list works for an article without imported documents.
 

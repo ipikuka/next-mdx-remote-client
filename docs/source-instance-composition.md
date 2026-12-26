@@ -244,16 +244,26 @@ In the `app` router, pass the same options to `evaluate`, import everything from
 A heading such as `## {frontmatter.title}` gets an incomplete ID, such as `note-`, and an empty link in the table of contents. The [source composition guide](source-composition.md#a-heading-that-contains-a-value) explains why. The solution is the same here. Keep `slugOptions` for the names:
 
 ```ts
-import { getSourceContext, operateOnlyInComposedAst } from "next-mdx-remote-client/rsc";
+import {
+  getSourceContext,
+  getSourceDeclarations,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
 import { withExpressionValues } from "unified-mdx-expression-values";
 
 const rehypePlugins = [
   [withExpressionValues(rehypeFlexibleSlug, getSourceContext), slugOptions],
-  operateOnlyInComposedAst(withExpressionValues(rehypeFlexibleToc, getSourceContext)),
+  operateOnlyInComposedAst(
+    withExpressionValues(rehypeFlexibleToc, getSourceContext, {
+      getDeclarations: getSourceDeclarations,
+    }),
+  ),
 ];
 ```
 
 If the title in `note.mdx` is "Usage", the two headings get the IDs `note-usage` and `note-1-usage`, and both links have the text "Usage".
+
+Only the table of contents needs `getDeclarations`, for headings that use an `export const`. The [source composition guide](source-composition.md#a-heading-that-contains-a-value) explains this too.
 
 ### If you use `rehype-raw`
 
