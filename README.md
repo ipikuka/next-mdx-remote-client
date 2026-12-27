@@ -860,6 +860,13 @@ const options: EvaluateOptions = {
 };
 ```
 
+Documents imported from `sources` get the `scope` too. If an imported document declares the same name itself, for example with `export const title`, it uses its own value, and the other documents still get the one in `scope`. If the article itself declares a name that is in `scope`, you get an error:
+
+```
+Identifier 'title' has already been declared
+"title" is also in "scope". Rename one of them.
+```
+
 This restriction applies only to top-level scope keys. Nested object properties can have arbitrary names and can be accessed using bracket notation.
 
 > [!TIP]
@@ -2217,7 +2224,7 @@ Why not read these statements from the tree? In an ordinary plugin you can. But 
 
 Keep in mind:
 
-- Look at the declarations before `getSourceContext`. If `scope` has the same name, the name declared in an imported document wins in the `pages` router. In the `app` router, and for the article itself in both routers, using the same name in both places is a JavaScript error: `Identifier 'name' has already been declared`.
+- Look at the declarations before `getSourceContext`. If `scope` has the same name, the name declared in an imported document wins. In the article itself, using the same name in both places is a JavaScript error: `Identifier 'name' has already been declared`.
 - It returns the code, not the values. `export const name = getName()` has no value before the MDX runs.
 - One item can contain several statements, if there is no blank line between them.
 - A document without statements gives an empty list. A node that does not come from a document, for example one that a composed plugin created, gives `undefined`.

@@ -689,7 +689,7 @@ export { Precompiled };
 
 describe("scope collisions and cache isolation", () => {
   it.each(["standard", "raw", "raw with injected scope"])(
-    "preserves JavaScript binding errors and standard aliasing (%s)",
+    "keeps JavaScript binding errors in the article and lets an imported document shadow the scope (%s)",
     async (mode) => {
       function props(source: string): Parameters<typeof evaluate>[0] {
         const scope = { basename: "Article format" };
@@ -724,6 +724,12 @@ describe("scope collisions and cache isolation", () => {
         'export const basename = "Local";\n\n# Title',
       ]) {
         const result = await evaluate(props(body));
+        if (mode !== "standard") {
+          expect(result.error).toBeUndefined();
+          expect(renderToStaticMarkup(result.content)).toBe("<h1>Title</h1>");
+          continue;
+        }
+
         expect(result.error).toBeInstanceOf(SyntaxError);
         expect(result.error?.message).toMatch(
           /Identifier 'basename' has already been declared/,

@@ -14,7 +14,7 @@ import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-regis
 import { prepare } from "../lib/prepare.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
-import { assertRuntimeScope } from "../lib/run.js";
+import { assertRuntimeScope, nestDocument } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 import {
   assertInstanceScope,
@@ -272,7 +272,7 @@ export async function evaluateWithSourceInstanceComposition<
       }
 
       return runWithSourceInstances(
-        String(compiledSource),
+        isRoot ? String(compiledSource) : nestDocument(String(compiledSource)),
         {
           modules,
           scope: localScope,

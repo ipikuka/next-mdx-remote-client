@@ -11,7 +11,7 @@ import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallba
 import { prepare } from "../lib/prepare.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
-import { assertRuntimeScope, runSync, runAsync } from "../lib/run.js";
+import { assertRuntimeScope, runSync, runAsync, nestDocument } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
 
 import type { Composition } from "../lib/cast/cast-with-scf.js";
@@ -167,7 +167,7 @@ async function evaluateDocument<
     if (vfileDataIntoScope)
       passVfileDataIntoScope(compiledSource.data, vfileDataIntoScope, scope);
 
-    const code = String(compiledSource);
+    const code = isRoot ? String(compiledSource) : nestDocument(String(compiledSource));
     if (staticDependencies.length > 0) assertRuntimeScope(scope);
 
     const { modules } = await prepareDependencies(

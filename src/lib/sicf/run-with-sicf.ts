@@ -9,7 +9,12 @@ import { createModuleResolution, type Modules } from "../mrf/module-registry.js"
 import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
 import { explainNativeImportError } from "../mrf/native-import-error.js";
 import type { NativeImportLog } from "../mrf/native-import-log.js";
-import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
+import {
+  assertRuntimeScope,
+  constructDocument,
+  prepareConstruction,
+  toRunResult,
+} from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 import { instanceError } from "./plan-instances.js";
 
@@ -75,12 +80,10 @@ export async function runWithSourceInstances(
     },
   });
 
-  const execute = getConstructedFunction(
-    disableImports ? "sync" : "async",
-    keys,
-    code,
+  const execute = constructDocument(disableImports ? "sync" : "async", keys, code, {
+    scope: options.scope,
     disableRuntimeCache,
-  );
+  });
   const mod = disableImports
     ? (execute(...values) as MDXModule)
     : await (execute(...values) as Promise<MDXModule>);

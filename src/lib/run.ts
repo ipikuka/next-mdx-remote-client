@@ -106,6 +106,42 @@ export function prepareConstruction(options: RunOptions): {
 }
 
 /**
+ * Nests the code of an imported document, so that the names it declares shadow the scope
+ * instead of clashing with it, as in `serialize`. An arrow function keeps `arguments`.
+ */
+export function nestDocument(compiledSource: string): string {
+  return `return (async () => {${compiledSource}\n})();`;
+}
+
+/** Adds the reason to the error for a name that is both in "scope" and declared in the MDX. */
+export function explainScopeClash(error: unknown, scope: object): unknown {
+  if (!(error instanceof SyntaxError) || !/declar/.test(error.message)) return error;
+
+  // Chrome and Safari put the name in quotes, Firefox writes it at the end.
+  const name = /'(.+)'|(\S+)$/.exec(error.message)?.slice(1).find(Boolean);
+  if (name === undefined || !Object.hasOwn(scope, name)) return error;
+
+  return new SyntaxError(
+    `${error.message}\n${JSON.stringify(name)} is also in "scope". Rename one of them.`,
+    { cause: error },
+  );
+}
+
+/** Constructs the function of a document, whose parameters are the names of its scope. */
+export function constructDocument(
+  mode: Parameters<typeof getConstructedFunction>[0],
+  keys: string[],
+  compiledSource: string,
+  { scope, disableRuntimeCache }: Pick<RunOptions, "scope" | "disableRuntimeCache">,
+): ReturnType<typeof getConstructedFunction> {
+  try {
+    return getConstructedFunction(mode, keys, compiledSource, disableRuntimeCache);
+  } catch (error) {
+    throw explainScopeClash(error, scope);
+  }
+}
+
+/**
  * Keeps `mod.default` readable but not enumerable, so spreading, listing, comparing or
  * serializing `mod` sees only the named exports, as in version 3.0.0.
  */
@@ -120,12 +156,7 @@ export function toRunResult(mod: MDXModule): RunResult {
 export function runSync(compiledSource: string, options: RunOptions): RunResult {
   const { keys, values } = prepareConstruction(options);
 
-  const hydrateFn = getConstructedFunction(
-    "sync",
-    keys,
-    compiledSource,
-    options.disableRuntimeCache,
-  );
+  const hydrateFn = constructDocument("sync", keys, compiledSource, options);
 
   const mod = hydrateFn(...values) as MDXModule;
   return toRunResult(mod);
@@ -140,12 +171,7 @@ export async function runAsync(
 ): Promise<RunResult> {
   const { keys, values } = prepareConstruction(options);
 
-  const hydrateFn = getConstructedFunction(
-    "async",
-    keys,
-    compiledSource,
-    options.disableRuntimeCache,
-  );
+  const hydrateFn = constructDocument("async", keys, compiledSource, options);
 
   const mod = await (hydrateFn(...values) as Promise<MDXModule>);
   return toRunResult(mod);
