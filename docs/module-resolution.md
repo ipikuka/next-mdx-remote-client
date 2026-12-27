@@ -599,7 +599,8 @@ const options = {
 
 `baseUrl` must be the real address of the document, see [native imports of your own files](#native-imports-of-your-own-files).
 
-- The plugin also works for npm packages.
+- The plugin also works for npm packages, such as `react-icons`.
+- Use the plugin in every document that imports the same module. Node.js loads a module only once, so the document that imports it first decides which React it gets. If that document does not use the plugin, hooks in the module also fail in the others.
 - `useState` and `useEffect` still do not work, because the page is a Server Component. Add `"use client"` to such a component and register it.
 - The plugin changes how Node.js loads the modules that MDX imports. If you do not want this, [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) passes React to the component as a prop instead, and the component must read it from there.
 
@@ -654,6 +655,8 @@ const baseUrl = pathToFileURL(join(process.cwd(), "content/articles/article-1.md
 ```
 
 Do not use `import.meta.url` for this. With Webpack, it can contain the address of the computer that built the application.
+
+If you change such a file while `next dev` runs, restart the server to see the change. Node.js keeps the module that it has loaded, and a page reload does not load it again. This does not apply to modules that you register, because the bundler reloads those.
 
 ## Reusable MDX documents
 
