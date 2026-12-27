@@ -10,6 +10,7 @@ import type { VFile } from "vfile";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import {
@@ -208,6 +209,8 @@ export async function serializeWithSourceInstanceComposition<
     const child = prepare(raw, parseFrontmatter, sourceId);
     // Raw sources run with the scope supplied to the root at execution.
     registerSourceContext(child.vfile, child.frontmatter, scope);
+    // A document that is imported but not placed has no instance to take the ID from.
+    registerSourceId(child.vfile, sourceId);
 
     const document = await compileDocument(
       child.vfile,

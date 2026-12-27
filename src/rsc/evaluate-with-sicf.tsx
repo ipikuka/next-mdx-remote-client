@@ -12,6 +12,7 @@ import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { createNativeImportLog } from "../lib/mrf/native-import-log.js";
 import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
@@ -184,6 +185,8 @@ export async function evaluateWithSourceInstanceComposition<
 
       compilations++;
       const child = prepare(raw, parseFrontmatter, sourceId);
+      // A document that is imported but not placed has no instance to take the ID from.
+      registerSourceId(child.vfile, sourceId);
       return prepareDocument(
         child.vfile,
         child.frontmatter,

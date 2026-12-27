@@ -2070,7 +2070,7 @@ For example, the article imports `note.mdx` and uses `<Note />` twice. `note.mdx
 
 ### `getSourceId`
 
-It returns the `sources` key of the document that a node comes from. Nodes of the article itself have no key. A plugin can use it to treat the article and each imported document differently, for example to give the headings of each document a prefix:
+It returns the `sources` key of the document that a node comes from. Nodes of the article itself have no key, so `getSourceId(file) === undefined` tells a plugin that it runs on the article. A plugin can use it to treat the article and each imported document differently, for example to give the headings of each document a prefix:
 
 ```tsx
 import { getSourceId } from "next-mdx-remote-client/rsc";
@@ -2092,7 +2092,7 @@ It returns the name of the use of a document that a node belongs to, in SICF: a 
 
 ### `getSourceInstance`
 
-It returns the use of a document that a node belongs to, in SICF: `{ sourceId, instanceId, parent? }`. `instanceId` is the value of `getSourceInstanceId`, and `parent` is the instance of the enclosing use, for example to build a prefix from the whole chain. A VFile tells which use is being compiled.
+It returns the use of a document that a node belongs to, in SICF: `{ sourceId, instanceId, parent? }`. `instanceId` is the value of `getSourceInstanceId`, and `parent` is the instance of the enclosing use, for example to build a prefix from the whole chain. A document that is imported but not placed as an element, such as `components={{ Avatar }}`, has a source ID and no instance. A VFile tells which use is being compiled.
 
 ### `getSourceContext`
 
