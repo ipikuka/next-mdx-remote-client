@@ -176,6 +176,24 @@ export type VfileDataIntoScope =
   | Array<string | { name: string; as: string }>; // more than one field
 
 /**
+ * Copies the scope of the caller, so that the values of "vfileDataIntoScope" are not written
+ * into an object that other calls may share. Getters and setters are kept, not read, and
+ * the properties of a frozen scope become writable.
+ */
+export function copyScope<TScope extends Record<string, unknown>>(
+  scope: TScope | undefined,
+): TScope {
+  const descriptors = Object.getOwnPropertyDescriptors(scope ?? {});
+
+  for (const descriptor of Object.values<PropertyDescriptor>(descriptors)) {
+    descriptor.configurable = true;
+    if ("value" in descriptor) descriptor.writable = true;
+  }
+
+  return Object.defineProperties({}, descriptors) as TScope;
+}
+
+/**
  * copies some fields of vfile.data into scope by mutating the scope
  * pay attention that it provides reference copy for objects (including arrays)
  *

@@ -134,8 +134,8 @@ export type EvaluateResult<
    */
   frontmatter: TFrontmatter;
   /**
-   * The scope can be mutated during the compile process, and you may want to get it back.
-   *
+   * A copy of the given scope, with the values of "vfileDataIntoScope".
+   * The given object itself is not changed.
    */
   scope: TScope;
   /**

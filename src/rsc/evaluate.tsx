@@ -7,7 +7,7 @@ import { compile } from "../lib/compile.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { runSync, runAsync } from "../lib/run.js";
-import { passVfileDataIntoScope } from "../lib/util.js";
+import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
 
 import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { assertSourcesCompilation } from "../lib/sources-compilation.js";
@@ -28,6 +28,8 @@ export async function evaluate<
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
   const { modules, sources, sourcesCompilation, disableNativeImportFallback } = options;
+  const scope = copyScope(options.scope);
+  options = { ...options, scope };
 
   try {
     assertSourcesCompilation(sourcesCompilation, sources);
@@ -65,7 +67,7 @@ export async function evaluate<
       content: <div className="mdx-empty" />,
       mod: {},
       frontmatter,
-      scope: options.scope ?? ({} as TScope),
+      scope,
       error: error as Error,
     };
   }
@@ -105,7 +107,6 @@ export async function evaluate<
     disableExports,
     disableImports,
     disableRuntimeCache,
-    scope = {} as TScope,
     parseFrontmatter,
     vfileDataIntoScope,
     debug,

@@ -214,7 +214,7 @@ describe("raw MDX composition", () => {
     { first: "Introduction", second: "Disclaimer", injectScope: true },
     { first: "Disclaimer", second: "Introduction", injectScope: true },
   ])(
-    "captures the final root scope before registry access ($first first, injectScope=$injectScope)",
+    "keeps the scope of the call when a registry getter changes the given object ($first first, injectScope=$injectScope)",
     async ({ first, second, injectScope }) => {
       const scope = { author: "Caller author" };
       const lookups: string[] = [];
@@ -256,8 +256,9 @@ export const rootAuthor = author;`;
       expect(lookups).toEqual([first, second]);
       expect(result.mod.firstAuthor).toBe(expectedAuthor);
       expect(result.mod.secondAuthor).toBe(expectedAuthor);
-      expect(result.mod.rootAuthor).toBe(`${second} getter`);
-      expect(result.scope).toBe(scope);
+      expect(result.mod.rootAuthor).toBe(expectedAuthor);
+      expect(scope.author).toBe(`${second} getter`);
+      expect(result.scope).toEqual({ author: expectedAuthor });
     },
   );
 
@@ -288,7 +289,7 @@ export const rootAuthor = author;`;
     expect(reads).toBe(1);
     expect(result.mod.readsSeen).toBe(1);
     expect(result.mod.contents).toBe(toc);
-    expect(result.scope).toBe(scope);
+    expect(result.scope).not.toBe(scope);
     expect(result.scope.toc).toBe(toc);
   });
 
@@ -388,7 +389,7 @@ export const contents = toc;
           : [source, disclaimer, note, introduction],
       );
       expect(firstScope.author).toBe("Alice");
-      expect(firstScope).toHaveProperty("toc", toc);
+      expect(firstScope).not.toHaveProperty("toc");
       expect(sources[noteUrl]).toBe(note);
 
       // The same public evaluator exposes both prepared branches for identity checks.
@@ -491,7 +492,7 @@ ${childDetails}
       },
     });
     expect(result.frontmatter).toEqual({ title: "Root" });
-    expect(result.scope).toBe(scope);
+    expect(scope).toEqual({ author: "Alice", label: "caller" });
     expect(result.mod.root).toEqual([
       "Root",
       "root plugin",
@@ -517,7 +518,7 @@ ${childDetails}
       "undefined",
       disclaimerUrl,
     ]);
-    expect(scope).toEqual({
+    expect(result.scope).toEqual({
       author: "Alice",
       label: "root plugin",
       rootPluginValue: "document metadata",

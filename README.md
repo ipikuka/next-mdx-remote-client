@@ -55,7 +55,7 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | **get exports** from MDX via **`mod`** object | ❌ | ✅ |
 | **disable imports and exports** | ✅ | ✅ |
 | **error handling**, with an `onError` component to show instead of broken MDX | ❌ | ✅ |
-| get **frontmatter** and **mutated scope** in `app` router | ❌ | ✅ |
+| get **frontmatter** and the **resulting scope** in `app` router | ❌ | ✅ |
 | support **passing `vfile.data` into `scope`** | ❌ | ✅ |
 | **utility for getting frontmatter** without compiling | ❌ | ✅ |
 | **disable parent `MDXProvider` contexts** | ❌ | ✅ |
@@ -186,7 +186,7 @@ import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
 > If you need to get the **exports** from MDX --> use **`evaluate`**\
 > If you don't need --> use **`MDXRemote`**\
 > \
-> If you need to get the **frontmatter** and the **mutated scope** --> use **`evaluate`**\
+> If you need to get the **frontmatter** and the **resulting scope** --> use **`evaluate`**\
 > If you don't need --> use **`MDXRemote`**
 
 Let's give some examples how to use **`next-mdx-remote-client`** in "app" router first, then explain the exposed function and component.
@@ -501,7 +501,7 @@ export default async function MDXComponent({ source }: {source?: string}) {
    *
    * "mod" object is for exported information from MDX
    * "frontmatter" is available even if a MDX syntax error occurs
-   * "scope" is for mutated scope if the `vfileDataIntoScope` option is used
+   * "scope" is a copy of the given scope, with the values of the `vfileDataIntoScope` option
    */
 
   return (
@@ -857,7 +857,7 @@ my name is {name}
 
 #### `vfileDataIntoScope`
 
-It is an **union** type option. It is for passing some fields of `vfile.data` into the `scope` by mutating the `scope`.
+It is an **union** type option. It is for passing some fields of `vfile.data` into the `scope`. The `scope` object that you pass is not changed, so several calls can share it. Read the values from the `scope` in the result.
 
 > [!IMPORTANT]
 > Objects and arrays are passed by reference, not cloned in `vfileDataIntoScope`. If a target key already exists in `scope`, the corresponding value from `vfile.data` overrides it.

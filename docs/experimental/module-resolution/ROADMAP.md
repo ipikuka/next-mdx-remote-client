@@ -139,6 +139,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR45    | The file name and the line of the file in compile errors, see CURRENT-SPEC     | Complete; published in beta.17               |
 | MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC   | Complete; not published                      |
 | MR47    | `getSourceId` for documents that SICF does not place, see CURRENT-SPEC         | Complete; not published                      |
+| MR48    | Copy `scope` instead of writing into the object of the caller                  | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

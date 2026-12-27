@@ -316,7 +316,9 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
       scope,
     },
   });
-  expect(afterPreparation.error?.message).toContain("Scope conflicts");
+  // The call works on a copy, so a later change of the given scope cannot cause a conflict.
+  expect(afterPreparation.error).toBeUndefined();
+  expect(scope).toHaveProperty("runMdxOptions", "collision");
   expect(lateLookup).toHaveBeenCalledOnce();
 });
 

@@ -1293,7 +1293,7 @@ describe("composition metadata and evaluation lifecycle", () => {
       "registry getter",
       "composed toc",
     ]);
-    expect(result.scope).toBe(scope);
+    expect(result.scope).not.toBe(scope);
     expect(result.mod.data).toEqual([
       ["ordinary alias value", ordinaryValue, "Child", childId],
       "composed toc",

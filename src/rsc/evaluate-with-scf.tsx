@@ -89,7 +89,7 @@ export async function evaluateWithSourceComposition<
       content: <div className="mdx-empty" />,
       mod: {},
       frontmatter,
-      scope: options.scope ?? ({} as TScope),
+      scope: options.scope as TScope,
       error: error as Error,
     };
   }

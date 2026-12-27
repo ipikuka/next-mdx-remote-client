@@ -5,7 +5,7 @@
 
 import type { CompileMdxOptions } from "../lib/types.js";
 import { toSerializableError } from "../lib/serialize-error.js";
-import { passVfileDataIntoScope } from "../lib/util.js";
+import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/compile.js";
@@ -49,6 +49,8 @@ export async function serialize<
   options = {},
 }: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
   const { sources, sourcesCompilation } = options;
+  const scope = copyScope(options.scope);
+  options = { ...options, scope };
 
   try {
     assertSourcesCompilation(sourcesCompilation, sources);
@@ -75,7 +77,7 @@ export async function serialize<
     return {
       error: toSerializableError(error),
       frontmatter,
-      scope: options.scope ?? ({} as TScope),
+      scope,
     };
   }
 
@@ -103,7 +105,6 @@ export async function serialize<
     disableExports,
     disableImports,
     parseFrontmatter,
-    scope = {} as TScope,
     vfileDataIntoScope,
   } = options;
 

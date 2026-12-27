@@ -136,6 +136,7 @@ The contract also records the maintainer's policy for all opt-in features: devel
 
 `getSourceContext(target: Node | VFile): Readonly<Record<string, unknown>> | undefined` gives a remark or rehype plugin the values that the MDX expressions of a document see at run time, without reading `file.data.matter`. It is exported from `/rsc` and `/serialize`, like `getSourceId` and `getSourceInstance`. `/csr` does not compile, so it has no export.
 
+- `evaluate` and `serialize` copy `options.scope` once at the start (MR48): `vfileDataIntoScope` writes into the copy, and `result.scope` is the copy. The object of the caller never changes, and later changes to it have no effect on the call. Values are passed by reference; getters and setters are kept.
 - The result is `{ frontmatter, ...scope }`, in the same order as the runtime bindings in `src/lib/run.ts`: a `frontmatter` key in `scope` wins, as it does at run time.
 - `frontmatter` is the document's own frontmatter, or `{}` without `parseFrontmatter`. `scope` is the scope NMRC passes to that document: `options.scope` for the root, and for raw sources the inherited scope they actually receive, including values from `vfileDataIntoScope`.
 - Always available, with no option. It works in plain `evaluate` and `serialize` and with MRF, SCF and SICF. Each SCF source and each SICF occurrence gets its own result.
