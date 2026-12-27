@@ -109,7 +109,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 /** Shortens a key of `sources`: `p.mdx`, or `/guides/p.mdx` for a document in a folder. */
-function displayName(sourceKey: string): string {
+export function displayName(sourceKey: string): string {
   if (!URL.canParse(sourceKey)) return sourceKey;
 
   // The origin is often made up, such as `https://example.com`.

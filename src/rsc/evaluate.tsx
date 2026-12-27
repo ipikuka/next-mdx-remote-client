@@ -4,7 +4,7 @@
  */
 
 import { compile } from "../lib/compile.js";
-import { prepare } from "../lib/prepare.js";
+import { FrontmatterError, prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { runSync, runAsync } from "../lib/run.js";
 import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
@@ -20,6 +20,25 @@ import type { EvaluateProps, EvaluateResult } from "./types.js";
  *
  */
 export async function evaluate<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>(props: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
+  try {
+    return await evaluateSource<TFrontmatter, TScope>(props);
+  } catch (error) {
+    if (!(error instanceof FrontmatterError)) throw error;
+
+    return {
+      content: <div className="mdx-empty" />,
+      mod: {},
+      frontmatter: {} as TFrontmatter,
+      scope: copyScope(props.options?.scope),
+      error,
+    };
+  }
+}
+
+async function evaluateSource<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
 >({

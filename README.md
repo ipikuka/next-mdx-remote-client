@@ -561,6 +561,22 @@ Line numbers do not count the frontmatter: this is line 9 of the file.
 - **`in p.mdx`** means that the error is in an imported document from `sources`. For a URL key, the message shows only the path: `p.mdx` for `https://example.com/p.mdx`, and `/guides/note.mdx` for a document in a folder. An error in the article itself has no name.
 - **The last line** appears with `parseFrontmatter: true`, if the document has a frontmatter. NMRC removes the frontmatter before the compilation, so MDX starts to count after it.
 
+### Invalid frontmatter
+
+With `parseFrontmatter: true`, a mistake in the frontmatter is an `error` too, so `onError` works. For example, YAML needs quotes around a value that contains a colon and a space, as in `title: Release: 2.0`:
+
+```
+[next-mdx-remote-client] error parsing the frontmatter in p.mdx:
+Nested mappings are not allowed in compact mappings at line 1, column 8:
+
+title: Release: 2.0
+       ^
+
+Line numbers do not count the opening "---": this is line 2 of the file.
+```
+
+The `frontmatter` in the result is then an empty object. The function `getFrontmatter` has no `error` in its result, so it throws the YAML error.
+
 ### Find the plugin that throws
 
 If the MDX cannot be compiled, `error.message` tells what went wrong, and `error.cause` is the original error. If a remark, rehype or recma plugin threw it, its `stack` shows the file and the line:

@@ -6,7 +6,7 @@
 import type { CompileMdxOptions } from "../lib/types.js";
 import { toSerializableError } from "../lib/serialize-error.js";
 import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
-import { prepare } from "../lib/prepare.js";
+import { FrontmatterError, prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { compile } from "../lib/compile.js";
 import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
@@ -42,6 +42,23 @@ export {
  *
  */
 export async function serialize<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TScope extends Record<string, unknown> = Record<string, unknown>,
+>(props: SerializeProps<TScope>): Promise<SerializeResult<TFrontmatter, TScope>> {
+  try {
+    return await serializeSource<TFrontmatter, TScope>(props);
+  } catch (error) {
+    if (!(error instanceof FrontmatterError)) throw error;
+
+    return {
+      frontmatter: {} as TFrontmatter,
+      scope: copyScope(props.options?.scope),
+      error: toSerializableError(error),
+    };
+  }
+}
+
+async function serializeSource<
   TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
   TScope extends Record<string, unknown> = Record<string, unknown>,
 >({

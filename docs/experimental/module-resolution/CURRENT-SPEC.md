@@ -28,6 +28,8 @@ Code frame of a compile error (MR44): `error.position` comes first, if it is usa
 
 The file and its line (MR45): the first line of the message names an imported document, `error compiling MDX in p.mdx:`. For a URL key it shows the decoded path and the query without the origin, which is often made up; a document at the root has no leading slash, a document in a folder keeps the complete path. Other keys are shown as they are, and the root document has no name. If the frontmatter was stripped and the error has a usable position, the message ends with "Line numbers do not count the frontmatter: this is line N of the file.". Rejected alternative: replacing the frontmatter with spaces of the same length corrects all positions, but every plugin that reads `String(file)` would see the spaces. `node.position` therefore stays relative to the stripped source.
 
+Invalid frontmatter (MR49): `evaluate` and `serialize` return it as `error`, with an empty `frontmatter`, for the root and for imported documents, and `MDXRemote` passes it to `onError`. The message is `error parsing the frontmatter in p.mdx:`, with the same document names, then the YAML message and the line of the file; `error.cause` is the YAML error (in `serialize`, as far as it can be serialized). `getFrontmatter` still throws.
+
 ### RSC composed AST
 
 CAST is optional in SCF and SICF. The following SCF-specific contract is based on the [revised architecture contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md). The [MR18 final contract](MR18-FINAL-CONTRACT.md) and [MR18D plan](MR18D-IMPLEMENTATION-PLAN.md) remain historical analysis evidence.
