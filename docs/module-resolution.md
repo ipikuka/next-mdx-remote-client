@@ -522,6 +522,7 @@ A native import works only for what Node.js can load:
 | The MDX imports | Without registering it, in the `app` router |
 | --- | --- |
 | `date-fns`, an installed package | Works |
+| An installed package with React components | Works only if the components do not use hooks, see [below](#components-and-hooks) |
 | `node:path`, a part of Node.js | Works |
 | `./utils.mjs`, a JavaScript file | Works if `baseUrl` is the real address of the document, see [below](#native-imports-of-your-own-files) |
 | `./Button.tsx`, `@/components/Button`, `../assets/logo.png` | Fails: Node.js cannot load these. Register them. |
@@ -535,6 +536,54 @@ const options = { modules, disableNativeImportFallback: true };
 We recommend this for production, because a native import can work on your computer and fail after deployment. The next section explains why.
 
 `disableNativeImportFallback` needs `modules` or `sources`. Without them, setting it is an error: standard MDX would still load the imports natively.
+
+### Components and hooks
+
+**Register every component that uses a hook.** A native import cannot run it, and the page fails with an error like this:
+
+```
+TypeError: Cannot read properties of null (reading 'useId')
+```
+
+The reason is that the page then has two copies of React:
+
+- Next.js renders the page with its own copy of React.
+- Node.js loads your component, and the component imports `react` from `node_modules`.
+
+A hook works only in the copy that renders the page. A component without hooks renders correctly, so the error can look random.
+
+The error happens while the page renders, after `evaluate` has finished. So `evaluate` returns no `error`, `MDXRemote` does not use `onError`, and you see the error in `error.tsx`.
+
+**The solution is to register the component.** Your application then bundles it, with the same React as the page:
+
+```tsx
+import * as BadgeModule from "@/components/badge";
+
+const modules = { "@/components/badge": BadgeModule };
+```
+
+This is the same for your own components and for npm packages.
+
+To find a component that you forgot to register, set `disableNativeImportFallback: true`. `evaluate` then returns an error with its name: `Module "@/components/badge" is not registered`.
+
+If you cannot register the component, for example a `.mjs` file that is stored with your content, do not import `react` in it. Use the React of the page, which [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) passes as a prop:
+
+```js
+// content/badge.mjs
+export default function Badge({ runtimeProps: { React }, children }) {
+  return React.createElement("strong", { id: React.useId() }, children);
+}
+```
+
+```ts
+import recmaMdxImportReact from "recma-mdx-import-react";
+
+const options = {
+  mdxOptions: { baseUrl, recmaPlugins: [recmaMdxImportReact] },
+};
+```
+
+`baseUrl` must be the real address of the document, see [native imports of your own files](#native-imports-of-your-own-files).
 
 ### An empty registry
 
@@ -727,6 +776,7 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 | `Expected a preloaded namespace for "…"` | The value in `modules` must be a module (`import * as X`) or an object of exports (`{ format }`), not a string or a function. |
 | `A valid mdxOptions.baseUrl is required` | The MDX has a relative import. Set `baseUrl`; in the `pages` router, in `serialize`. |
 | `The "disableNativeImportFallback" option requires the "modules" or "sources" option.` | Supply `modules` or `sources`, or remove the option. |
+| `Cannot read properties of null (reading 'useId')`, or another hook | The component is not registered, so it uses a different copy of React. See [components and hooks](#components-and-hooks). |
 | A relative import looks in the wrong folder | `baseUrl` must be the address of the **MDX document**, not of the page that renders it. |
 | It works locally, but a package is missing in production | See [native imports in production](#native-imports-in-production). |
 | Components in the MDX lose their state in the `pages` router | Define `modules` outside the component. |
