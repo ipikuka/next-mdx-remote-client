@@ -522,7 +522,7 @@ A native import works only for what Node.js can load:
 | The MDX imports | Without registering it, in the `app` router |
 | --- | --- |
 | `date-fns`, an installed package | Works |
-| An installed package with React components | Works only if the components do not use hooks, see [below](#components-and-hooks) |
+| An installed package with React components | Works, but hooks need a plugin, see [below](#components-and-hooks) |
 | `node:path`, a part of Node.js | Works |
 | `./utils.mjs`, a JavaScript file | Works if `baseUrl` is the real address of the document, see [below](#native-imports-of-your-own-files) |
 | `./Button.tsx`, `@/components/Button`, `../assets/logo.png` | Fails: Node.js cannot load these. Register them. |
@@ -572,24 +572,36 @@ If you use native imports on purpose, set `debug: { nativeImports: true }` inste
 [next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it
 ```
 
-If you cannot register the component, for example a `.mjs` file that is stored with your content, do not import `react` in it. Use the React of the page, which [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) passes as a prop:
+If you cannot register the component, for example a `.mjs` file that is stored with your content, use the plugin [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react). It gives the component the React of the page. You write the component as usual:
 
 ```js
 // content/badge.mjs
-export default function Badge({ runtimeProps: { React }, children }) {
-  return React.createElement("strong", { id: React.useId() }, children);
+import { createElement, useId } from "react";
+
+export default function Badge({ children }) {
+  return createElement("strong", { id: useId() }, children);
 }
 ```
 
+```mdx
+import Badge from "./badge.mjs"
+
+<Badge>new</Badge>
+```
+
 ```ts
-import recmaMdxImportReact from "recma-mdx-import-react";
+import recmaMdxShareReact from "recma-mdx-share-react";
 
 const options = {
-  mdxOptions: { baseUrl, recmaPlugins: [recmaMdxImportReact] },
+  mdxOptions: { baseUrl, recmaPlugins: [recmaMdxShareReact] },
 };
 ```
 
 `baseUrl` must be the real address of the document, see [native imports of your own files](#native-imports-of-your-own-files).
+
+- The plugin also works for npm packages.
+- `useState` and `useEffect` still do not work, because the page is a Server Component. Add `"use client"` to such a component and register it.
+- The plugin changes how Node.js loads the modules that MDX imports. If you do not want this, [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) passes React to the component as a prop instead, and the component must read it from there.
 
 ### An empty registry
 
@@ -782,7 +794,7 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 | `Expected a preloaded namespace for "…"` | The value in `modules` must be a module (`import * as X`) or an object of exports (`{ format }`), not a string or a function. |
 | `A valid mdxOptions.baseUrl is required` | The MDX has a relative import. Set `baseUrl`; in the `pages` router, in `serialize`. |
 | `The "disableNativeImportFallback" option requires the "modules" or "sources" option.` | Supply `modules` or `sources`, or remove the option. |
-| `Cannot read properties of null (reading 'useId')`, or another hook | The component is not registered, so it uses a different copy of React. See [components and hooks](#components-and-hooks). |
+| `Cannot read properties of null (reading 'useId')`, or another hook | The component is not registered, so it uses a different copy of React. Register it, or use `recma-mdx-share-react`. See [components and hooks](#components-and-hooks). |
 | A relative import looks in the wrong folder | `baseUrl` must be the address of the **MDX document**, not of the page that renders it. |
 | It works locally, but a package is missing in production | See [native imports in production](#native-imports-in-production). |
 | Components in the MDX lose their state in the `pages` router | Define `modules` outside the component. |

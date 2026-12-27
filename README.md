@@ -62,7 +62,7 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | provide exports from `@mdx-js/react` and `mdx/types` | ❌ | ✅ |
 | **runtime cache** for running the same compiled MDX, can be turned off | ❌ | ✅ |
 | **no polyfills on `window`**, such as `requestIdleCallback` | ❌ | ✅ |
-| **share the app's `React` instance** with components imported in MDX, through [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
+| **share the app's `React` instance** with components imported in MDX, through [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react) or [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
 | **lazy execution**, so the compiled MDX does not run until lazy rendering starts | ❌ | ✅ |
 | **lazy rendering** in the browser | ✅ | ✅ |
 | **avoid re-running MDX** when the page re-renders | ✅ | ✅ |
@@ -135,7 +135,7 @@ You need the new features only if your MDX has `import` statements:
 You can use `modules` and `sources` together.
 
 > [!IMPORTANT]
-> In the `app` router, `import` statements in MDX can work even without `modules` if you set `mdxOptions.baseUrl`, but only for files that Node.js can load by itself, such as an installed npm package. Node.js cannot load your `.tsx` components, images or `@/` paths this way, and a component loaded this way cannot use hooks. Supply those in [`modules`](#module-resolution-feature-mrf), and other MDX documents in [`sources`](#source-composition-feature-scf).
+> In the `app` router, `import` statements in MDX can work even without `modules` if you set `mdxOptions.baseUrl`, but only for files that Node.js can load by itself, such as an installed npm package. Node.js cannot load your `.tsx` components, images or `@/` paths this way, and a component loaded this way cannot use hooks without [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react). Supply those in [`modules`](#module-resolution-feature-mrf), and other MDX documents in [`sources`](#source-composition-feature-scf).
 
 ## Security First
 
@@ -1997,7 +1997,7 @@ There is more than one way to give a component to MDX:
 | The MDX uses `<Button />` without an `import` | Use the `components` prop, as above |
 | The MDX imports your own `.tsx` or `.jsx` component | Register it in [`modules`](#module-resolution-feature-mrf) |
 | The MDX imports a component from an npm package | Register the package in [`modules`](#module-resolution-feature-mrf) |
-| The MDX imports a `.mjs` component that your application does not bundle (`app` router) | Set `mdxOptions.baseUrl` and leave it to Node.js. If it uses React, pass your application's React to it with [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) |
+| The MDX imports a `.mjs` component that your application does not bundle (`app` router) | Set `mdxOptions.baseUrl` and leave it to Node.js. Add the plugin [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react), so that the component can use hooks |
 
 Register a component with `import * as`. It covers the default export and the named exports together:
 
@@ -2018,7 +2018,7 @@ import Badge, { Pill } from "@/components/badge"
 A component that uses state or effects needs `"use client"` at the top of its file, as usual in the `app` router.
 
 > [!WARNING]
-> In the `app` router, a component that is not in `modules` is loaded by Node.js and gets a different copy of React. If it calls a hook, the page fails with `Cannot read properties of null (reading 'useId')`, or the name of another hook. Register the component to fix it. See [components and hooks](docs/module-resolution.md#components-and-hooks).
+> In the `app` router, a component that is not in `modules` is loaded by Node.js and gets a different copy of React. If it calls a hook, the page fails with `Cannot read properties of null (reading 'useId')`, or the name of another hook. Register the component to fix it. If you cannot, use [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react). See [components and hooks](docs/module-resolution.md#components-and-hooks).
 
 ## Utility `getFrontmatter`
 
@@ -2389,6 +2389,8 @@ Thank you for supporting open source! 🙌
   – Recma plugin to turn media relative paths into import declarations for both markdown and html syntax in MDX.
 - [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react)
   – Recma plugin to ensure getting `React` instance from the arguments and to make the runtime props `{React, jsx, jsxs, jsxDev, Fragment}` is available in the dynamically imported components in the compiled source of MDX.
+- [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react)
+  – Recma plugin to share the React instance of the page with the components that MDX imports, so that they can use hooks and JSX.
 - [`recma-mdx-html-override`](https://www.npmjs.com/package/recma-mdx-html-override)
   – Recma plugin to allow selected raw HTML elements to be overridden via MDX components.
 - [`recma-mdx-interpolate`](https://www.npmjs.com/package/recma-mdx-interpolate)
