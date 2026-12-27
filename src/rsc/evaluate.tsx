@@ -86,11 +86,17 @@ export async function evaluate<
     );
   }
 
-  if (modules !== undefined) {
+  // Standard MDX loads its imports itself, so they are visible only through an empty registry.
+  // Without a base URL, standard MDX rejects every import.
+  const showNativeImports =
+    options.debug?.nativeImports && options.mdxOptions?.baseUrl && !options.disableImports;
+  const registry = modules === undefined && showNativeImports ? {} : modules;
+
+  if (registry !== undefined) {
     const { evaluateWithModuleResolution } = await import("./evaluate-with-mrf.js");
     return evaluateWithModuleResolution<TFrontmatter, TScope>(
       { source, options, components },
-      modules,
+      registry,
     );
   }
 

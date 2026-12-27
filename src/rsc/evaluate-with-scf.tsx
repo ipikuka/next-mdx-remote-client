@@ -6,6 +6,7 @@
 import { types } from "node:util";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { explainNativeImportError } from "../lib/mrf/native-import-error.js";
+import { createNativeImportLog, type NativeImportLog } from "../lib/mrf/native-import-log.js";
 import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
@@ -34,6 +35,7 @@ export async function evaluateWithSourceComposition<
   const nativeFallback =
     !options.disableImports && options.disableNativeImportFallback !== true;
   const modules = options.modules === undefined ? {} : options.modules;
+  const logNativeImport = createNativeImportLog(options.debug?.nativeImports);
   let composition: Composition | undefined;
 
   try {
@@ -98,12 +100,21 @@ export async function evaluateWithSourceComposition<
     options,
     components,
     (child, prepare, key) =>
-      evaluateDocument(child, prepare, nativeFallback, composition, false, key),
+      evaluateDocument(
+        child,
+        prepare,
+        nativeFallback,
+        logNativeImport,
+        composition,
+        false,
+        key,
+      ),
   );
   return evaluateDocument<TFrontmatter, TScope>(
     { source, options, components },
     prepareDependencies,
     nativeFallback,
+    logNativeImport,
     composition,
     true,
   );
@@ -120,7 +131,8 @@ async function evaluateDocument<
     components = {},
   }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   prepareDependencies: PrepareDependencies,
-  nativeFallback = false,
+  nativeFallback: boolean,
+  logNativeImport: NativeImportLog | undefined,
   composition?: Composition,
   isRoot = false,
   sourceKey?: string,
@@ -184,6 +196,7 @@ async function evaluateDocument<
             disableRuntimeCache,
           },
           (key, error) => explainNativeImportError("[source composition in mdx]", key, error),
+          logNativeImport,
         );
 
     return {

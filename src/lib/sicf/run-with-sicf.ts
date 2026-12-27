@@ -8,6 +8,7 @@ import type { MDXModule } from "../mdx-types.js";
 import { createModuleResolution, type Modules } from "../mrf/module-registry.js";
 import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
 import { explainNativeImportError } from "../mrf/native-import-error.js";
+import type { NativeImportLog } from "../mrf/native-import-log.js";
 import { assertRuntimeScope, prepareConstruction, toRunResult } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 import { instanceError } from "./plan-instances.js";
@@ -19,6 +20,7 @@ export async function runWithSourceInstances(
   instances: Modules,
   nativeFallback: boolean,
   disableImports: boolean | undefined,
+  logNativeImport?: NativeImportLog,
 ): Promise<RunResult> {
   assertRuntimeScope(options.scope);
   const { keys, values } = prepareConstruction(options);
@@ -27,6 +29,7 @@ export async function runWithSourceInstances(
   let load: ReturnType<typeof getConstructedFunction> | undefined;
 
   function importNative(key: string) {
+    logNativeImport?.(key);
     load ??= getConstructedFunction(
       "sync",
       ["specifier"],

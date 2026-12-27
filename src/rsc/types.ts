@@ -95,10 +95,13 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      */
     vfileDataIntoScope?: VfileDataIntoScope;
     /**
-     * for debugging
+     * Prints details to the console of the server, for debugging.
      */
     debug?: {
+      /** Prints the compiled source of the article. */
       compiledSource?: boolean;
+      /** Prints each import that is not in `modules` or `sources`, when it is loaded natively. */
+      nativeImports?: boolean;
     };
   };
 

@@ -613,6 +613,7 @@ type EvaluateOptions<TScope> = {
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
+  debug?: { compiledSource?: boolean; nativeImports?: boolean };
 };
 ```
 
@@ -909,6 +910,29 @@ const options: EvaluateOptions = {
 };
 ```
 
+#### `debug`
+
+It prints details to the console of the server while you develop. Nothing is printed by default.
+
+- **`nativeImports: true`** prints each import that is not in `modules` or `sources`, when Node.js loads it. Use it to find a module that you forgot to register.
+- **`compiledSource: true`** prints the compiled source of the article.
+
+```typescript
+const options: EvaluateOptions = {
+  modules: { "date-fns": DateFns },
+  mdxOptions: { baseUrl },
+  debug: { nativeImports: true },
+};
+```
+
+If the MDX imports `date-fns` and `fancy-badge`, the console shows only the one that is not registered:
+
+```
+[next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it
+```
+
+Each module is printed once for every `evaluate` call. The option also works without `modules` and `sources`. To get an error instead, use [`disableNativeImportFallback`](#disablenativeimportfallback).
+
 ### The `MDXRemote` component
 
 _Go to the [evaluate](#the-evaluate-function) function_
@@ -983,6 +1007,7 @@ type MDXRemoteOptions<TScope> = {
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
+  debug?: { compiledSource?: boolean; nativeImports?: boolean };
 };
 ```
 

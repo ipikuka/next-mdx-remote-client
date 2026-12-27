@@ -4,6 +4,7 @@
  */
 
 import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { createNativeImportLog } from "../lib/mrf/native-import-log.js";
 import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
@@ -95,13 +96,18 @@ export async function evaluateWithModuleResolution<
           scope,
           disableRuntimeCache,
         })
-      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(code, {
-          modules,
-          mdxOptions: { baseUrl, useMDXComponents },
-          frontmatter,
-          scope,
-          disableRuntimeCache,
-        });
+      : await (nativeFallback ? runWithNativeModuleResolution : runAsync)(
+          code,
+          {
+            modules,
+            mdxOptions: { baseUrl, useMDXComponents },
+            frontmatter,
+            scope,
+            disableRuntimeCache,
+          },
+          undefined,
+          createNativeImportLog(debug?.nativeImports),
+        );
 
     return {
       content: <Content components={components} />,

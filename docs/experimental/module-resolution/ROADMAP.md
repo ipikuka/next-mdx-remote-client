@@ -137,6 +137,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                | Complete; published in beta.16               |
 | MR44    | The exact place of MDX errors in the code frame, see CURRENT-SPEC              | Complete; published in beta.16               |
 | MR45    | The file name and the line of the file in compile errors, see CURRENT-SPEC     | Complete; published in beta.17               |
+| MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC   | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

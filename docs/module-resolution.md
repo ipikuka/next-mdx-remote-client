@@ -566,6 +566,12 @@ This is the same for your own components and for npm packages.
 
 To find a component that you forgot to register, set `disableNativeImportFallback: true`. `evaluate` then returns an error with its name: `Module "@/components/badge" is not registered`.
 
+If you use native imports on purpose, set `debug: { nativeImports: true }` instead. The page continues to work, and the console of the server shows every module that Node.js loads:
+
+```
+[next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it
+```
+
 If you cannot register the component, for example a `.mjs` file that is stored with your content, do not import `react` in it. Use the React of the page, which [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) passes as a prop:
 
 ```js

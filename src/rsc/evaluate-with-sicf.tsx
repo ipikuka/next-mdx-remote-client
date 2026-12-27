@@ -9,6 +9,7 @@ import type { Program } from "estree-jsx";
 import type { Plugin } from "unified-ast-transform";
 
 import { compile } from "../lib/mrf/compile-with-mrf.js";
+import { createNativeImportLog } from "../lib/mrf/native-import-log.js";
 import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceContext } from "../lib/source-context.js";
@@ -64,6 +65,7 @@ export async function evaluateWithSourceInstanceComposition<
   const entries = options.modules === undefined ? {} : options.modules;
   const rootBase = mdxOptions.baseUrl ?? undefined;
   const nativeFallback = !disableImports && disableNativeImportFallback !== true;
+  const logNativeImport = createNativeImportLog(debug?.nativeImports);
   const rawSources = new Map<string, string>();
   const allocateZone = createSourceInstanceAllocator();
   let inheritedScope: Record<string, unknown> = {};
@@ -278,6 +280,7 @@ export async function evaluateWithSourceInstanceComposition<
         privateInstances,
         nativeFallback,
         isRoot ? disableImports : undefined,
+        logNativeImport,
       );
     };
   }

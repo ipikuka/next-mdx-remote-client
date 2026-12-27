@@ -10,6 +10,7 @@ import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 
 import { isNamespaceObject, type Modules } from "./module-registry.js";
 import { canonicalizeSpecifier } from "./module-specifier.js";
+import type { NativeImportLog } from "./native-import-log.js";
 
 // Keep the missing-key continuation and its validation out of the CSR resolver.
 function resolveRegisteredModule(modules: Modules, key: string, bindings?: readonly string[]) {
@@ -45,12 +46,14 @@ export async function runWithNativeModuleResolution(
   compiledSource: string,
   { modules, disableRuntimeCache, ...options }: RunOptions & { modules: Modules },
   explainError?: (key: string, error: unknown) => unknown,
+  logNativeImport?: NativeImportLog,
 ): Promise<RunResult> {
   assertRuntimeScope(options.scope);
   const { keys, values } = prepareConstruction(options);
 
   let load: ReturnType<typeof getConstructedFunction> | undefined;
   function importNative(key: string) {
+    logNativeImport?.(key);
     // Construct in the same module as the standard compiled MDX function.
     load ??= getConstructedFunction(
       "sync",
