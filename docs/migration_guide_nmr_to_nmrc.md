@@ -378,7 +378,7 @@ export default function Home() {
   return (
     <MDXRemote
       source={`# Hello from Server Components`}
-+     onEror={ErrorComponent}    
++     onError={ErrorComponent}    
     />
   )
 }
@@ -403,7 +403,7 @@ export default function Home() {
     <Suspense fallback={<>Loading...</>}>
       <MDXRemote
         source={`# Hello from Server Components`}
-+       onEror={ErrorComponent}  
++       onError={ErrorComponent}  
       />
     </Suspense>
   )
@@ -435,7 +435,7 @@ export function CustomMDX(props) {
     <MDXRemote
       {...props}
       components={{ ...components, ...(props.components || {}) }}
-+     onEror={ErrorComponent}  
++     onError={ErrorComponent}  
     />
   )
 }
@@ -614,9 +614,9 @@ type EvaluateProps<TScope> = {
 The `MDXRemote` takes `MDXRemoteProps` which has `onError` prop in addition to `EvaluateProps`.
 
 ```typescript
-type MDXRemoteProps<TScope> = {
+type MDXRemoteProps = {
   source: Compatible;
-  options?: EvaluateOptions<TScope>;
+  options?: MDXRemoteOptions;
   components?: MDXComponents;
   onError?: React.ComponentType<{ error: Error }>;
 }
