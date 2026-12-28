@@ -94,13 +94,17 @@ function staticResolution(
 
   if (!nativeFallback) return lookup;
 
+  const [key, ...bindings] = args;
   return {
     type: "LogicalExpression",
     operator: "??",
     left: lookup,
     right: {
       type: "AwaitExpression",
-      argument: resolutionCall(binding, "importNative", [{ ...args[0] }]),
+      argument: resolutionCall(binding, "importNative", [
+        { ...key },
+        ...structuredClone(bindings),
+      ]),
     },
   };
 }
@@ -115,6 +119,15 @@ function lowerLateImport(
   const args: [Literal, ...CallExpression["arguments"]] = [
     { ...literal(key), loc: node.source.loc, range: node.source.range },
   ];
+
+  const bindings = node.specifiers.flatMap((specifier) => {
+    if (specifier.type === "ImportNamespaceSpecifier") return [];
+    return specifier.type === "ImportSpecifier" ? exportName(specifier.imported) : "default";
+  });
+  if (bindings.length) {
+    args.push({ type: "ArrayExpression", elements: bindings.map(literal) });
+  }
+
   const lookup = staticResolution(binding, args, nativeFallback);
   if (!node.specifiers.length)
     return { type: "ExpressionStatement", expression: lookup, loc, range };
@@ -145,10 +158,6 @@ function lowerLateImport(
   }
 
   if (properties.length) {
-    args.push({
-      type: "ArrayExpression",
-      elements: properties.map(({ key }) => literal(exportName(key))),
-    });
     declarations.push({
       type: "VariableDeclarator",
       id: { type: "ObjectPattern", properties },

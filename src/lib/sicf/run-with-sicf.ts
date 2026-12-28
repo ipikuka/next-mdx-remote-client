@@ -7,6 +7,7 @@ import { getConstructedFunction } from "../function-cache.js";
 import type { MDXModule } from "../mdx-types.js";
 import { createModuleResolution, type Modules } from "../mrf/module-registry.js";
 import { canonicalizeSpecifier } from "../mrf/module-specifier.js";
+import { assertNativeBindings } from "../mrf/native-bindings.js";
 import { explainNativeImportError } from "../mrf/native-import-error.js";
 import type { NativeImportLog } from "../mrf/native-import-log.js";
 import {
@@ -34,7 +35,7 @@ export async function runWithSourceInstances(
   const privateResolver = createModuleResolution(instances);
   let load: ReturnType<typeof getConstructedFunction> | undefined;
 
-  function importNative(key: string) {
+  async function importNative(key: string, bindings?: readonly string[]) {
     logNativeImport?.(key);
     load ??= getConstructedFunction(
       "sync",
@@ -42,9 +43,11 @@ export async function runWithSourceInstances(
       "return import(specifier);",
       disableRuntimeCache,
     );
-    return (load(key) as Promise<unknown>).catch((error: unknown) => {
+    const loaded = await (load(key) as Promise<unknown>).catch((error: unknown) => {
       throw explainNativeImportError(instanceError, key, error, sources);
     });
+    if (bindings) assertNativeBindings(key, loaded, bindings);
+    return loaded;
   }
 
   Object.defineProperty(values[keys.indexOf("runMdxOptions")], "moduleResolution", {
