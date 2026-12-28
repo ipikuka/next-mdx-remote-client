@@ -352,6 +352,82 @@ In a plugin, you can also pass the file instead of a node: `getSourceInstance(fi
 > [!WARNING]
 > **The names can change when you edit the article.** If you add a `<Note />` at the top, it becomes `note`, and the old `note` becomes `note-1`. The table of contents stays correct, but a link that someone saved may now go to another heading. If links from outside must keep working, write the IDs yourself.
 
+## Several articles on one page
+
+The names start again in every article. If a page shows two articles, and both use `summary.mdx`, both have a use with the name `summary`, so the same ID appears twice. The headings of the articles themselves can be the same too, such as `## Introduction`.
+
+Add the name of the article to the prefix. This page shows two posts:
+
+```tsx
+import { evaluate, getSourceInstanceId } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const sources = {
+  "https://example.com/summary.mdx": "## Summary\n\n{props.children}",
+};
+
+const posts = [
+  {
+    slug: "caching",
+    source: `
+import Summary from "./summary.mdx"
+
+## Introduction
+
+<Summary>Cache less.</Summary>
+`,
+  },
+  {
+    slug: "routing",
+    source: `
+import Summary from "./summary.mdx"
+
+## Introduction
+
+<Summary>Keep URLs short.</Summary>
+`,
+  },
+];
+
+async function Post({ slug, source }: { slug: string; source: string }) {
+  const slugOptions: FlexibleSlugOptions = {
+    prefix(node) {
+      const name = getSourceInstanceId(node); // "summary", or undefined in the article itself
+      return name ? `${slug}-${name}-` : `${slug}-`;
+    },
+  };
+
+  const { content, error } = await evaluate({
+    source,
+    options: {
+      sources,
+      sourcesCompilation: "compile-per-occurrence",
+      mdxOptions: {
+        baseUrl: `https://example.com/${slug}.mdx`,
+        rehypePlugins: [[rehypeFlexibleSlug, slugOptions]],
+      },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return <article>{content}</article>;
+}
+
+export default function Page() {
+  return posts.map((post) => <Post key={post.slug} {...post} />);
+}
+```
+
+| Heading | Without the name of the article | With it |
+| --- | --- | --- |
+| `## Introduction` in the first post | `introduction` | `caching-introduction` |
+| `## Summary` in the first post | `summary-summary` | `caching-summary-summary` |
+| `## Introduction` in the second post | `introduction` | `routing-introduction` |
+| `## Summary` in the second post | `summary-summary` | `routing-summary-summary` |
+
+A page that shows only one article does not need this.
+
 ## What counts as a use?
 
 Only a simple tag that stands alone, without text next to it, gets a name. It can also be inside a list, a quote or another tag:
