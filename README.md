@@ -1393,7 +1393,7 @@ type SerializeProps<TScope> = {
 
 **Result of the `serialize` function**
 
-Either the `compiledSource` or the `error` exists, in addition to `frontmatter` and `scope`.
+Either the `compiledSource` or the `error` exists, in addition to `frontmatter` and `scope`. With an `error`, `scope` has only the values you gave, without the values of the `vfileDataIntoScope` option.
 
 ```typescript
 type SerializeResult<TFrontmatter, TScope> = 

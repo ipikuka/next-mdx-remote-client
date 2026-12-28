@@ -7,7 +7,7 @@
 import type { Plugin } from "unified";
 import { describe, expect, it } from "vitest";
 
-import { serialize } from "../src/csr/serialize.js";
+import { operateOnlyInComposedAst, serialize } from "../src/csr/serialize.js";
 import { evaluate } from "../src/rsc/index.js";
 
 const mdxOptions = { baseUrl: "https://content.example/article.mdx" };
@@ -61,3 +61,40 @@ describe.each([
     expect(result.scope).toEqual({ toc: "First" });
   });
 });
+
+describe.each(["compile-once", "compile-per-occurrence"] as const)(
+  "the scope of a serialize error with %s",
+  (sourcesCompilation) => {
+    const child = "https://content.example/child.mdx";
+    const importChild = 'import Child from "./child.mdx"\n\n<Child />';
+
+    const failInComposedAst = operateOnlyInComposedAst((() => () => {
+      throw new Error("composed plugin failed");
+    }) as Plugin);
+
+    it.each([
+      ["the article is invalid", "<!-- x -->", { [child]: "Child" }, []],
+      ["an imported document is invalid", importChild, { [child]: "<!-- x -->" }, []],
+      ["an import is missing", importChild, {}, []],
+      ["a composed plugin throws", importChild, { [child]: "Child" }, [failInComposedAst]],
+    ])("is the given scope when %s", async (_, source, sources, composedPlugins) => {
+      const scope = { site: "Blog", toc: "old" };
+
+      // No plugin writes "missing", so its value is `undefined`, which Next.js cannot serialize.
+      const result = await serialize({
+        source,
+        options: {
+          sources,
+          sourcesCompilation,
+          scope,
+          vfileDataIntoScope: ["toc", "missing"],
+          mdxOptions: { ...mdxOptions, remarkPlugins: [toc, ...composedPlugins] },
+        },
+      });
+
+      expect(result).toHaveProperty("error");
+      expect(result.scope).toStrictEqual({ site: "Blog", toc: "old" });
+      expect(result.scope).not.toBe(scope);
+    });
+  },
+);
