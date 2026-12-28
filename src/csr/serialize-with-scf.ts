@@ -17,7 +17,7 @@ import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-docume
 import type { Composition } from "../lib/cast/cast-with-scf.js";
 import { routeComposedPlugins } from "../lib/cast/operate-in-cast.js";
 import { toSerializableError } from "../lib/serialize-error.js";
-import { passVfileDataIntoScope } from "../lib/util.js";
+import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
@@ -36,6 +36,9 @@ export async function serializeWithSourceComposition<
     scope = {} as TScope,
     vfileDataIntoScope,
   } = options;
+
+  // An error may come after the values of "vfileDataIntoScope" are in the scope.
+  const givenScope = copyScope(scope);
 
   let mdxOptions = options.mdxOptions ?? {};
   let composition: Composition | undefined;
@@ -176,7 +179,7 @@ export async function serializeWithSourceComposition<
     return {
       error: toSerializableError(error),
       frontmatter,
-      scope,
+      scope: givenScope,
     };
   }
 }

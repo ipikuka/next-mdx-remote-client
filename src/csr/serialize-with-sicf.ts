@@ -35,7 +35,7 @@ import {
   type SourceInstance,
 } from "../lib/sicf/source-instance.js";
 import { toSerializableError } from "../lib/serialize-error.js";
-import { passVfileDataIntoScope } from "../lib/util.js";
+import { copyScope, passVfileDataIntoScope } from "../lib/util.js";
 
 import type { SerializeResult, SerializeProps, SerializeOptions, Sources } from "./types.js";
 
@@ -57,6 +57,9 @@ export async function serializeWithSourceInstanceComposition<
     scope = {} as TScope,
     vfileDataIntoScope,
   } = options;
+
+  // An error may come after the values of "vfileDataIntoScope" are in the scope.
+  const givenScope = copyScope(scope);
 
   let mdxOptions = options.mdxOptions ?? {};
   let composition: InstanceComposition | undefined;
@@ -279,7 +282,7 @@ export async function serializeWithSourceInstanceComposition<
     return {
       error: toSerializableError(error),
       frontmatter,
-      scope,
+      scope: givenScope,
     };
   }
 }
