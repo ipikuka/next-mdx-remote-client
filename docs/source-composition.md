@@ -457,11 +457,12 @@ There are two wrappers. Choose where a plugin works:
 
 For a plugin with options, write `[operateOnlyInComposedAst(plugin), options]`.
 
-Four things to know:
+Five things to know:
 
 - **It is for collecting information, not for changing the page.** With `sources`, if a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
 - **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
-- **Only simple uses are included:** `<Note />` or `<Note color="red" />` without text next to it, also inside a list, a quote or another tag. A use inside a sentence, with content (`<Note>text</Note>`) or inside `{...}` still renders, but the plugin does not see its headings. With `sourcesCompilation: "compile-per-occurrence"`, a use [with content](source-instance-composition.md#a-use-with-content) is included too.
+- **Only simple uses are included:** `<Note />`, `<Note color="red" />` or `<Note>text</Note>` without text next to it, also inside a list, a quote or another tag. A use inside a sentence or inside `{...}` still renders, but the plugin does not see its headings.
+- **The content of `<Note>text</Note>` takes the place of `{props.children}`** in `note.mdx`, as on the page. Write `{props.children}` alone in the braces: with `{props.open && props.children}`, the content can appear on the page, but the plugin does not see its headings.
 - **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
 
 > [!IMPORTANT]
@@ -615,4 +616,4 @@ export default function Page({ scope, ...props }: Props) {
 | `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
 | A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
-| The headings of an imported document are missing from the table of contents | The document is used inside a sentence, with content or inside `{...}`. See [Composed AST](#composed-ast-cast). |
+| The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}`. See [Composed AST](#composed-ast-cast). |

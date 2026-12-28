@@ -11,7 +11,8 @@ import { getSourceFile } from "../source-context.js";
 
 type SourceLookup = (node: Node) => string | undefined;
 
-let ordinarySourceIds: WeakMap<object, string> | undefined;
+/** `null` records that a composed node belongs to the article, which has no source ID. */
+const sourceIds = new WeakMap<object, string | null>();
 let mdastLookup: SourceLookup | undefined;
 let hastLookup: SourceLookup | undefined;
 
@@ -34,17 +35,19 @@ export function recordedSourceId(target: object): string | undefined {
 
   // The utility accessors use WeakMap lookups, not AST shape inspection. Composed SICF
   // nodes are recorded as instances above, so these lookups only see SCF identities.
-  return (
-    ordinarySourceIds?.get(target) ??
-    mdastLookup?.(target as Node) ??
-    hastLookup?.(target as Node)
-  );
+  const id = sourceIds.get(target);
+  if (id !== undefined) return id ?? undefined;
+
+  return mdastLookup?.(target as Node) ?? hastLookup?.(target as Node);
 }
 
 export function registerSourceId(node: object, id: string): void {
-  if (recordedSourceId(node) === undefined) {
-    (ordinarySourceIds ??= new WeakMap()).set(node, id);
-  }
+  if (recordedSourceId(node) === undefined) sourceIds.set(node, id);
+}
+
+/** Records the document of a composed node, which wins over the ID of the utilities. */
+export function registerComposedSourceId(node: object, id: string | undefined): void {
+  sourceIds.set(node, id ?? null);
 }
 
 /** Register the module-scoped accessor without loading an inactive composition stage. */

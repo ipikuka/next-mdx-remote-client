@@ -20,9 +20,11 @@ import type { CompileOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
 import {
   recordedSourceId,
+  registerComposedSourceId,
   registerComposedSourceLookup,
   registerSourceId,
 } from "../scf/source-id.js";
+import { isChildrenSlot } from "./children-slot.js";
 import type { ComposedRegistration } from "./operate-in-cast.js";
 
 type RootContent = Root["children"][number];
@@ -33,6 +35,8 @@ type Document<T extends Root | HastRoot> = {
   error?: Error;
   defaults: Map<string, string>;
 };
+/** A use of a document, `undefined` for the article, and the source of the tag's children. */
+type Use = { key: string | undefined; children?: string };
 
 const prefix = "[composed ast in mdx]";
 
@@ -87,6 +91,17 @@ function stripEsm(tree: Root | HastRoot): void {
     const parent: { children: (RootContent | HastContent)[] } = node;
     parent.children = parent.children.filter((child) => child.type !== "mdxjsEsm");
     for (const child of parent.children) pending.push(child);
+  }
+}
+
+/** Replaces the IDs of temporary sources with the `sources` key of the document. */
+function restoreSourceIds(tree: SyntaxNode, uses: ReadonlyMap<string, Use>): void {
+  const pending = [tree];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    const id = recordedSourceId(node);
+    const use = id === undefined ? undefined : uses.get(id);
+    if (use) registerComposedSourceId(node, use.key);
+    if ("children" in node) for (const child of node.children) pending.push(child);
   }
 }
 
@@ -149,23 +164,35 @@ function createStage<T extends Root | HastRoot>(
       ]),
     );
 
+    // Each tag such as <Card>…</Card> adds two temporary sources: the document of the tag,
+    // where {props.children} stands for the children of this tag, and the children, which
+    // belong to the document that contains the tag.
+    const uses = new Map<string, Use>();
+
     try {
-      return utility.compose(root.tree, {
+      const tree = utility.compose(root.tree, {
         sources,
         resolve(node, sourceId) {
-          const document = sourceId === undefined ? root : sourceDocuments[sourceId];
-          if (
-            node.type === "mdxJsxFlowElement" &&
-            node.name &&
-            !/^[a-z]/.test(node.name) &&
-            node.children.length === 0
-          ) {
+          const use = (sourceId !== undefined && uses.get(sourceId)) || { key: sourceId };
+          if (use.children !== undefined && isChildrenSlot(node)) return use.children;
+
+          const document = use.key === undefined ? root : sourceDocuments[use.key];
+          if (node.type === "mdxJsxFlowElement" && node.name && !/^[a-z]/.test(node.name)) {
             const key = document.defaults.get(node.name);
             if (key !== undefined) {
               const child = documents.get(key);
               if (child) {
                 if (child.error) throw child.error;
-                return key;
+                if (node.children.length === 0) return key;
+
+                // No key in "sources" starts with a null character.
+                const children = `\0children:${uses.size}`;
+                const id = `\0use:${uses.size}`;
+                sources[children] = { type: "root", children: node.children } as Root as T;
+                sources[id] = child.tree;
+                uses.set(children, use);
+                uses.set(id, { key, children });
+                return id;
               }
             }
           }
@@ -173,6 +200,8 @@ function createStage<T extends Root | HastRoot>(
           return undefined;
         },
       });
+      if (uses.size > 0) restoreSourceIds(tree, uses);
+      return tree;
     } catch (cause) {
       if (cause instanceof Error && cause.message.startsWith(`[${utility.name}]`)) {
         throw new Error(`${prefix} ${cause.message}`, { cause });

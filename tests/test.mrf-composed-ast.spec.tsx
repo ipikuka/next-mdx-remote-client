@@ -400,7 +400,7 @@ export const ready = mark("root");
       "unused",
       "root",
     ]);
-    expect(trees.map(content)).toEqual(["RootLeafChildLeafLeafAuthoredfalse && <Leaf />"]);
+    expect(trees.map(content)).toEqual(["RootLeafChildLeafLeafChildLeaffalse && <Leaf />"]);
     const headings: RootContent[] = [];
     function visitContent(node: Root | RootContent) {
       if (node.type === "heading") headings.push(node);
@@ -414,10 +414,13 @@ export const ready = mark("root");
       childId,
       leafId,
       leafId,
-      undefined,
+      childId,
+      leafId,
     ]);
     const { getSourceId: getMdastSourceId } = await import("mdast-util-compose");
-    expect(headings.map(getMdastSourceId)).toEqual(headings.map(getSourceId));
+    // The heading of <Child>…</Child> comes from a temporary source of the composition.
+    const others = headings.filter((_, index) => index !== 5);
+    expect(others.map(getMdastSourceId)).toEqual(others.map(getSourceId));
     expect(headings[1]).not.toBe(headings[3]);
     expect(headings[1].position).toEqual(headings[3].position);
     expect(renderToStaticMarkup(result.content)).toContain("<section><h2>Child</h2>");
@@ -835,7 +838,7 @@ import Opaque from "opaque";
     expect(content(trees[0])).toBe("Child");
   });
 
-  it("traverses every JSX container without expanding authored bodies or inline uses", async () => {
+  it("traverses every JSX container without expanding inline uses", async () => {
     const trees: Root[] = [];
     await evaluated({
       source: `import Child from "./child.mdx";
@@ -865,7 +868,6 @@ Text <Leaf /> end.
     for (const [node, name] of [
       [header, "header"],
       [opaque, "Opaque"],
-      [child, "Child"],
     ] as const) {
       expect(node).toMatchObject({
         type: "mdxJsxFlowElement",
@@ -874,6 +876,8 @@ Text <Leaf /> end.
       });
     }
 
+    // "child.mdx" does not render the children of <Child>…</Child>.
+    expect(child).toMatchObject({ type: "heading", children: [{ value: "Child" }] });
     expect(paragraph).toMatchObject({
       type: "paragraph",
       children: [
@@ -882,7 +886,7 @@ Text <Leaf /> end.
         { type: "text" },
       ],
     });
-    expect(content(trees[0])).toBe("LeafLeafLeafText  end.");
+    expect(content(trees[0])).toBe("LeafLeafChildText  end.");
   });
 
   it("leaves base URL errors and native resolution in their existing pipeline", async () => {
