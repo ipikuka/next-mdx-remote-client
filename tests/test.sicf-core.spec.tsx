@@ -514,7 +514,7 @@ describe("SICF module semantics", () => {
     expect(observed).toEqual([undefined, undefined, undefined]);
   });
 
-  it("does not expand dynamic, inline, nonempty, namespace or lowercase JSX sites", async () => {
+  it("does not expand dynamic, inline, namespace or lowercase JSX sites", async () => {
     const result = await sicf(importNote + "{[1,2].map(n => <Note key={n} />)}", {});
     expect(html(result)).toContain('<h2 id="note">Note</h2><h2 id="note">Note</h2>');
     const layout = await sicf('export {default} from "./Layout.mdx"\n\n# Article', {
@@ -522,7 +522,7 @@ describe("SICF module semantics", () => {
     });
     expect(html(layout)).toBe('<h2 id="layout">Layout</h2>\n<h1 id="article">Article</h1>');
     const opaque = await sicf(
-      'import Note from "./Note.mdx"\nimport * as NS from "./Note.mdx"\nimport note from "./Note.mdx"\n\nInline <Note /> text\n\n<Note>body</Note>\n\n<NS.default />\n\n<note />',
+      'import Note from "./Note.mdx"\nimport * as NS from "./Note.mdx"\nimport note from "./Note.mdx"\n\nInline <Note /> text\n\n<NS.default />\n\n<note />',
     );
     expect(html(opaque)).not.toMatch(/id="note(?:-\d+)?-note"/);
     expect(html(opaque)).toContain("<note></note>");

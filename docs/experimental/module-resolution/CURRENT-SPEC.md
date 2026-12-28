@@ -124,6 +124,8 @@ SICF uses invocation-local, globally unique basename-derived instance IDs (`inst
 
 SICF CAST separately captures occurrence snapshots and composes them with the existing utilities, retaining the exact immutable zones. The final HAST plan determines reached instances; composed mdast expands only verified earlier sites mapped to those instances through the MDX lowering boundary. No content reconciliation or mutation projection. Same-type transformers run via unified-ast-transform; final analysis data/messages are committed after child execution and before root execution. See the public guide for the stage contracts and SCF/SICF CAST comparison.
 
+A simple flow tag is a use with or without children (MR51), so `<Card>…</Card>` has its own compilation and instance. In the composed AST its children replace every `{props.children}` of the instance, matched on the ESTree: a flow or text expression that is only this member expression. The moved children keep the identity of the document with the tag (source ID, instance and source context), also through nested documents. Children without such an expression are left out; expressions such as `{open && props.children}` are not evaluated, so their children are rendered but not composed. A tag in a sentence or in an expression is still not a use and shares the first instance. This supersedes the rule on `props.children` in MR18-FINAL-CONTRACT §10 for SICF only; SCF CAST still keeps a tag with children opaque.
+
 See [SICF Core implementation report](SICF-CORE-IMPLEMENTATION.md) for historical Core validation and outstanding consumer work.
 
 ## 8. Composition in `serialize` and `hydrate`

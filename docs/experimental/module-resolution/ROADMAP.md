@@ -142,6 +142,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR48    | Copy `scope` instead of writing into the object of the caller                  | Complete; not published                      |
 | MR49    | Return invalid frontmatter as `error`, with the name of the document           | Complete; not published                      |
 | MR50    | Names of an imported document win over `scope`; explain the clash in the root  | Complete; not published                      |
+| MR51    | A tag with children is a use in SICF; its children replace `{props.children}`  | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

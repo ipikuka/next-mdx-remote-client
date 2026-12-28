@@ -59,6 +59,24 @@ function snapshotSites(original: SyntaxNode, copy: SyntaxNode) {
   return sites;
 }
 
+/** Whether the node is `{props.children}`, which shows the children of a tag. */
+function isChildrenSlot(node: Readonly<SyntaxNode>): boolean {
+  if (node.type !== "mdxFlowExpression" && node.type !== "mdxTextExpression") return false;
+
+  const statement = node.data?.estree?.body[0];
+  if (statement?.type !== "ExpressionStatement") return false;
+
+  const { expression } = statement;
+  return (
+    expression.type === "MemberExpression" &&
+    !expression.computed &&
+    expression.object.type === "Identifier" &&
+    expression.object.name === "props" &&
+    expression.property.type === "Identifier" &&
+    expression.property.name === "children"
+  );
+}
+
 function createStage<T extends Root>(
   utility: {
     name: "mdast-util-compose" | "hast-util-compose";
@@ -67,7 +85,7 @@ function createStage<T extends Root>(
       tree: T,
       options: {
         sources: Readonly<Record<string, T>>;
-        resolve: (node: Readonly<SyntaxNode>) => string | undefined;
+        resolve: (node: Readonly<SyntaxNode>, sourceId?: string) => string | undefined;
       },
     ) => T;
     getSourceId: (node: Node) => string | undefined;
@@ -113,7 +131,7 @@ function createStage<T extends Root>(
   function assemble(): T {
     if (root.error) throw root.error;
     const sources = Object.create(null) as Record<string, T>;
-    const zones = Object.create(null) as Record<string, SourceInstance>;
+    const zones = Object.create(null) as Record<string, SourceInstance | null>;
     const errors = new Map<string, Error>();
     for (const [id, { snapshot, zone }] of documents) {
       if (snapshot.error) errors.set(id, snapshot.error);
@@ -121,14 +139,36 @@ function createStage<T extends Root>(
       zones[id] = zone;
     }
 
+    // The children of a tag such as <Card>…</Card> are one more source, which replaces
+    // {props.children} in the instance. Their nodes belong to the document with the tag.
+    // An instance ID cannot contain a colon.
+    const childrenId = (instanceId: string) => `children:${instanceId}`;
+    // Which document an expression belongs to, also when it is in the children of a tag.
+    const owners = Object.create(null) as Record<string, string | undefined>;
+
     try {
       const tree = utility.compose(root.tree, {
         sources,
-        resolve(node) {
+        resolve(node, sourceId) {
+          if (sourceId !== undefined && isChildrenSlot(node)) {
+            const owner = sourceId in owners ? owners[sourceId] : sourceId;
+            const id = owner && childrenId(owner);
+            return id && id in sources ? id : undefined;
+          }
+
           const zone = links.get(node);
           if (!zone) return undefined;
           const error = errors.get(zone.instanceId);
           if (error) throw error;
+
+          const { children } = node as FlowSite;
+          if (children.length) {
+            const id = childrenId(zone.instanceId);
+            sources[id] = { type: "root", children } as Root as T;
+            owners[id] = zone.parent?.instanceId;
+            zones[id] = zone.parent ?? null;
+          }
+
           return zone.instanceId;
         },
       });
@@ -238,9 +278,7 @@ export async function createInstanceComposition(
         : { ...structuredClone({ ...node, children: [] }), children: state.all(node) };
       const site = mdastSites?.get(node);
       const sourceId =
-        site?.name && !/^[a-z]/.test(site.name) && !site.children.length
-          ? defaults.get(site.name)
-          : undefined;
+        site?.name && !/^[a-z]/.test(site.name) ? defaults.get(site.name) : undefined;
       if (
         site &&
         sourceId !== undefined &&

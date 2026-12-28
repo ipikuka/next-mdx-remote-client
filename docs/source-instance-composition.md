@@ -348,18 +348,51 @@ Only a simple tag that stands alone, without text next to it, gets a name. It ca
 | --- | --- |
 | `<Note />` | Yes |
 | `<Note color="red" />` | Yes |
+| `<Note>content</Note>` | Yes |
 | `- <Note />` | Yes |
 | `> <Note />` | Yes |
 | `<div><Note /></div>` | Yes |
 | `<Note />` in a container (`::: tip`), with `remark-flexible-containers` | Yes |
 | `Some text <Note /> more text` | No |
 | `- Some text <Note />` | No |
-| `<Note>content</Note>` | No |
 | `{items.map((item) => <Note key={item} />)}` | No |
 
 The others still appear on the page. The table is only about the name, not about what the reader sees. If `note.mdx` has only simple text, such as `**bold**`, the difference does not matter.
 
 A use without its own name shares the compiled document of the first `<Note />` that has a name. If there is no such use, they share one document without a name.
+
+### A use with content
+
+`note.mdx` shows the content of `<Note>…</Note>` where it has `{props.children}`:
+
+```mdx
+## Usage
+
+{props.children}
+```
+
+```mdx
+import Note from "./note.mdx"
+
+<Note>
+  ## Example
+</Note>
+
+<Note />
+```
+
+The first use is `note` and the second is `note-1`. The content belongs to the article, not to `note.mdx`, so the heading `Example` has no name:
+
+| On the page | Heading ID |
+| --- | --- |
+| `## Usage` in `<Note>…</Note>` | `note-usage` |
+| `## Example` | `example` |
+| `## Usage` in `<Note />` | `note-1-usage` |
+
+A table of contents that you collect with `operateOnlyInComposedAst` has the same three headings, in the same order.
+
+> [!IMPORTANT]
+> For the table of contents, write `{props.children}` alone in the braces. With `{props.open && props.children}`, the content can appear on the page, but its headings are not in the table of contents. The package does not run your code to find out. If `note.mdx` has no `{props.children}`, the content is not on the page and not in the table of contents.
 
 ### What changes without its own name?
 
