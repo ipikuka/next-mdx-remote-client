@@ -324,6 +324,18 @@ The numbers continue through the whole article, also inside other documents. If 
 | `<Disclaimer />` in the article | `disclaimer` | – |
 | `<Note />` in `disclaimer.mdx` | `note-1` | `disclaimer` |
 
+Two documents can have the same file name in different folders, or a file name that looks like a name with a number. Every use still gets its own name:
+
+| Used in this order | Name |
+| --- | --- |
+| `tips/note.mdx` | `note` |
+| `warnings/note.mdx` | `note-1` |
+| `note-1.mdx` | `note-1-1` |
+| `tips/note.mdx` again | `note-2` |
+| `My Note.mdx` | `my-note` |
+
+So the name does not tell which file it is. `sourceId` below does.
+
 `getSourceInstance` returns all of this information:
 
 ```ts
