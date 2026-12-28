@@ -146,6 +146,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR52    | The same composed AST rule for a tag with children in SCF                      | Complete; published in beta.20               |
 | MR53    | Suggest a similar key of `sources` when an import is missing                   | Complete; not published                      |
 | MR54    | Report a missing export of a natively loaded module                            | Complete; not published                      |
+| MR55    | Compile `.md` sources as Markdown with `format: "detect"`                      | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 

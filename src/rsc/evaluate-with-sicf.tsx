@@ -12,6 +12,7 @@ import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { createNativeImportLog } from "../lib/mrf/native-import-log.js";
 import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { withSourceFormat } from "../lib/scf/source-format.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
 import { assertNoSimilarSource } from "../lib/scf/suggest-source.js";
 import { registerSourceContext } from "../lib/source-context.js";
@@ -94,7 +95,7 @@ export async function evaluateWithSourceInstanceComposition<
       assertLateImports(tree, plan, baseUrl);
     const { compiledSource, staticDependencies } = await compile(file, {
       mdxOptions: {
-        ...mdxOptions,
+        ...withSourceFormat(mdxOptions, file),
         ...(observation && { remarkRehypeOptions: observation.remarkRehypeOptions }),
         baseUrl,
         providerImportSource: "#",

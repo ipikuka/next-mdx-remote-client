@@ -146,24 +146,20 @@ describe("format selection with module resolution and source composition", () =>
     expect(detected).not.toContain("import { label } from");
   });
 
-  it.each(["./child.md", "shared-child"])(
-    'compiles registered raw source "%s" as MDX with detect',
-    async (specifier) => {
-      const key = specifier === "./child.md" ? childUrl : specifier;
-      const source = `import Child from "${specifier}";\n\n# Root\n\n<Child />`;
-      const result = await render({
-        source,
-        options: {
-          sources: { [key]: childSource },
-          scope: { label: "inherited" },
-          mdxOptions: { format: "detect", baseUrl },
-        },
-      });
+  it('compiles a raw source without an extension as MDX with "detect"', async () => {
+    const source = 'import Child from "shared-child";\n\n# Root\n\n<Child />';
+    const result = await render({
+      source,
+      options: {
+        sources: { "shared-child": childSource },
+        scope: { label: "inherited" },
+        mdxOptions: { format: "detect", baseUrl },
+      },
+    });
 
-      expect(result).toBe("<h1>Root</h1>\n<h1>Child</h1>\n<p>Value: inherited</p>");
-      expect(result).not.toContain("{label}");
-    },
-  );
+    expect(result).toBe("<h1>Root</h1>\n<h1>Child</h1>\n<p>Value: inherited</p>");
+    expect(result).not.toContain("{label}");
+  });
 
   it("does not read unused registry values in Markdown with all features enabled", async () => {
     const readModule = vi.fn(() => ({ label: "from module" }));

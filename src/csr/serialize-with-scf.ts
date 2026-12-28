@@ -8,6 +8,7 @@ import type { VFile } from "vfile";
 import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
+import { withSourceFormat } from "../lib/scf/source-format.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
 import { suggestSource } from "../lib/scf/suggest-source.js";
 import { registerSourceContext } from "../lib/source-context.js";
@@ -54,7 +55,11 @@ export async function serializeWithSourceComposition<
   ): Promise<string> {
     const isRoot = sourceKey === undefined;
     const { compiledSource, staticDependencies } = await compile(file, {
-      mdxOptions: { ...mdxOptions, baseUrl, providerImportSource: "#" },
+      mdxOptions: {
+        ...withSourceFormat(mdxOptions, file),
+        baseUrl,
+        providerImportSource: "#",
+      },
       disableExports: isRoot ? disableExports : undefined,
       disableImports: isRoot ? disableImports : undefined,
       observers: composition?.observe(file, baseUrl, isRoot, sourceKey),

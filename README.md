@@ -960,6 +960,8 @@ const options: EvaluateOptions = {
 };
 ```
 
+If no plugin writes the field, its value in the `scope` is `undefined`, so `{toc}` in the MDX shows nothing instead of failing. In the `pages` router, Next.js cannot send `undefined` from `getStaticProps` or `getServerSideProps`, and stops with "`undefined` cannot be serialized as JSON". Ask only for fields that a plugin writes for this document.
+
 **With `sources`, the values come only from the article.** The imported documents see the values of the article too, not their own. So a header in its own document can show the reading time of the article:
 
 ```tsx
