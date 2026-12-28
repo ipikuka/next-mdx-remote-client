@@ -356,10 +356,13 @@ Only a simple tag that stands alone, without text next to it, gets a name. It ca
 | `Some text <Note /> more text` | No |
 | `- Some text <Note />` | No |
 | `{items.map((item) => <Note key={item} />)}` | No |
+| `<Card components={{ Note }} />` | `Card`: yes, `Note`: no |
 
 The others still appear on the page. The table is only about the name, not about what the reader sees. If `note.mdx` has only simple text, such as `**bold**`, the difference does not matter.
 
 A use without its own name shares the compiled document of the first `<Note />` that has a name. If there is no such use, they share one document without a name.
+
+So if two cards get the same note with `<Card components={{ Note }} />`, the headings of the two cards have different IDs, but the headings of the two notes have the same ID. Import the note in `card.mdx`, or write `<Card><Note /></Card>` on separate lines, and each note gets its own name. The [source composition guide](source-composition.md#a-document-passed-with-components) shows both in full.
 
 ### A use with content
 
