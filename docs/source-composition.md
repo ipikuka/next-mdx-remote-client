@@ -711,7 +711,7 @@ export default function Page({ scope, ...props }: Props) {
 
 | What you see | What to do |
 | --- | --- |
-| `Module "…" is not registered in "sources"` | Add the document to `sources` with exactly the key in the message. If it is not an MDX document, use [`modules`](#4-import-packages-and-components-too). |
+| `Module "…" is not registered in "sources"` | Add the document to `sources` with exactly the key in the message. If the message ends with `Did you mean "…"?`, the import is probably misspelled or points to another folder. If it is not an MDX document, use [`modules`](#4-import-packages-and-components-too). |
 | `Expected a raw MDX source string for "…"` | The value in `sources` must be text. A compiled document or a component goes in `modules`. |
 | `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
 | `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |

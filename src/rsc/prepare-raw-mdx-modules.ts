@@ -7,6 +7,7 @@ import {
   type ModuleNamespace,
   type Modules as RuntimeModules,
 } from "../lib/mrf/module-registry.js";
+import { assertNoSimilarSource } from "../lib/scf/suggest-source.js";
 import type { EvaluateOptions, EvaluateProps, EvaluateResult, Sources } from "./types.js";
 
 // Keep the registry nested so Promise resolution cannot read an entry named "then".
@@ -18,7 +19,14 @@ export type PrepareDependencies = (
 export function prepareRawMdxModules(
   sources: Sources,
   entries: RuntimeModules,
-  { mdxOptions, parseFrontmatter, disableRuntimeCache, scope }: EvaluateOptions,
+  {
+    mdxOptions,
+    parseFrontmatter,
+    disableRuntimeCache,
+    scope,
+    disableImports,
+    disableNativeImportFallback,
+  }: EvaluateOptions,
   components: EvaluateProps["components"],
   evaluateDocument: (
     props: EvaluateProps & { options: EvaluateOptions },
@@ -26,6 +34,7 @@ export function prepareRawMdxModules(
     sourceKey: string,
   ) => Promise<EvaluateResult>,
 ): PrepareDependencies {
+  const nativeFallback = !disableImports && disableNativeImportFallback !== true;
   const prepared = Object.create(null) as Record<string, ModuleNamespace>;
   const active: string[] = [];
   let inheritedScope: EvaluateOptions["scope"];
@@ -105,12 +114,16 @@ export function prepareRawMdxModules(
 
     const modules = new Proxy(prepared, {
       getOwnPropertyDescriptor(target, key) {
-        return (
-          Reflect.getOwnPropertyDescriptor(target, key) ??
-          (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)
-            ? { configurable: true }
-            : undefined)
-        );
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        if (descriptor) return descriptor;
+
+        if (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)) {
+          return { configurable: true };
+        }
+
+        // With the fallback, the native loader reports the missing module.
+        if (!nativeFallback) assertNoSimilarSource(String(key), sources);
+        return undefined;
       },
       get(target, key): unknown {
         if (Object.hasOwn(target, key)) return Reflect.get(target, key) as unknown;
