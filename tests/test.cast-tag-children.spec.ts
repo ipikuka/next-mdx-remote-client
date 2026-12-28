@@ -56,14 +56,23 @@ const slug: Plugin<[], HastRoot> = () => (tree, file) => {
   });
 };
 
+/** Without instances, "compile-once" gives the same IDs without a prefix. */
+const withoutInstance = (id: string) =>
+  id.replace(/^(card|avatar|outer)(-\d)?-(?=\w+-title)/, "");
+
 describe.each([
-  ["evaluate", viaEvaluate],
-  ["serialize", viaSerialize],
-])("a tag with children in SICF with %s", (_, render) => {
+  ["evaluate", "compile-per-occurrence", viaEvaluate],
+  ["serialize", "compile-per-occurrence", viaSerialize],
+  ["evaluate", "compile-once", viaEvaluate],
+  ["serialize", "compile-once", viaSerialize],
+] as const)("a tag with children in %s with %s", (_, mode, render) => {
+  const expectIds = (ids: string[], expected: string[]) =>
+    expect(ids).toEqual(mode === "compile-once" ? expected.map(withoutInstance) : expected);
+
   async function run(
     article: string,
     documents: Record<string, string> = {},
-    sourcesCompilation: Mode = "compile-per-occurrence",
+    sourcesCompilation: Mode = mode,
   ): Promise<Result> {
     const mdast: string[] = [];
     const hast: string[] = [];
@@ -112,7 +121,7 @@ describe.each([
       `${imports}## Main\n\n<Avatar />\n\n<Card>\n  <Avatar />\n</Card>\n\n<Card />`,
     );
 
-    expect(idsOf(html)).toEqual([
+    expectIds(idsOf(html), [
       "main",
       "avatar-avatar-title",
       "card-card-title",
@@ -126,11 +135,7 @@ describe.each([
   it("does not need another use of the document", async () => {
     const { html, hast } = await run(`${imports}<Avatar />\n\n<Card>\n  <Avatar />\n</Card>`);
 
-    expect(idsOf(html)).toEqual([
-      "avatar-avatar-title",
-      "card-card-title",
-      "avatar-1-avatar-title",
-    ]);
+    expectIds(idsOf(html), ["avatar-avatar-title", "card-card-title", "avatar-1-avatar-title"]);
     expect(hast).toEqual(idsOf(html));
   });
 
@@ -139,7 +144,7 @@ describe.each([
       `${imports}<Card>\n  ## One\n</Card>\n\n<Card>\n  ## Two\n</Card>\n\n<Card>text</Card>`,
     );
 
-    expect(idsOf(html)).toEqual([
+    expectIds(idsOf(html), [
       "card-card-title",
       "one",
       "card-1-card-title",
@@ -156,8 +161,8 @@ describe.each([
       "card.mdx": "## Card Title",
     });
 
-    expect(idsOf(html)).toEqual(["card-card-title"]);
-    expect(hast).toEqual(["card-card-title"]);
+    expectIds(idsOf(html), ["card-card-title"]);
+    expectIds(hast, ["card-card-title"]);
     expect(mdast).toEqual(["Card Title"]);
   });
 
@@ -166,11 +171,7 @@ describe.each([
       "card.mdx": "{props.children}\n\n## Card Title\n\n<div>{props.children}</div>",
     });
 
-    expect(idsOf(html)).toEqual([
-      "avatar-avatar-title",
-      "card-card-title",
-      "avatar-avatar-title",
-    ]);
+    expectIds(idsOf(html), ["avatar-avatar-title", "card-card-title", "avatar-avatar-title"]);
     expect(hast).toEqual(idsOf(html));
   });
 
@@ -180,8 +181,8 @@ describe.each([
         '## Card Title\n\n{true && props.children}\n\n{props["children"]}\n\n{props.title}\n\n{/* props.children */}',
     });
 
-    expect(idsOf(html)).toEqual(["card-card-title", "inside", "inside"]);
-    expect(hast).toEqual(["card-card-title"]);
+    expectIds(idsOf(html), ["card-card-title", "inside", "inside"]);
+    expectIds(hast, ["card-card-title"]);
   });
 
   it("keeps {props.children} of the article and of a tag without children", async () => {
@@ -189,7 +190,7 @@ describe.each([
       `${imports}{props.children}\n\n<Card />\n\n<Card>\n  {props.children}\n</Card>`,
     );
 
-    expect(idsOf(html)).toEqual(["card-card-title", "card-1-card-title"]);
+    expectIds(idsOf(html), ["card-card-title", "card-1-card-title"]);
     expect(hast).toEqual(idsOf(html));
   });
 
@@ -204,7 +205,8 @@ describe.each([
 
     expect(mdast).toEqual(["Outer", "Card Title", "Own", "Inside", "Card Title", "Deep"]);
     expect(hast).toEqual(idsOf(html));
-    expect(new Set(hast).size).toBe(6);
+    // The two uses of "card.mdx" share their IDs with "compile-once".
+    expect(new Set(hast).size).toBe(mode === "compile-once" ? 5 : 6);
   });
 
   it("records that the children belong to the document with the tag", async () => {
@@ -215,15 +217,16 @@ describe.each([
         '---\nname: outer\n---\nimport Card from "./card.mdx"\n\n<Card>\n  ## Own\n</Card>',
     };
 
-    // The lookup of "compile-once" stays registered, and must not see the internal source ID.
+    // The lookup of "compile-once" stays registered, and must not find an internal source ID.
     await run(article, documents, "compile-once");
     const { origins } = await run(article, documents);
 
+    const instance = (id: string) => (mode === "compile-once" ? undefined : id);
     const expected = [
-      `Card Title: ${base}card.mdx, card, card`,
+      `Card Title: ${base}card.mdx, ${instance("card")}, card`,
       "Inside: undefined, undefined, article",
-      `Card Title: ${base}card.mdx, card-1, card`,
-      `Own: ${base}outer.mdx, outer, outer`,
+      `Card Title: ${base}card.mdx, ${instance("card-1")}, card`,
+      `Own: ${base}outer.mdx, ${instance("outer")}, outer`,
     ];
     expect(origins).toEqual([...expected, ...expected]);
   });

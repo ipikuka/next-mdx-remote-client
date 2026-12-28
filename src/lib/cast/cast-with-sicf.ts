@@ -20,6 +20,7 @@ import {
   registerSourceDeclarations,
   shareSourceContext,
 } from "../source-context.js";
+import { isChildrenSlot } from "./children-slot.js";
 import type { ComposedRegistration } from "./operate-in-cast.js";
 import type { CompileMdxOptions } from "../types.js";
 import { passVfileDataIntoScope, type VfileDataIntoScope } from "../util.js";
@@ -57,24 +58,6 @@ function snapshotSites(original: SyntaxNode, copy: SyntaxNode) {
   }
 
   return sites;
-}
-
-/** Whether the node is `{props.children}`, which shows the children of a tag. */
-function isChildrenSlot(node: Readonly<SyntaxNode>): boolean {
-  if (node.type !== "mdxFlowExpression" && node.type !== "mdxTextExpression") return false;
-
-  const statement = node.data?.estree?.body[0];
-  if (statement?.type !== "ExpressionStatement") return false;
-
-  const { expression } = statement;
-  return (
-    expression.type === "MemberExpression" &&
-    !expression.computed &&
-    expression.object.type === "Identifier" &&
-    expression.object.name === "props" &&
-    expression.property.type === "Identifier" &&
-    expression.property.name === "children"
-  );
 }
 
 function createStage<T extends Root>(
