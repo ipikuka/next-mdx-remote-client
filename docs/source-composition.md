@@ -195,6 +195,49 @@ Your options apply to them as well:
 
 Two options are different: `disableImports` and `disableExports` apply **only to the article**. An imported document keeps its `import` and `export` statements, because composition needs them. So put only documents that you trust in `sources`.
 
+### Use a document inside a sentence
+
+`warning.mdx` has one sentence:
+
+```mdx
+**back up your data.**
+```
+
+The article uses it inside a sentence, and also alone:
+
+```mdx
+import Warning from "./warning.mdx"
+
+Before you upgrade, <Warning />
+
+<Warning />
+```
+
+MDX puts a `<p>` around the text of each document, so the first use is a paragraph inside a paragraph:
+
+```html
+<p>Before you upgrade, <p><strong>back up your data.</strong></p></p>
+```
+
+HTML does not allow this. The browser changes the structure, and React reports a hydration error. To fix it, tell the document to use a `<span>` instead of a `<p>`, only for this use:
+
+```mdx
+import Warning from "./warning.mdx"
+
+Before you upgrade, <Warning components={{ p: "span" }} />
+
+<Warning />
+```
+
+Now both uses are correct:
+
+```html
+<p>Before you upgrade, <span><strong>back up your data.</strong></span></p>
+<p><strong>back up your data.</strong></p>
+```
+
+`components` is a prop of every MDX document. Your other `components` still work. This is for a document with one paragraph: a heading or a list cannot be inside a sentence at all.
+
 ### Markdown documents (`.md`)
 
 Every document in `sources` is compiled as MDX, also if its name ends with `.md`. Some Markdown is not valid MDX, such as an HTML comment, and gives an error:
@@ -777,6 +820,7 @@ export default function Page({ scope, ...props }: Props) {
 | `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
 | `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |
 | `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
+| React reports a hydration error, such as `<p> cannot be a descendant of <p>` | A document is used inside a sentence. See [Use a document inside a sentence](#use-a-document-inside-a-sentence). |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
 | A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
 | The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}` (see [Composed AST](#composed-ast-cast)), or it is [passed with `components`](#a-document-passed-with-components). |
