@@ -189,6 +189,7 @@ Your options apply to them as well:
 | Plugins in `mdxOptions` | Work on it, separately from the article |
 | `components` | Can be used |
 | `scope` | Can be used, such as `{author}` above |
+| Values from `vfileDataIntoScope` | Can be used, but they are the values of the article: `{readingTime}` in `note.mdx` is the reading time of the article. See [an example](../README.md#vfiledataintoscope). |
 | Frontmatter, with `parseFrontmatter: true` | Each document sees **its own**: `{frontmatter.title}` in `note.mdx` is the title of `note.mdx` |
 | Props | `<Note color="red" />` in the article is `{props.color}` in `note.mdx` |
 
