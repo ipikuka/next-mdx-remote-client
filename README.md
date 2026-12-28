@@ -296,6 +296,9 @@ In order to create a table of contents (TOC) I use **`remark-flexible-toc`** in 
 
 That's it! So easy!
 
+> [!NOTE]
+> A heading that contains a value, such as `# {frontmatter.title}`, has no text for the table of contents yet, because plugins run before the MDX does. See [a heading that contains a value](docs/source-composition.md#a-heading-that-contains-a-value) for the solution.
+
 ```tsx
 import { Suspense } from "react";
 import { MDXRemote, type MDXRemoteOptions } from "next-mdx-remote-client/rsc";
@@ -1196,6 +1199,9 @@ You can have a look at an example [TableOfContentComponent](https://github.com/t
 In order to create a table of contents (TOC) I use **`remark-flexible-toc`** in the remark plugins and pass the table of contents objects `vFile.data.toc` into the `scope` via the option `vfileDataIntoScope`.
 
 That's it! So easy!
+
+> [!NOTE]
+> A heading that contains a value, such as `# {frontmatter.title}`, has no text for the table of contents yet, because plugins run before the MDX does. See [a heading that contains a value](docs/source-composition.md#a-heading-that-contains-a-value) for the solution.
 
 ```tsx
 import { MDXClient, type MDXComponents } from 'next-mdx-remote-client';
