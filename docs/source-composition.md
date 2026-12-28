@@ -549,6 +549,8 @@ export const name = "Ada"
 
 The last one is the reason for `getDeclarations`. The table of contents plugin works on the article and its imported documents together, and that tree does not contain their `import` and `export` lines. `getSourceDeclarations` gives the plugin the lines of the document that a heading comes from. Without it, the link text is only "Hello". The slug plugin does not need it, because it works on each document separately, with its `export` lines. This needs `unified-mdx-expression-values` 1.1.0 or later.
 
+**Props do not work this way.** If `install.mdx` has `## Install {props.name}` and the article says `<Install name="date-fns" />`, the ID is still `install-`. The value of a prop is known only when the page renders. For such a heading, write the ID yourself: `<h2 id={props.name}>Install {props.name}</h2>`. The ID is then correct, but the heading is not in the table of contents.
+
 In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
 
 You do not need `sources` for this. The same list works for an article without imported documents.
