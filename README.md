@@ -2266,6 +2266,8 @@ Keep in mind:
 - In the `pages` router, the values are those passed to `serialize`. If the client passes a different `scope`, IDs built from it are not updated.
 - Outside NMRC, for example with `@next/mdx`, the function returns `undefined`.
 
+For a condition around a component, such as `{showFaq && <Faq />}`, the same package has `remarkMdxResolveExpressions`, which takes `getSourceContext` too. See [Show a document only sometimes](docs/source-composition.md#show-a-document-only-sometimes).
+
 ### `getSourceDeclarations`
 
 It returns the `import` and `export` statements of the node's document, in document order. Like `getSourceContext`, it does not need `sources`.
