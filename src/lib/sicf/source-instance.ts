@@ -52,7 +52,8 @@ export function createSourceInstanceAllocator() {
   };
 }
 
-let zones: WeakMap<object, SourceInstance> | undefined;
+/** `null` records that a composed node belongs to the article, which has no instance. */
+let zones: WeakMap<object, SourceInstance | null> | undefined;
 
 /**
  * Returns the SICF instance that a node or VFile belongs to. A node without a recorded
@@ -64,7 +65,7 @@ export function getSourceInstance(target: Node | VFile): SourceInstance | undefi
   if (zone) return zone;
 
   const file = getSourceFile(target);
-  return file && zones.get(file);
+  return (file && zones.get(file)) ?? undefined;
 }
 
 /** Returns the `instanceId` of the SICF instance that a node or VFile belongs to. */
@@ -72,12 +73,18 @@ export function getSourceInstanceId(target: Node | VFile): string | undefined {
   return getSourceInstance(target)?.instanceId;
 }
 
-/** The instance recorded for the target itself, without looking up its document. */
-export function recordedSourceInstance(target: object): SourceInstance | undefined {
+/**
+ * The instance recorded for the target itself, without looking up its document, or `null`
+ * for a composed node that is recorded as a node of the article.
+ */
+export function recordedSourceInstance(target: object): SourceInstance | null | undefined {
   return zones?.get(target);
 }
 
-export function registerSourceInstance(target: Node | VFile, zone: SourceInstance): void {
+export function registerSourceInstance(
+  target: Node | VFile,
+  zone: SourceInstance | null,
+): void {
   (zones ??= new WeakMap()).set(target, zone);
 }
 

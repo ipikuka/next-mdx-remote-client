@@ -30,7 +30,7 @@ export function getSourceId(target: Node | VFile): string | undefined {
 /** The identity recorded for the target itself, without looking up its document. */
 export function recordedSourceId(target: object): string | undefined {
   const instance = recordedSourceInstance(target);
-  if (instance) return instance.sourceId;
+  if (instance !== undefined) return instance?.sourceId;
 
   // The utility accessors use WeakMap lookups, not AST shape inspection. Composed SICF
   // nodes are recorded as instances above, so these lookups only see SCF identities.

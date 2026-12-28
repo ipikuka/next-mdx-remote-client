@@ -125,11 +125,7 @@ export function planInstances(
   for (let node = pending.pop(); node; node = pending.pop()) {
     if ((node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") && node.name) {
       names.add(node.name.split(".")[0]);
-      if (
-        node.type === "mdxJsxFlowElement" &&
-        !/^[a-z]/.test(node.name) &&
-        node.children.length === 0
-      ) {
+      if (node.type === "mdxJsxFlowElement" && !/^[a-z]/.test(node.name)) {
         const sourceId = defaults.get(node.name);
         if (sourceId !== undefined) {
           if (seen.has(node)) throw new Error(`${instanceError} Shared JSX use-site node.`);

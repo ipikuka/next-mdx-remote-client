@@ -501,17 +501,17 @@ describe("SICF CAST", () => {
       },
     });
     expect(html(result)).toContain("42");
-    expect(summarize(md[0]).map((node) => node.zone)).toEqual(
-      Array(summarize(md[0]).length).fill(undefined),
-    );
-    expect(summarize(hs[0]).map((node) => node.zone)).toEqual(
-      Array(summarize(hs[0]).length).fill(undefined),
-    );
+    // Only <Note>…</Note> is a use. The <Note /> in module.mdx stays opaque.
+    for (const tree of [md[0], hs[0]]) {
+      const zones = summarize(tree).map((node) => node.zone);
+      expect(zones.filter((zone) => zone !== undefined)).toEqual(["note"]);
+    }
+
     expect(
       summarize(md[0])
         .filter((node) => node.type === "mdxJsxFlowElement")
         .map((node) => node.name),
-    ).toEqual(["Note", "div", null, "External"]);
+    ).toEqual(["div", null, "External"]);
   });
 
   it.each(["md", "detect"] as const)(
