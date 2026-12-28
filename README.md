@@ -189,6 +189,9 @@ import { evaluate, MDXRemote } from "next-mdx-remote-client/rsc";
 > If you need to get the **frontmatter** and the **resulting scope** --> use **`evaluate`**\
 > If you don't need --> use **`MDXRemote`**
 
+> [!IMPORTANT]
+> `evaluate` and `MDXRemote` need the Node.js runtime, which is the default in Next.js. They do not work in a route with `export const runtime = "edge"`, because the Edge runtime does not allow running code from a string, and that is how the compiled MDX runs.
+
 Let's give some examples how to use **`next-mdx-remote-client`** in "app" router first, then explain the exposed function and component.
 
 ### Examples for `app` router
@@ -526,6 +529,23 @@ If you provide the generic **type parameters**, as in `await evaluate<Frontmatte
 
 In the above example, I assume you use **`remark-flexible-toc`** remark plugin in order to collect the headings from MDX content, and you pass that information into the `scope` via `vfileDataIntoScope` option.
 
+### Which errors are in `error`?
+
+`evaluate` compiles and runs the MDX, but does not render it. So `error` has the errors that happen before rendering, and `MDXRemote` passes the same errors to `onError`:
+
+| The problem | Where you see it |
+| --- | --- |
+| A syntax error in the MDX, or a plugin that throws | `error` / `onError` |
+| [Invalid frontmatter](#invalid-frontmatter) | `error` / `onError` |
+| An import that cannot be found, or documents that import each other in a circle | `error` / `onError` |
+| Code in an `export` that throws, such as `export const a = b.c` without `b` | `error` / `onError` |
+| Options that do not work together, such as `sourcesCompilation` without `sources` | `error` / `onError` |
+| A component that you did not pass: `<Foo />` | While rendering |
+| A variable that does not exist: `{foo}` | While rendering |
+| A component that throws while it renders | While rendering |
+
+`onError` does not catch the errors of the last three rows. In Next.js, you see them in [`error.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/error).
+
 ### Find the syntax error
 
 If the MDX has a syntax error, `error.message` marks its place in the source:
@@ -750,6 +770,8 @@ const options: EvaluateOptions = {
 
 This strips authored export declarations. A successful evaluation still returns the compiled component as `mod.default`.
 
+It applies only to the article. The documents in [`sources`](#sources) keep their `export` statements, because the documents that import them may need them.
+
 #### `disableImports`
 
 It is a **boolean** option whether or not stripping the `import statements` out from the MDX source.
@@ -763,6 +785,8 @@ const options: EvaluateOptions = {
 ```
 
 This strips static import declarations. Authored `import()` expressions like `import("date-fns")` and re-export declarations like `export { format } from "date-fns";` are not removed by this option.
+
+It applies only to the article. The documents in [`sources`](#sources) keep their `import` statements, because they cannot find their components without them.
 
 When `modules` or `sources` is supplied, setting `disableImports: true` also disables native module import fallback for both static and dynamic module lookups. Any remaining module lookups use only the supplied registry.
 
@@ -2329,6 +2353,8 @@ import remarkMdxRemoveExpressions from "remark-mdx-remove-expressions";
 Allowing **`import` declarations** and **`export` declarations** inside MDX can introduce serious risks if the content is not strictly controlled. **`next-mdx-remote-client`** provides options to disable ESM blocks (`mdxjsEsm`) for this reason.
 
 Dynamic `import()` expressions remain when static imports are disabled. In other words, `disableImports: true` removes `import x from "y"` statements, but not `import("y")` expressions or `export { x } from "y"` statements. If you supply `modules` or `sources`, these can load only what you supplied; anything else is an error. To remove `import("y")` expressions as well, use a plugin such as [`remark-mdx-remove-expressions`](https://github.com/ipikuka/remark-mdx-remove-expressions).
+
+`disableImports` and `disableExports` apply only to the article, not to the documents in `sources`. Plugins apply to all of them. Put only documents that you trust in `sources`.
 
 In RSC, an import that you did not supply in `modules` or `sources` is loaded natively, so MDX can load any module the server can reach. `disableNativeImportFallback: true` turns such an import into an error. This limits what MDX can import, but it is not a sandbox: expressions in the MDX still run.
 

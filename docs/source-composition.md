@@ -192,6 +192,8 @@ Your options apply to them as well:
 | Frontmatter, with `parseFrontmatter: true` | Each document sees **its own**: `{frontmatter.title}` in `note.mdx` is the title of `note.mdx` |
 | Props | `<Note color="red" />` in the article is `{props.color}` in `note.mdx` |
 
+Two options are different: `disableImports` and `disableExports` apply **only to the article**. An imported document keeps its `import` and `export` statements, because composition needs them. So put only documents that you trust in `sources`.
+
 ## 3. Read the documents from files
 
 You do not want to write the addresses by hand. This helper reads one article and all partials. It works in both routers:
