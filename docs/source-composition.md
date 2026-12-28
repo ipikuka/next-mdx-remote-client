@@ -195,6 +195,66 @@ Your options apply to them as well:
 
 Two options are different: `disableImports` and `disableExports` apply **only to the article**. An imported document keeps its `import` and `export` statements, because composition needs them. So put only documents that you trust in `sources`.
 
+### Markdown documents (`.md`)
+
+Every document in `sources` is compiled as MDX, also if its name ends with `.md`. Some Markdown is not valid MDX, such as an HTML comment, and gives an error:
+
+```md
+<!-- shown under each article -->
+
+## Newsletter
+
+**Subscribe** to our newsletter.
+```
+
+If you have such files, set `format: "detect"`. The end of the key then decides: `.md` and `.markdown` are Markdown, everything else is MDX.
+
+```tsx
+import { evaluate } from "next-mdx-remote-client/rsc";
+
+const article = `
+import Newsletter from "./newsletter.md"
+
+# My article
+
+<Newsletter />
+`;
+
+const newsletter = `
+<!-- shown under each article -->
+
+## Newsletter
+
+**Subscribe** to our newsletter.
+`;
+
+export default async function Page() {
+  const { content, error } = await evaluate({
+    source: article,
+    options: {
+      sources: { "https://example.com/newsletter.md": newsletter },
+      mdxOptions: {
+        baseUrl: "https://example.com/article.mdx",
+        format: "detect",
+      },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return content;
+}
+```
+
+Markdown knows less than MDX. In a `.md` document with `format: "detect"`:
+
+- `import`, `export` and `{name}` are normal text, and components such as `<Card />` do not work.
+- HTML tags are removed, but their text stays: `<u>new</u>` becomes `new`. To keep the tags, add the plugin [`rehype-raw`](https://github.com/rehypejs/rehype-raw) as shown [below](#composed-ast-cast).
+
+So do not use `"detect"` if your `.md` files contain `{props.name}` or components. Name them `.mdx`, or leave `format` out. The article itself is MDX here, because it is given as a string and has no file name.
+
+Do not set `format: "md"` for this. It makes the article Markdown too, and Markdown cannot import anything.
+
 ## 3. Read the documents from files
 
 You do not want to write the addresses by hand. This helper reads one article and all partials. It works in both routers:
@@ -712,6 +772,7 @@ export default function Page({ scope, ...props }: Props) {
 | What you see | What to do |
 | --- | --- |
 | `Module "…" is not registered in "sources"` | Add the document to `sources` with exactly the key in the message. If the message ends with `Did you mean "…"?`, the import is probably misspelled or points to another folder. If it is not an MDX document, use [`modules`](#4-import-packages-and-components-too). |
+| A `.md` document gives an MDX error, such as ``Unexpected character `!` `` | It is compiled as MDX. Set `format: "detect"`. See [Markdown documents](#markdown-documents-md). |
 | `Expected a raw MDX source string for "…"` | The value in `sources` must be text. A compiled document or a component goes in `modules`. |
 | `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
 | `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |

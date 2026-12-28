@@ -9,6 +9,7 @@ import { explainNativeImportError } from "../lib/mrf/native-import-error.js";
 import { createNativeImportLog, type NativeImportLog } from "../lib/mrf/native-import-log.js";
 import { runWithNativeModuleResolution } from "../lib/mrf/run-with-native-fallback.js";
 import { prepare } from "../lib/prepare.js";
+import { withSourceFormat } from "../lib/scf/source-format.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope, runSync, runAsync, nestDocument } from "../lib/run.js";
@@ -159,7 +160,7 @@ async function evaluateDocument<
 
   try {
     const { compiledSource, staticDependencies } = await compile(vfile, {
-      mdxOptions: { ...mdxOptions, providerImportSource: "#" },
+      mdxOptions: { ...withSourceFormat(mdxOptions, vfile), providerImportSource: "#" },
       disableExports,
       disableImports,
       debugCompiledSource: debug?.compiledSource,
