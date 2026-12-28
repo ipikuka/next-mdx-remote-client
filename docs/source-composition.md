@@ -575,6 +575,102 @@ The heading in `intro.mdx` now has the ID `intro-usage`.
 
 If the **same** document is used twice, both uses still get the same ID, because the document is compiled once. That is what [source instance composition](source-instance-composition.md) solves.
 
+### A document passed with `components`
+
+In MDX, you can give a document to another document with the `components` prop. The page shows it, but **its headings are missing from the table of contents**. The examples use these two documents:
+
+`note.mdx`:
+
+```mdx
+## Note title
+
+This is a note.
+```
+
+`card.mdx`, which changes in each example.
+
+#### Not supported: `components={{ Note }}`
+
+`card.mdx` uses `<Note />` but does not import it:
+
+```mdx
+## Card title
+
+<Note />
+```
+
+The article passes it:
+
+```mdx
+import Card from "./card.mdx"
+import Note from "./note.mdx"
+
+# My article
+
+<Card components={{ Note }} />
+```
+
+| Heading | On the page | In the table of contents |
+| --- | --- | --- |
+| My article | Yes | Yes |
+| Card title | Yes | Yes |
+| Note title | Yes | **No** |
+
+`components={{ Note }}` is JavaScript, and its value is known only when the MDX runs. Plugins run before that. In `card.mdx` they see `<Note />`, but no import that tells which document it is. There is no error or warning.
+
+#### Supported: import it where you use it
+
+If the card always shows the same note, import the note in `card.mdx`:
+
+```mdx
+import Note from "./note.mdx"
+
+## Card title
+
+<Note />
+```
+
+The article does not pass anything:
+
+```mdx
+import Card from "./card.mdx"
+
+# My article
+
+<Card />
+```
+
+#### Supported: pass it as content
+
+If the article decides what the card shows, write `{props.children}` in `card.mdx`:
+
+```mdx
+## Card title
+
+{props.children}
+```
+
+The article puts the note inside the card:
+
+```mdx
+import Card from "./card.mdx"
+import Note from "./note.mdx"
+
+# My article
+
+<Card>
+  <Note />
+</Card>
+```
+
+Both supported examples give the same result:
+
+| Heading | On the page | In the table of contents |
+| --- | --- | --- |
+| My article | Yes | Yes |
+| Card title | Yes | Yes |
+| Note title | Yes | Yes |
+
 ## An empty registry
 
 `sources: {}` turns the feature on, but `sources: undefined` does not. You will not write `{}` yourself, but your code may produce it: the helper in step 3 returns `{}` if there are no partials.
@@ -604,6 +700,7 @@ export default function Page({ scope, ...props }: Props) {
 - **`import("./note.mdx")`** finds a document only if a normal `import` also imports it. Otherwise it is an error.
 - **Documents cannot import each other in a circle.** If `a.mdx` imports `b.mdx` and `b.mdx` imports `a.mdx`, you get an error that shows the circle.
 - **`await` at the top of a document** works only in the `app` router.
+- **The headings of a document passed with `components={{ Note }}`** are not in the table of contents. See [what to write instead](#a-document-passed-with-components).
 
 ## Troubleshooting
 
@@ -616,4 +713,4 @@ export default function Page({ scope, ...props }: Props) {
 | `Circular MDX dependency: …` | The documents import each other. Remove one of the imports. |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
 | A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
-| The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}`. See [Composed AST](#composed-ast-cast). |
+| The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}` (see [Composed AST](#composed-ast-cast)), or it is [passed with `components`](#a-document-passed-with-components). |
