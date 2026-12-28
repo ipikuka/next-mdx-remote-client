@@ -567,7 +567,7 @@ Five things to know:
 
 - **It is for collecting information, not for changing the page.** With `sources`, if a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
 - **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
-- **Only simple uses are included:** `<Note />`, `<Note color="red" />` or `<Note>text</Note>` without text next to it, also inside a list, a quote or another tag. A use inside a sentence or inside `{...}` still renders, but the plugin does not see its headings.
+- **Only simple uses are included:** `<Note />`, `<Note color="red" />` or `<Note>text</Note>` without text next to it, also inside a list, a quote or another tag. A use inside a sentence or inside `{...}` still renders, but the plugin does not see its headings. For a condition, such as `{showFaq && <Faq />}`, see [Show a document only sometimes](#show-a-document-only-sometimes).
 - **The content of `<Note>text</Note>` takes the place of `{props.children}`** in `note.mdx`, as on the page. Write `{props.children}` alone in the braces: with `{props.open && props.children}`, the content can appear on the page, but the plugin does not see its headings.
 - **The plugin must be a plain function of the tree and the file.** A plugin that uses `this`, such as a parser, does not work with the wrappers.
 
@@ -658,6 +658,92 @@ The last one is the reason for `getDeclarations`. The table of contents plugin w
 In the `pages` router, import from `next-mdx-remote-client/serialize` instead of `/rsc`.
 
 You do not need `sources` for this. The same list works for an article without imported documents.
+
+### Show a document only sometimes
+
+An author can show a document only when a condition is true:
+
+```mdx
+{frontmatter.showFaq && <Faq />}
+```
+
+The page is correct, but the headings of `faq.mdx` are not in the table of contents: plugins see only code in `{...}`, not a `<Faq />`.
+
+If the value is known before the document is compiled, use [`remarkMdxResolveExpressions`](https://github.com/ipikuka/unified-mdx-expression-values#resolve-conditions-around-jsx). It puts `<Faq />` in the place of the condition, or removes the condition:
+
+```bash
+npm install unified-mdx-expression-values
+```
+
+```tsx
+import {
+  evaluate,
+  getSourceContext,
+  operateOnlyInComposedAst,
+} from "next-mdx-remote-client/rsc";
+import rehypeFlexibleToc, { type TocItem } from "rehype-flexible-toc";
+import rehypeFlexibleSlug from "rehype-flexible-slug";
+import { remarkMdxResolveExpressions } from "unified-mdx-expression-values";
+
+const source = `---
+showFaq: true
+---
+
+import Faq from "./faq.mdx"
+
+## Introduction
+
+{frontmatter.showFaq && <Faq />}
+`;
+
+export default async function Page() {
+  const { content, scope, error } = await evaluate<{ showFaq: boolean }, { toc?: TocItem[] }>({
+    source,
+    options: {
+      parseFrontmatter: true,
+      sources: { "https://example.com/faq.mdx": "## Questions" },
+      vfileDataIntoScope: "toc",
+      mdxOptions: {
+        baseUrl: "https://example.com/article.mdx",
+        remarkPlugins: [[remarkMdxResolveExpressions, { getContext: getSourceContext }]],
+        rehypePlugins: [rehypeFlexibleSlug, operateOnlyInComposedAst(rehypeFlexibleToc)],
+      },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return (
+    <>
+      <ul>
+        {scope.toc?.map((item) => (
+          <li key={item.href}>
+            <a href={item.href}>{item.value}</a>
+          </li>
+        ))}
+      </ul>
+      {content}
+    </>
+  );
+}
+```
+
+| `showFaq` | On the page | In the table of contents |
+| --- | --- | --- |
+| `true` | Introduction, Questions | Introduction, Questions |
+| `false` | Introduction | Introduction |
+
+Write the plugin first in `remarkPlugins`. The value can come from the frontmatter, from `scope`, or from an `export const` in the document. The decision is made when the document is compiled, so do not use the plugin for a value that changes later in the browser. This needs `unified-mdx-expression-values` 1.3.0 or later.
+
+**If only your application knows the value**, always write `<Faq />` in the article, and give an empty text when it should not be shown. This needs no plugin:
+
+```ts
+const sources = {
+  "https://example.com/faq.mdx": showFaq ? "## Questions" : "",
+};
+```
+
+**Do not hide the document with a component**, such as `<Show when={false}><Faq /></Show>`. The table of contents is made before `Show` runs, so it has a link to "Questions", but the heading is not on the page.
 
 ### The same heading in two documents
 
@@ -823,4 +909,4 @@ export default function Page({ scope, ...props }: Props) {
 | React reports a hydration error, such as `<p> cannot be a descendant of <p>` | A document is used inside a sentence. See [Use a document inside a sentence](#use-a-document-inside-a-sentence). |
 | The table of contents links to the wrong place | Two headings have the same ID. See [the same heading in two documents](#the-same-heading-in-two-documents). |
 | A heading is missing from the table of contents, or its link has no text | The heading may contain a value, such as `{frontmatter.title}`. See [a heading that contains a value](#a-heading-that-contains-a-value). |
-| The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}` (see [Composed AST](#composed-ast-cast)), or it is [passed with `components`](#a-document-passed-with-components). |
+| The headings of an imported document are missing from the table of contents | The document is used inside a sentence or inside `{...}` (see [Composed AST](#composed-ast-cast), and for a condition, [Show a document only sometimes](#show-a-document-only-sometimes)), or it is [passed with `components`](#a-document-passed-with-components). |
