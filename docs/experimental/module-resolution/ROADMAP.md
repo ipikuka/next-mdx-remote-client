@@ -137,13 +137,13 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                | Complete; published in beta.16               |
 | MR44    | The exact place of MDX errors in the code frame, see CURRENT-SPEC              | Complete; published in beta.16               |
 | MR45    | The file name and the line of the file in compile errors, see CURRENT-SPEC     | Complete; published in beta.17               |
-| MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC   | Complete; not published                      |
-| MR47    | `getSourceId` for documents that SICF does not place, see CURRENT-SPEC         | Complete; not published                      |
-| MR48    | Copy `scope` instead of writing into the object of the caller                  | Complete; not published                      |
-| MR49    | Return invalid frontmatter as `error`, with the name of the document           | Complete; not published                      |
-| MR50    | Names of an imported document win over `scope`; explain the clash in the root  | Complete; not published                      |
-| MR51    | A tag with children is a use in SICF; its children replace `{props.children}`  | Complete; not published                      |
-| MR52    | The same composed AST rule for a tag with children in SCF                      | Complete; not published                      |
+| MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC   | Complete; published in beta.18               |
+| MR47    | `getSourceId` for documents that SICF does not place, see CURRENT-SPEC         | Complete; published in beta.18               |
+| MR48    | Copy `scope` instead of writing into the object of the caller                  | Complete; published in beta.19               |
+| MR49    | Return invalid frontmatter as `error`, with the name of the document           | Complete; published in beta.19               |
+| MR50    | Names of an imported document win over `scope`; explain the clash in the root  | Complete; published in beta.19               |
+| MR51    | A tag with children is a use in SICF; its children replace `{props.children}`  | Complete; published in beta.20               |
+| MR52    | The same composed AST rule for a tag with children in SCF                      | Complete; published in beta.20               |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
