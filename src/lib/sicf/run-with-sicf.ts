@@ -25,6 +25,7 @@ export async function runWithSourceInstances(
   instances: Modules,
   nativeFallback: boolean,
   disableImports: boolean | undefined,
+  sources: object,
   logNativeImport?: NativeImportLog,
 ): Promise<RunResult> {
   assertRuntimeScope(options.scope);
@@ -42,7 +43,7 @@ export async function runWithSourceInstances(
       disableRuntimeCache,
     );
     return (load(key) as Promise<unknown>).catch((error: unknown) => {
-      throw explainNativeImportError(instanceError, key, error);
+      throw explainNativeImportError(instanceError, key, error, sources);
     });
   }
 

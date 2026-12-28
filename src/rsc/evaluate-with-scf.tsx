@@ -105,6 +105,7 @@ export async function evaluateWithSourceComposition<
         prepare,
         nativeFallback,
         logNativeImport,
+        sources,
         composition,
         false,
         key,
@@ -115,6 +116,7 @@ export async function evaluateWithSourceComposition<
     prepareDependencies,
     nativeFallback,
     logNativeImport,
+    sources,
     composition,
     true,
   );
@@ -133,6 +135,7 @@ async function evaluateDocument<
   prepareDependencies: PrepareDependencies,
   nativeFallback: boolean,
   logNativeImport: NativeImportLog | undefined,
+  sources: Sources,
   composition?: Composition,
   isRoot = false,
   sourceKey?: string,
@@ -195,7 +198,8 @@ async function evaluateDocument<
             scope,
             disableRuntimeCache,
           },
-          (key, error) => explainNativeImportError("[source composition in mdx]", key, error),
+          (key, error) =>
+            explainNativeImportError("[source composition in mdx]", key, error, sources),
           logNativeImport,
         );
 

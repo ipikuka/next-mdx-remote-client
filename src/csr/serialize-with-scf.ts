@@ -9,6 +9,7 @@ import { compile } from "../lib/mrf/compile-with-mrf.js";
 import { isNamespaceObject } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
+import { suggestSource } from "../lib/scf/suggest-source.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope } from "../lib/run.js";
 import { bundleDocuments, type CompiledDocument } from "../lib/scf/bundle-documents.js";
@@ -83,7 +84,7 @@ export async function serializeWithSourceComposition<
 
     if (!hasSource) {
       throw new Error(
-        `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.`,
+        `[source composition in mdx] Module ${JSON.stringify(key)} is not registered in "sources". If it is an MDX document, add its text to "sources". Otherwise, set "enableModuleResolution" to true and supply it through "modules" at execution.${suggestSource(key, sources)}`,
       );
     }
 

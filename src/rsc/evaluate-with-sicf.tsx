@@ -13,6 +13,7 @@ import { createNativeImportLog } from "../lib/mrf/native-import-log.js";
 import { isNamespaceObject, type ModuleNamespace } from "../lib/mrf/module-registry.js";
 import { prepare } from "../lib/prepare.js";
 import { registerSourceId } from "../lib/scf/source-id.js";
+import { assertNoSimilarSource } from "../lib/scf/suggest-source.js";
 import { registerSourceContext } from "../lib/source-context.js";
 import { assertRuntimeScope, nestDocument } from "../lib/run.js";
 import { passVfileDataIntoScope } from "../lib/util.js";
@@ -242,12 +243,16 @@ export async function evaluateWithSourceInstanceComposition<
       // Preserve lazy external lookup, but never select a different parent's raw instance.
       const modules = new Proxy(prepared, {
         getOwnPropertyDescriptor(target, key) {
-          return (
-            Reflect.getOwnPropertyDescriptor(target, key) ??
-            (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)
-              ? { configurable: true }
-              : undefined)
-          );
+          const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+          if (descriptor) return descriptor;
+
+          if (Object.hasOwn(entries, key) || Object.hasOwn(sources, key)) {
+            return { configurable: true };
+          }
+
+          // With the fallback, the native loader reports the missing module.
+          if (!nativeFallback) assertNoSimilarSource(String(key), sources);
+          return undefined;
         },
         get(target, key): unknown {
           if (Object.hasOwn(target, key)) return Reflect.get(target, key) as unknown;
@@ -283,6 +288,7 @@ export async function evaluateWithSourceInstanceComposition<
         privateInstances,
         nativeFallback,
         isRoot ? disableImports : undefined,
+        sources,
         logNativeImport,
       );
     };
