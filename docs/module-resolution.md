@@ -537,6 +537,53 @@ We recommend this for production, because a native import can work on your compu
 
 `disableNativeImportFallback` needs `modules` or `sources`. Without them, setting it is an error: standard MDX would still load the imports natively.
 
+### See which imports are native
+
+A native import gives no sign that it is native. To see it without an error, set `debug: { nativeImports: true }`. In this example, `"date-fns"` is registered, but `"date-fns/locale"` is a separate key and is forgotten:
+
+```tsx
+import { evaluate } from "next-mdx-remote-client/rsc";
+import * as dateFns from "date-fns";
+
+const source = `
+import { format } from "date-fns"
+import { de } from "date-fns/locale"
+
+Published in {format(new Date(2026, 0, 15), "MMMM", { locale: de })}.
+`;
+
+export default async function Page() {
+  const { content, error } = await evaluate({
+    source,
+    options: {
+      modules: { "date-fns": dateFns },
+      debug: { nativeImports: true },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return content;
+}
+```
+
+The page works and shows "Published in Januar." The console of the server prints the import that you forgot:
+
+```
+[next-mdx-remote-client] native import: "date-fns/locale" is not in "modules" or "sources", so Node.js loads it
+```
+
+To fix it, register that key too:
+
+```ts
+import * as dateFns from "date-fns";
+import * as locales from "date-fns/locale";
+
+const modules = { "date-fns": dateFns, "date-fns/locale": locales };
+```
+
+Nothing is printed now, and the import also works after deployment.
+
 ### Components and hooks
 
 **Register every component that uses a hook.** A native import cannot run it, and the page fails with an error like this:
