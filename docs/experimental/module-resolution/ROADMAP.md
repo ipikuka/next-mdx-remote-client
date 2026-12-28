@@ -147,7 +147,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR53    | Suggest a similar key of `sources` when an import is missing                   | Complete; published in beta.21               |
 | MR54    | Report a missing export of a natively loaded module                            | Complete; published in beta.21               |
 | MR55    | Compile `.md` sources as Markdown with `format: "detect"`                      | Complete; published in beta.21               |
-| MR56    | Return the given `scope` with a `serialize` error in SCF and SICF              | Complete; to be published in beta.22         |
+| MR56    | Return the given `scope` with a `serialize` error in SCF and SICF              | Complete; published in beta.22               |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
