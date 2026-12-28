@@ -960,6 +960,54 @@ const options: EvaluateOptions = {
 };
 ```
 
+**With `sources`, the values come only from the article.** The imported documents see the values of the article too, not their own. So a header in its own document can show the reading time of the article:
+
+```tsx
+import { evaluate } from "next-mdx-remote-client/rsc";
+import type { Root } from "mdast";
+import type { VFile } from "vfile";
+
+// stores the reading time of each document in "vfile.data"
+function remarkReadingTime() {
+  return (_tree: Root, file: VFile) => {
+    const words = String(file).split(/\s+/).length;
+    file.data.readingTime = Math.ceil(words / 200);
+  };
+}
+
+const header = `
+Reading time: {readingTime} min
+`;
+
+const article = `
+import Header from "./header.mdx"
+
+<Header />
+
+A long article...
+`;
+
+export default async function Page() {
+  const { content, error } = await evaluate({
+    source: article,
+    options: {
+      sources: { "https://example.com/header.mdx": header },
+      vfileDataIntoScope: "readingTime",
+      mdxOptions: {
+        baseUrl: "https://example.com/article.mdx",
+        remarkPlugins: [remarkReadingTime],
+      },
+    },
+  });
+
+  if (error) return <p>{error.message}</p>;
+
+  return content;
+}
+```
+
+If the article has 1,400 words, the page shows "Reading time: 7 min", although `header.mdx` itself has only a few words. To give an imported document another value, pass it as a prop: `<Bio words={30} />` in the article, and `{props.words}` in `bio.mdx`.
+
 #### `debug`
 
 It prints details to the console of the server while you develop. Nothing is printed by default.
