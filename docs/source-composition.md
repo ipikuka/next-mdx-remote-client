@@ -292,7 +292,7 @@ export default async function Page() {
 Markdown knows less than MDX. In a `.md` document with `format: "detect"`:
 
 - `import`, `export` and `{name}` are normal text, and components such as `<Card />` do not work.
-- HTML tags are removed, but their text stays: `<u>new</u>` becomes `new`. To keep the tags, add the plugin [`rehype-raw`](https://github.com/rehypejs/rehype-raw) as shown [below](#composed-ast-cast).
+- HTML tags are removed. Inside a line, their text stays: `<u>new</u>` becomes `new`. HTML that starts its own block, such as `<div>block</div>`, is removed with its text. To keep the HTML, add the plugin [`rehype-raw`](https://github.com/rehypejs/rehype-raw) as shown [below](#composed-ast-cast).
 
 So do not use `"detect"` if your `.md` files contain `{props.name}` or components. Name them `.mdx`, or leave `format` out. The article itself is MDX here, because it is given as a string and has no file name.
 
@@ -734,6 +734,8 @@ export default async function Page() {
 | `false` | Introduction | Introduction |
 
 Write the plugin first in `remarkPlugins`. The value can come from the frontmatter, from `scope`, or from an `export const` in the document. The decision is made when the document is compiled, so do not use the plugin for a value that changes later in the browser. This needs `unified-mdx-expression-values` 1.3.0 or later.
+
+If the condition is false, `faq.mdx` is still compiled, because its `import` stays. It is not on the page. But a plugin that is not wrapped with `operateOnlyInComposedAst` still runs on it, so do not collect headings with such a plugin.
 
 **If only your application knows the value**, always write `<Faq />` in the article, and give an empty text when it should not be shown. This needs no plugin:
 
