@@ -144,9 +144,9 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATIO
 | MR50    | Names of an imported document win over `scope`; explain the clash in the root  | Complete; published in beta.19               |
 | MR51    | A tag with children is a use in SICF; its children replace `{props.children}`  | Complete; published in beta.20               |
 | MR52    | The same composed AST rule for a tag with children in SCF                      | Complete; published in beta.20               |
-| MR53    | Suggest a similar key of `sources` when an import is missing                   | Complete; not published                      |
-| MR54    | Report a missing export of a natively loaded module                            | Complete; not published                      |
-| MR55    | Compile `.md` sources as Markdown with `format: "detect"`                      | Complete; not published                      |
+| MR53    | Suggest a similar key of `sources` when an import is missing                   | Complete; published in beta.21               |
+| MR54    | Report a missing export of a natively loaded module                            | Complete; published in beta.21               |
+| MR55    | Compile `.md` sources as Markdown with `format: "detect"`                      | Complete; published in beta.21               |
 
 No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
 
