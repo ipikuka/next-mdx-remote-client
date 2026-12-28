@@ -246,7 +246,7 @@ export default async function Page() {
   const source = await getSourceSomeHow();
 
   if (!source) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   const options: MDXRemoteOptions = {
@@ -306,7 +306,7 @@ export default async function Page() {
   const source = await getSourceSomeHow();
 
   if (!source) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   const options: MDXRemoteOptions = {
@@ -361,7 +361,7 @@ export default async function Page() {
   const source = await getSourceSomeHow();
 
   if (!source) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   const options: EvaluateOptions<Scope> = {
@@ -479,7 +479,7 @@ import type { Frontmatter, Scope } from "../types"
 
 export default async function MDXComponent({ source }: {source?: string}) {
   if (!source) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   const options: EvaluateOptions = {
@@ -971,9 +971,9 @@ The `MDXRemote` component takes `MDXRemoteProps` and returns `React.JSX.Element`
 **Props of the `MDXRemote` component**
 
 ```typescript
-type MDXRemoteProps<TScope> = {
+type MDXRemoteProps = {
   source: Compatible;
-  options?: MDXRemoteOptions<TScope>;
+  options?: MDXRemoteOptions;
   components?: MDXComponents;
   onError?: React.ComponentType<{ error: Error }>
 };
@@ -993,7 +993,7 @@ import { components } from "../mdxComponents";
 
 export default async function MDXComponent({ source }: {source?: string}) {
   if (!source) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   const options: MDXRemoteOptions = {
@@ -1018,7 +1018,7 @@ export default async function MDXComponent({ source }: {source?: string}) {
 All options are optional.
 
 ```typescript
-type MDXRemoteOptions<TScope> = {
+type MDXRemoteOptions = {
   mdxOptions?: EvaluateMdxOptions;
   modules?: Modules;
   sources?: Sources;
@@ -1028,7 +1028,7 @@ type MDXRemoteOptions<TScope> = {
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
   parseFrontmatter?: boolean;
-  scope?: TScope;
+  scope?: Record<string, unknown>;
   vfileDataIntoScope?: VfileDataIntoScope;
   debug?: { compiledSource?: boolean; nativeImports?: boolean };
 };
@@ -1114,7 +1114,7 @@ type Props = {
 
 export default function Page({ mdxSource }: Props) {
   if (!mdxSource) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   if ("error" in mdxSource) {
@@ -1205,7 +1205,7 @@ type Props = {
 
 export default function Page({ mdxSource }: Props) {
   if (!mdxSource) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   if ("error" in mdxSource) {
@@ -1543,7 +1543,7 @@ type Props = {
 
 export default function Page({ mdxSource }: Props) {
   if (!mdxSource) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   if ("error" in mdxSource) {
@@ -1635,7 +1635,7 @@ type Props = {
 
 export default function Page({ mdxSource }: Props) {
   if (!mdxSource) {
-    return <ErrorComponent error="The source could not found !" />;
+    return <ErrorComponent error={new Error("The source could not be found!")} />;
   }
 
   if ("error" in mdxSource) {
