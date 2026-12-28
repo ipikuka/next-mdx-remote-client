@@ -527,6 +527,14 @@ A native import works only for what Node.js can load:
 | `./utils.mjs`, a JavaScript file | Works if `baseUrl` is the real address of the document, see [below](#native-imports-of-your-own-files) |
 | `./Button.tsx`, `@/components/Button`, `../assets/logo.png` | Fails: Node.js cannot load these. Register them. |
 
+A misspelled name in a native import is an error, as in a normal JavaScript file. If `utils.mjs` exports only `greet`, then `import { gret } from "./utils.mjs"` gives:
+
+```
+[module resolution in mdx] Module "file:///app/content/utils.mjs" has no export named "gret"
+```
+
+This check needs `modules` or `sources`. Without them, standard MDX runs, and the name is `undefined`.
+
 If you prefer an error over a native import, turn it off:
 
 ```ts
@@ -840,6 +848,7 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 | What you see | What to do |
 | --- | --- |
 | `Module "…" is not registered` | Add the key in the message to `modules`, exactly as printed. |
+| `Module "…" has no export named "…"`, or `has no default export` | Node.js loaded the module, but it does not export this name. Check the spelling in the import. |
 | `"…" is not registered for module "…"` | You registered the module, but not this export. Add it. For `import X from "…"`, the export is named `default`. |
 | `Expected a preloaded namespace for "…"` | The value in `modules` must be a module (`import * as X`) or an object of exports (`{ format }`), not a string or a function. |
 | `A valid mdxOptions.baseUrl is required` | The MDX has a relative import. Set `baseUrl`; in the `pages` router, in `serialize`. |

@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import type { Program } from "estree-jsx";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { evaluate, MDXRemote, type EvaluateOptions } from "../src/rsc/index.js";
 
@@ -172,16 +172,79 @@ it("preserves authored and MR11 failures before later native misses", async () =
 });
 
 it("keeps native binding, wildcard, explicit and layout re-export behavior", async () => {
-  const source = `export { default, double as twice, missing } from ${JSON.stringify(fixture("layout"))};
+  const source = `export { default, double as twice } from ${JSON.stringify(fixture("layout"))};
 export * from "data:text/javascript,export const star = 7;";
 
 # Native layout`;
   const result = await evaluateMdx(source);
   expect(result.error).toBeUndefined();
-  expect(result.mod).toHaveProperty("missing", undefined);
   expect(result.mod.twice).toBeTypeOf("function");
   expect(result.mod.star).toBe(7);
   expect(renderToStaticMarkup(result.content)).toBe("<main><h1>Native layout</h1></main>");
+});
+
+describe.each([
+  ["MRF", { modules: {} }],
+  ["SCF", { sources: {} }],
+  ["SICF", { sources: {}, sourcesCompilation: "compile-per-occurrence" }],
+] satisfies [string, EvaluateOptions][])("a missing native export in %s", (_, feature) => {
+  const run = (source: string, options: EvaluateOptions = {}) =>
+    evaluate({ source, options: { ...feature, mdxOptions: { baseUrl }, ...options } });
+  const module = JSON.stringify(fixture("missing"));
+  const missing = `[module resolution in mdx] Module ${JSON.stringify(key(fixture("missing")))} has no `;
+
+  it.each([
+    ["an import", `import { double, doubel } from ${module}`],
+    ["an unused renamed import", `import { doubel as twice } from ${module}`],
+    ["a re-export", `export { doubel } from ${module}`],
+  ])("is an error for %s", async (_name, source) => {
+    const { error } = await run(source);
+    expect(error?.message).toBe(`${missing}export named "doubel"`);
+  });
+
+  it("names a missing default export", async () => {
+    const { error } = await run('import value from "data:text/javascript,export const a = 1"');
+    expect(error?.message).toBe(
+      '[module resolution in mdx] Module "data:text/javascript,export const a = 1" has no default export',
+    );
+  });
+
+  it("does not check a namespace or a dynamic import", async () => {
+    const { error, mod } = await run(
+      `import * as all from ${module}\n\nexport const value = all.doubel\n\n${deferred(fixture("missing"))}`,
+    );
+    expect(error).toBeUndefined();
+    expect(mod.value).toBeUndefined();
+    await expect(load(mod)).resolves.not.toHaveProperty("doubel");
+  });
+
+  it("accepts an export with the value undefined", async () => {
+    const { error } = await run(
+      'import { a } from "data:text/javascript,export const a = undefined"',
+    );
+    expect(error).toBeUndefined();
+  });
+
+  it("is an error for an import that a recma plugin adds", async () => {
+    const addImport = () => (tree: Program) => {
+      tree.body.unshift({
+        type: "ImportDeclaration",
+        source: { type: "Literal", value: fixture("missing") },
+        specifiers: [
+          {
+            type: "ImportSpecifier",
+            imported: { type: "Identifier", name: "doubel" },
+            local: { type: "Identifier", name: "twice" },
+          },
+        ],
+        attributes: [],
+      });
+    };
+    const { error } = await run("text", {
+      mdxOptions: { baseUrl, recmaPlugins: [addImport] },
+    });
+    expect(error?.message).toBe(`${missing}export named "doubel"`);
+  });
 });
 
 it("preserves native callable then assimilation for static and dynamic requests", async () => {
