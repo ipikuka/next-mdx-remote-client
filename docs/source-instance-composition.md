@@ -586,17 +586,29 @@ Sometimes a document is made for a sentence, for example a link that you keep in
 See <Note /> for more.
 ```
 
-The link works, and it does not need its own name, because it goes to the same place in every use. Only the extra `<p>` is a problem. There are two ways to remove it.
+The link works, and it does not need its own name, because it goes to the same place in every use. Only the extra `<p>` is a problem. There are three ways to solve it.
 
-**1. Write the link as JSX.** MDX does not put a `<p>` around JSX that stands alone. This is `note.mdx`:
+**1. Use a `<span>` instead.** This is the easiest way. `note.mdx` does not change, so it can also stand alone in another place:
+
+```mdx
+See <Note components={{ p: "span" }} /> for more.
+```
+
+With `[the docs](https://example.com)` in `note.mdx`, the result is:
+
+```html
+<p>See <span><a href="https://example.com">the docs</a></span> for more.</p>
+```
+
+**2. Write the link as JSX.** MDX does not put a `<p>` around JSX that stands alone. This is `note.mdx`:
 
 ```mdx
 <a href="https://example.com">the docs</a>
 ```
 
-This is the easiest way. But a plugin that changes only markdown links does not see this link.
+There is no `<span>` and nothing to write in the article. But a plugin that changes only markdown links does not see this link.
 
-**2. Keep the markdown link and use a small plugin.** Mark the document in its frontmatter:
+**3. Keep the markdown link and use a small plugin.** Mark the document in its frontmatter:
 
 ```mdx
 ---
@@ -626,13 +638,13 @@ function rehypeInlineDocument() {
 const rehypePlugins = [rehypeInlineDocument];
 ```
 
-Both ways give the same result, also with the default, `"compile-once"`:
+The second and the third way give the same result, also with the default, `"compile-once"`:
 
 ```html
 <p>See <a href="https://example.com">the docs</a> for more.</p>
 ```
 
-The `<p>` is also missing where `<Note />` stands alone, so keep a document for sentences in its own file.
+In both ways, the document itself has no `<p>`, so the `<p>` is missing everywhere you use that document. If `<Note />` stands alone between two paragraphs, its text is not in a `<p>` either. So use such a document only inside sentences, and write a separate file for text that stands alone.
 
 > [!NOTE]
 > Each document is compiled separately. If you write `[the docs][d]` in `note.mdx`, the line `[d]: https://example.com` must be in `note.mdx` too, not in the article.
