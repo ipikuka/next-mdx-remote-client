@@ -26,7 +26,7 @@ The [MR12 resolver setup study](https://github.com/ipikuka/next-mdx-remote-clien
 
 [MR18C architecture and public API audit](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR18C-FINAL-ARCHITECTURE-AUDIT.md) is the historical record of real dual-target Unified execution, detached mutable trees, scope behavior and performance.
 
-MR18D implementation and validation are recorded in [STATUS.md](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md#mr18d-composed-ast-implementation). The [production regression tests](../../tests/test.mrf-composed-ast.spec.tsx) cover routing, compilation evidence, detached mutation, metadata and scope.
+MR18D implementation and validation are recorded in [STATUS.md](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md#mr18d-composed-ast-implementation). The [production regression tests](../../tests/cast/test.mrf-composed-ast.spec.tsx) cover routing, compilation evidence, detached mutation, metadata and scope.
 
 The probe scripts of MR18, MR19 and MR25, the original PoC ZIPs and the handoff notes were deleted on 2026-12-29. They existed only locally, so the commands and paths in the reports can no longer be run. The reports keep the findings.
 

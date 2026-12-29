@@ -210,7 +210,7 @@ SICF payload grows with each repeated use. The guide should recommend SCF unless
 - RSC evaluators and `prepareRawMdxModules` are not refactored. The new serializers duplicate the orchestration they need and reuse the neutral compiler, planning and CAST modules.
 - No change to `src/csr/hydrate*`, `MDXClient*`, `src/lib/run.ts` or `src/lib/function-cache.ts`. If implementation shows that one is needed, stop and bring it back for a decision.
 - No new dependency.
-- `tests/test.mrf-isolation.spec.ts` forbids the composition engines in the `/serialize` graph. It allows the wrapper and source accessor files, because `/serialize` exports them.
+- `tests/mrf/test.mrf-isolation.spec.ts` forbids the composition engines in the `/serialize` graph. It allows the wrapper and source accessor files, because `/serialize` exports them.
 - `tests/test.core.spec.ts`, inherited from 3.0.0, lists the exact exports of every entry point. MR31B and MR31C added the four new `/serialize` exports to that list, as earlier stages did for `/rsc`. This is the only change to an inherited test in this work.
 
 ## 8. Acceptance gates

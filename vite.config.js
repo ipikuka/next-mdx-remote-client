@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import { version as reactVersion } from "react";
 
 const isReact18 = reactVersion.startsWith("18.");
-const esmTests = "tests/*esm*.spec.ts?(x)";
+const esmTests = "tests/**/*esm*.spec.ts?(x)";
 const excluded = [...configDefaults.exclude, ...(isReact18 ? ["tests/**/*.react19.*"] : [])];
 
 /// <reference types="vitest" />
