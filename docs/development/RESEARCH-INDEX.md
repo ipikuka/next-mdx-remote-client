@@ -26,7 +26,7 @@ The [MR12 resolver setup study](https://github.com/ipikuka/next-mdx-remote-clien
 
 [MR18C architecture and public API audit](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR18C-FINAL-ARCHITECTURE-AUDIT.md) is the historical record of real dual-target Unified execution, detached mutable trees, scope behavior and performance.
 
-MR18D implementation and validation are recorded in [STATUS.md](STATUS.md#mr18d-composed-ast-implementation). The [production regression tests](../../tests/test.mrf-composed-ast.spec.tsx) cover routing, compilation evidence, detached mutation, metadata and scope.
+MR18D implementation and validation are recorded in [STATUS.md](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md#mr18d-composed-ast-implementation). The [production regression tests](../../tests/test.mrf-composed-ast.spec.tsx) cover routing, compilation evidence, detached mutation, metadata and scope.
 
 The probe scripts of MR18, MR19 and MR25, the original PoC ZIPs and the handoff notes were deleted on 2026-12-29. They existed only locally, so the commands and paths in the reports can no longer be run. The reports keep the findings.
 
@@ -43,7 +43,7 @@ Two early documents remain in the Git-ignored folder `archive/mr-reports/`: the 
 | MR2F + testfix1                                                              | Actual RSC Client Component references, sync/async, HTTP isolation, Turbopack/Webpack dev/prod, 16 browser tests, 11 validation stages, 14 audit assertions. Original build failed TS declarations; testfix1 TS6 and ambient types solved.                               |
 | MR3C.1                                                                       | Reported 11/11 runtime, 68/68 archived AST expected outcomes (37 transformed, 6 unchanged, 21 expected missing baseUrl, 4 known upstream issues), 4 simulated plugin checks. No live results. Relative requires baseUrl, root mapping candidate, plugin removal support. |
 | MR3C.2                                                                       | Reported 12/12 bridge/media AST tests, including late media imports, glob key normalization and exclusion of public image URLs. The archive did not verify live glob or plugin behavior. The installed consumer supplied that evidence in MR5D–F.                        |
-| MR4A                                                                         | Bootstrap and skeleton tests, with maintainer-reported GREEN. Both temporary scripts were retired during MR4B. See STATUS for the permanent isolation suite and its results.                                                                                             |
+| MR4A                                                                         | Bootstrap and skeleton tests, with maintainer-reported GREEN. Both temporary scripts were retired during MR4B. See the archived STATUS for the permanent isolation suite and its results.                                                                                |
 
 The table summarizes the deleted PoCs. The [research notes (local)](../../archive/mr-reports/nmrc-module-resolution-research-and-future-work.md) preserve the original async loader protocol, namespace and RSC observations, benchmark notes and superseded implementation proposals.
 
@@ -57,7 +57,7 @@ Reference repositories (read only, outside authorized writes):
 - https://github.com/talatkuyuk/next-mdx-remote-client-consumers
 - https://github.com/talatkuyuk/next-mdx-remote-client-benchmarks
 
-For later compatibility questions, prefer the installed compiler, plugin and bundler versions and the relevant package or consumer evidence. The historical notes about glob and context APIs do not establish compatibility outside the configurations documented in STATUS.
+For later compatibility questions, prefer the installed compiler, plugin and bundler versions and the relevant package or consumer evidence. The historical notes about glob and context APIs do not establish compatibility outside the configurations documented in the archived STATUS.
 
 [MR18E independent production source audit](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR18E-PRODUCTION-AUDIT.md) records the actual MR18D source review, isolated helper probes, static dependency graph, synthetic assembly measurements, and remaining integrated validation gates. This is a partial audit, not a fresh packed runtime or bundler PASS.
 

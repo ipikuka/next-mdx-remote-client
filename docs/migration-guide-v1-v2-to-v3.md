@@ -1,6 +1,6 @@
 # Upgrade `next-mdx-remote-client` from v1/v2 to v3
 
-Use this guide if you already use `next-mdx-remote-client`. If you are switching from `next-mdx-remote`, follow its [migration guide](migration_guide_nmr_to_nmrc.md).
+Use this guide if you already use `next-mdx-remote-client`. If you are switching from `next-mdx-remote`, follow its [migration guide](migration-guide-nmr-to-nmrc.md).
 
 ## Upgrade to v3
 
@@ -160,7 +160,7 @@ The benchmarks validate the expected rendered output and relevant execution beha
 
 Small differences should not be interpreted as definitive improvements or regressions when independent run ranges overlap.
 
-For the complete methodology, absolute timings, interquartile ranges, independent run ranges, artifact hashes, validation results, and reproduction instructions, see the [detailed benchmark report](./experimental/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
+For the complete methodology, absolute timings, interquartile ranges, independent run ranges, artifact hashes, validation results, and reproduction instructions, see the [detailed benchmark report](./development/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
 
 ### Performance at a Glance
 
@@ -1078,4 +1078,4 @@ Overlapping independent run ranges are treated as inconclusive rather than as de
 
 The primary comparison uses the `3.1.0-beta.3` release candidate. Results apply to the measured artifacts and environment.
 
-For complete numerical results, measurement variability, validation details, and reproduction instructions, see the [Unified v2 to v3.1 Performance Audit](./experimental/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
+For complete numerical results, measurement variability, validation details, and reproduction instructions, see the [Unified v2 to v3.1 Performance Audit](./development/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
