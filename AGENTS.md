@@ -2,7 +2,7 @@
 
 ## Authorization and hard boundaries
 
-This repository is the existing linked worktree `next-mdx-remote-client-experimental`, branch `experimental`, package `next-mdx-remote-client@3.1.0-beta.0`. Do not create another worktree or switch branches. The maintainer authorizes writes only in these two real directories:
+This repository is the existing linked worktree `next-mdx-remote-client-experimental`, branch `experimental`, package `next-mdx-remote-client`, version `3.1.0-beta.N` (see `package.json`). Do not create another worktree or switch branches. The maintainer authorizes writes only in these two real directories:
 
 1. This worktree root (resolve via `pwd -P` and `git rev-parse --show-toplevel`).
 2. Its sibling `../nmrc-module-resolution`, for the consumer/test application and local package tarballs. Creating this directory is authorized if it does not exist. Do not replace an existing directory or follow a symlink outside either root.
@@ -58,14 +58,13 @@ The authoritative project documents are:
 - `docs/experimental/module-resolution/RESEARCH-INDEX.md`
 - `docs/experimental/module-resolution/STATUS.md`
 
-Read these documents when establishing project context. Use the project skill `nmrc-module-resolution` for each implementation stage.
-Use the paths above if the skill still refers to the historical handoff location.
+Read these documents when establishing project context. Use the project skill `nmrc-beta-development` (`.agents/skills/nmrc-beta-development/SKILL.md`; `.claude/skills/nmrc-beta-development` is a symlink to its folder) for each implementation stage.
 
 Once context is established, reuse it within the same session. Refresh relevant sections when documents change, when context is compacted, or when information is missing or uncertain. Do not repeatedly read all unchanged documents at every milestone.
 
 These current documents supersede conflicting historical research. Original ZIPs and archived PoCs are evidence, not patches to apply to this repository.
 
-Continue from the latest maintainer-accepted milestone and follow the current ROADMAP.md and STATUS.md. Never restart completed stages or rerun the original bootstrap script.
+Continue from the latest maintainer-accepted milestone and follow the current ROADMAP.md and STATUS.md. Never restart completed stages.
 
 Work in small reviewed stages. Do not skip ahead before maintainer acceptance. Follow the requested milestone scope and acceptance criteria.
 
@@ -77,23 +76,24 @@ Update STATUS.md after each completed stage. Update CURRENT-SPEC.md and ROADMAP.
 
 Do not escalate permissions to write protected agent instructions.
 
-## Stable isolation and engineering rules
+## Compatibility and engineering rules
 
-- Stable `/rsc`, `/csr`, `/serialize`, root and `/utils` exports, source files, tests, workflows and behavior must stay unchanged.
-- `src/experimental/` contains an independent copied implementation; duplication is intentional. No shared runtime/compiler/core refactor. The existing type-only MDX JSX augmentation re-export from MR4A is the sole accepted internal sharing exception.
-- Limit changes to experimental files and tests, necessary package/build metadata, and authorized experimental documentation additions.
-- Package version remains `3.1.0-beta.0` unless the maintainer says otherwise.
+- v3.0.0 is the compatibility baseline. Without the new options, `/rsc`, `/csr`, `/serialize`, root and `/utils` behave as in 3.0.0, except for changes that the maintainer accepted and CURRENT-SPEC.md records. Do not add or remove entry points, or change workflows, without approval.
+- The features are integrated in `src/`; there is no `src/experimental/`. The standard, MRF, SCF and SICF paths are separate implementations, and their limited duplication is intentional. Do not merge them into a common framework.
+- Limit changes to the source files, tests, documentation and package/build metadata that the task needs.
+- The maintainer changes the package version. Do not change it.
 - Do not upgrade Vitest or change existing test assertions, fixtures or configuration merely to make tests pass.
 - Preserve 100% type coverage, strict TypeScript checks, ESM conventions, license headers and current build/lint scripts. Do not enable `skipLibCheck`.
-- Preserve the accepted experimental public API and module resolution contracts documented in CURRENT-SPEC.md.
-- Experimental RSC `modules` accepts preloaded module namespaces and raw MDX source strings according to the accepted MR5G.6 contract. CSR and the internal runtime remain namespace-only.
+- Preserve the accepted public API and the module resolution and source composition contracts documented in CURRENT-SPEC.md.
+- `modules` accepts only module namespaces, in RSC and CSR. Raw MDX source strings go to `sources`, in `evaluate`, `MDXRemote` and `serialize`.
 - Preserve synchronous static registry resolution, module namespace identity, authored await behavior and established error handling.
 - Preserve invocation-local MDX preparation, shared dependency identity, document-specific baseUrl, static dependency discovery and cycle detection.
-- No native import fallback, global module/result cache, general-purpose module loaders, resolver callbacks or additional serialization options unless explicitly approved by the maintainer.
+- In RSC, an import that is not registered is loaded natively, unless `disableNativeImportFallback` or `disableImports` is set. `serialize` and CSR never use native imports.
+- No global module/result cache, general-purpose module loaders, resolver callbacks or additional serialization options unless explicitly approved by the maintainer.
 - Compiler-only internal Unified plugins; no AST tools or compiler infrastructure in the client bundle.
 - Consumer tests must install the real locally packed NMRC tarball, not reimplement NMRC or use source aliases.
 - `@next/mdx` and `@mdx-js/loader` may be used in authorized consumer compatibility experiments, but must not become NMRC dependencies.
-- Prefer latest stable framework features for experimental consumers, verified when installation or compatibility requires it, without unrelated legacy compatibility work.
+- Prefer latest stable framework features for the consumer applications, verified when installation or compatibility requires it, without unrelated legacy compatibility work.
 - Use real browser/build tests for bundler claims.
 - No new dependency without a concrete need and disclosure. Do not change stable dependency versions or baseline lockfiles unnecessarily.
 - Treat MDX as trusted executable code, never as a sandbox.
