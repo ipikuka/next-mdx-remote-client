@@ -38,8 +38,9 @@ Check the branch, the version and `git status`. The code is the truth if a docum
 1. **Reproduce first.** For a reported bug, write a small script or test that fails, and compare with 3.0.0 if the behavior is older than 3.1.0.
 2. **Ask before a new behavior.** Explain the problem with an example, propose one solution, and wait for the decision. Work on one topic at a time.
 3. Add the failing regression test, then the smallest fix that follows the existing style.
-4. Do not change an existing expectation without approval.
-5. Keep these rules:
+4. Put the test in `tests/mrf/`, `tests/scf/`, `tests/sicf/` or `tests/cast/` if it belongs to one feature, otherwise directly in `tests/`. The tests of 3.0.0 stay directly in `tests/`, so that they are easy to compare.
+5. Do not change an existing expectation without approval.
+6. Keep these rules:
    - Without the new options, a project works as with 3.0.0.
    - The compiler and Node.js built-ins stay out of the client bundle.
    - No new dependency, option or cache without approval.

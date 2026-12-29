@@ -153,4 +153,4 @@ TypeScript reports a misspelled value such as `"compile-per-occurence"`, but Jav
 | MR38B | README, the module resolution, webpack, SCF and SICF guides, both migration guides, and CURRENT-SPEC                                     |
 | MR38C | Packed consumer update with development and production checks, and the release note                                                      |
 
-Tests: most changes only replace flags in test options. Assertions change only where this contract changes the behavior, mainly in `tests/test.scf-activation.spec.tsx`. Behavior assertions, fixtures and the original 3.0.0 tests stay as they are. MR38A adds tests for empty and `undefined` registries, D6 with `sources` alone in SCF and SICF, and the D7, D9 and D10 errors.
+Tests: most changes only replace flags in test options. Assertions change only where this contract changes the behavior, mainly in `tests/scf/test.scf-activation.spec.tsx`. Behavior assertions, fixtures and the original 3.0.0 tests stay as they are. MR38A adds tests for empty and `undefined` registries, D6 with `sources` alone in SCF and SICF, and the D7, D9 and D10 errors.
