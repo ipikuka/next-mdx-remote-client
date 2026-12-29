@@ -1814,7 +1814,7 @@ When using `hydrateLazy`, the `mod` object contains the MDX exports immediately 
 
 In the browser, both execution and rendering wait for the scheduled callback. See the [lazy hydration timing comparison](docs/migration-guide-v1-v2-to-v3.md#lazy-hydration-timing) when upgrading from v2.
 
-The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when both are available. Otherwise, it uses a timer with a 1 ms delay (not a guaranteed idle period). Pending callbacks are canceled on cleanup. No browser globals are added or modified.
+The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when both are available. If the page stays busy, it does not wait for an idle moment longer than about 5 seconds. Without these functions, it uses a timer with a 1 ms delay (not a guaranteed idle period). Pending callbacks are canceled on cleanup. No browser globals are added or modified.
 
 > [!IMPORTANT]
 > Lazy hydration is most useful when the user already receives HTML from SSR. In that case, the content is visible immediately, while the client-side MDX work is deferred.

@@ -36,7 +36,10 @@ describe("internal idle scheduler", () => {
     const cancelFirst = scheduleIdle(first);
     const cancelSecond = scheduleIdle(second);
 
-    expect(request.mock.calls).toEqual([[first], [second]]);
+    expect(request.mock.calls).toEqual([
+      [first, { timeout: 5000 }],
+      [second, { timeout: 5000 }],
+    ]);
     expect(request.mock.contexts).toEqual([window, window]);
     expect(timer).not.toHaveBeenCalled();
     expect(first).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 # Current status
 
-The latest published version is `3.1.0-beta.22` (2026-12-28, `gitHead` `17a0719`). `latest` on npm is `3.0.0`. All milestones up to MR56 are complete and published. No further stage is approved.
+The latest published version is `3.1.0-beta.22` (2026-12-28, `gitHead` `17a0719`). `latest` on npm is `3.0.0`. All milestones up to MR56 are complete and published. MR57 is complete, but not published. No further stage is approved.
 
 This file has the current state, what is open and the latest milestones. When a new release is published, remove the oldest milestones; [ROADMAP.md](ROADMAP.md) keeps one row for each. The complete history up to beta.22 is in the [STATUS.md of `v3.1.0-beta.22`](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md), with a local copy in the Git-ignored folder `archive/mr-reports/`.
 
@@ -11,9 +11,11 @@ These steps belong to the maintainer:
 1. Merge `experimental` into `main` before publishing. The relative `docs/` links of the README point to the default branch on npm, and those files are not on `main` yet.
 2. Keep the stable `publish.yml` of `main`. The one of `experimental` accepts only betas.
 3. Remove `"tag": "beta"` from `publishConfig` in `package.json`.
-4. Publish 3.1.0 with its release note for users of 3.0.0, which is drafted.
+4. Publish 3.1.0.
 
 ## Latest milestones
+
+**MR57 is complete, not published (2026-12-30).** `scheduleIdle` calls `requestIdleCallback` with `timeout: 5000`, so a page that stays busy cannot delay `hydrateLazy` and `MDXClientLazy` without a limit. The request came from the audit of a consumer application, and the maintainer chose the value. One expectation in `tests/test.idle-scheduler.spec.ts` changed with approval. In headless Chrome, with the main thread busy for 8 seconds, the built scheduler ran its callback after 5.0 seconds. Node 24.22.3: 1007 tests in 65 files, 100% V8 and type coverage (9223/9223), TypeScript, ESLint and build passed. React 18 and a Next.js application were not run. The same audit led to notes in the README: `hydrate` does not keep the state of components in MDX unless it is called in `useMemo`, and the `error` of `serialize` is a plain object.
 
 **MR56 is complete and published.** The maintainer published `v3.1.0-beta.22` on 2026-12-28: npm `gitHead` is `17a0719`, the `beta` dist-tag points to it and `latest` stays `3.0.0`. In SCF and SICF, `serialize` wrote the values of `vfileDataIntoScope` into the scope before it compiled the imported documents. When one of them failed, the result had the `error` and, for example, `toc: undefined`, because the CAST plugin that writes it had not run. Next.js cannot serialize `undefined` in `getStaticProps`, so the build stopped with its own message and hid the real error. An `error` result now has the given scope, as it already had for an error in the article. Successful results and `evaluate` are unchanged. Tests are in `tests/test.scope-copy.spec.ts`. Node 24.22.3: 1007 tests in 65 files, 100% V8 and type coverage (9220/9220), TypeScript, ESLint, Prettier and build passed. In the Pages Router application (Turbopack production), first with the local package and then with the published beta.22, the error page builds without a workaround. React 18.3.1: 972 tests in 63 files, 100% V8 coverage, TypeScript, ESLint and build passed.
 
