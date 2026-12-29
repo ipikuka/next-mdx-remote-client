@@ -5,7 +5,7 @@
 This repository is the existing linked worktree `next-mdx-remote-client-experimental`, branch `experimental`, package `next-mdx-remote-client`, version `3.1.0-beta.N` (see `package.json`). Do not create another worktree or switch branches. The maintainer authorizes writes only in these two real directories:
 
 1. This worktree root (resolve via `pwd -P` and `git rev-parse --show-toplevel`).
-2. Its sibling `../nmrc-module-resolution`, for the consumer/test application and local package tarballs. Creating this directory is authorized if it does not exist. Do not replace an existing directory or follow a symlink outside either root.
+2. The consumer workspace `../../nmrc-projects/nmrc-module-resolution`, for the consumer/test application and local package tarballs. Creating this directory is authorized if it does not exist. Do not replace an existing directory or follow a symlink outside either root.
 
 Read access outside these roots is allowed when needed. Do not write, move, delete, install, format, generate, or redirect output to any other project or user/system directory. Never touch the other three NMRC branches/worktrees, their files, or shared Git refs/config. Do not request permission to bypass the sandbox to do so.
 
@@ -13,7 +13,7 @@ Codex's own designated session/log/cache/temp files may be maintained by Codex i
 
 Do not change global npm/Codex/VS Code configuration, global packages, shell profiles, credentials, or Git config. No broad permission escalation.
 
-Before edits, confirm branch, physical root, package version, linked worktree, git status and diff. Verify consumer root is the expected sibling, not a symlink. Read the existing repo-level instructions and preserve stricter restrictions. Do not discard existing edits.
+Before edits, confirm branch, physical root, package version, linked worktree, git status and diff. Verify consumer root is the expected `../../nmrc-projects/nmrc-module-resolution` directory, not a symlink. Read the existing repo-level instructions and preserve stricter restrictions. Do not discard existing edits.
 
 Keep these preflight checks concise. Reuse verified environment facts within the same session when they remain valid. Repeat checks when relevant state may have changed, without weakening authorization or safety boundaries.
 

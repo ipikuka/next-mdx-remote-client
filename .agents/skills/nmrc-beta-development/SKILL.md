@@ -59,7 +59,7 @@ npx vitest run --coverage --maxWorkers=3     # 100% coverage
 
 - Run `npm run build` before anything that uses `dist`. `.npmrc` disables the `pretest` script.
 - **React 18:** `npm run test:react18` creates a Git worktree, so it is for the maintainer. Otherwise, run its steps in a temporary copy.
-- **Consumer:** if the change affects Next.js, bundling or page props, test it in `../nmrc-module-resolution/apps/`. Pack with `npm pack` into `../nmrc-module-resolution/artifacts/` under a new file name, such as `…-beta.21-mr56.tgz`, and install that file. Never use a source alias. After the publication, switch to the published package.
+- **Consumer:** if the change affects Next.js, bundling or page props, test it in `../../nmrc-projects/nmrc-module-resolution/apps/`. Pack with `npm pack` into `../../nmrc-projects/nmrc-module-resolution/artifacts/` under a new file name, such as `…-beta.21-mr56.tgz`, and install that file. Never use a source alias. After the publication, switch to the published package.
 - For a change in documentation only, check the facts and Prettier.
 
 Report what did not run, too.

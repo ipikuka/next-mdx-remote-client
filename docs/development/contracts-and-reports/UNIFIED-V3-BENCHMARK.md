@@ -18,10 +18,10 @@ The two published archives were obtained with `npm pack` from npm. The candidate
 
 The [original v3 runtime suite](https://github.com/talatkuyuk/next-mdx-remote-client-benchmarks) supplied the repeated-source, changed-input, lifecycle and lazy checkpoints. [MR10B](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR10B-COST-ANALYSIS.md) supplied route-level bundle accounting and isolation checks. [MR12](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR12-GETTER-COST.md) supplied V8 sampling methodology. [MR13C](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR13C-RELEASE-AUDIT.md) supplied the native-miss control, raw dependency scenarios and import ordering evidence. All numerical comparisons in this report come from the new runs. Earlier studies used different artifacts, workloads or browser/toolchain versions.
 
-From the NMRC worktree, the harness lives in `../nmrc-module-resolution/benchmarks/unified-v3-audit`. It reuses `benchmarks/shared/core.mjs`, the verified fixtures manifest and the existing browser tools, and reads the existing Next consumer dependencies without writing to that application. Use `NMRC_AUDIT_CANDIDATE_COMMIT` if the packed candidate is from a different commit than the checked-out documentation.
+From the NMRC worktree, the harness lives in `../../nmrc-projects/nmrc-module-resolution/benchmarks/unified-v3-audit`. It reuses `benchmarks/shared/core.mjs`, the verified fixtures manifest and the existing browser tools, and reads the existing Next consumer dependencies without writing to that application. Use `NMRC_AUDIT_CANDIDATE_COMMIT` if the packed candidate is from a different commit than the checked-out documentation.
 
 ```sh
-cd ../nmrc-module-resolution/benchmarks/unified-v3-audit
+cd ../../nmrc-projects/nmrc-module-resolution/benchmarks/unified-v3-audit
 node setup.mjs
 NODE_ENV=production node node-bench.mjs timing
 NODE_ENV=production node node-bench.mjs memory
