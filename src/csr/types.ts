@@ -100,6 +100,9 @@ export type SerializeResult<
     | {
         /**
          * The formatted MDX error object if compilation of the source is failed.
+         *
+         * It is a plain object, not an instance of `Error`, so that it can be sent as a page prop.
+         * Read `error.message`; `error instanceof Error` is `false`.
          */
         error: Error;
       }

@@ -65,7 +65,7 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | **share the app's `React` instance** with components imported in MDX, through [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react) or [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
 | **lazy execution**, so the compiled MDX does not run until lazy rendering starts | ❌ | ✅ |
 | **lazy rendering** in the browser | ✅ | ✅ |
-| **avoid re-running MDX** when the page re-renders | ✅ | ✅ |
+| **avoid re-running MDX** when the page re-renders, with `MDXClient` | ✅ | ✅ |
 
 ## General considerations about development environment
 
@@ -633,7 +633,22 @@ if ("error" in result) {
 }
 ```
 
-Next.js sends the props of a page to the browser. If you do not want to show the file paths of your server there, do not return `error.cause` and `error.stack` from `getStaticProps` or `getServerSideProps`.
+Next.js sends the props of a page to the browser, and `error.stack` and `error.cause` can contain file paths of your server. If you do not want to show them, return only the name and the message:
+
+```tsx
+export async function getStaticProps() {
+  const mdxSource = await serialize({ source, options });
+
+  if ("error" in mdxSource) {
+    console.error(mdxSource.error.stack); // stays on the server
+
+    const { name, message } = mdxSource.error;
+    return { props: { mdxSource: { ...mdxSource, error: { name, message } } } };
+  }
+
+  return { props: { mdxSource } };
+}
+```
 
 ### The evaluate options (`EvaluateOptions`)
 
@@ -1406,6 +1421,9 @@ type SerializeResult<TFrontmatter, TScope> =
 
 The `serialize` function has **internal error handling mechanism** for the MDX syntax errors. The catched error is serialized via **`serialize-error`** and attached into the serialize results, further you can deserialize the error on the client, if necessary. **You don't need to implement error handling by yourself.**
 
+> [!IMPORTANT]
+> This `error` is a plain object, although its type is `Error`, because Next.js sends it to the browser as JSON. `error instanceof Error` is `false`, and `String(error)` is `"[object Object]"`. Show `error.message` instead.
+
 ```tsx
 import { serialize, type SerializeOptions } from "next-mdx-remote-client/serialize";
 import type { Frontmatter, Scope } from "./types"
@@ -1652,6 +1670,48 @@ export default function Page({ mdxSource }: Props) {
 ```
 
 In the above example, I assume you use **`remark-flexible-toc`** remark plugin in order to collect the headings from MDX content, and you pass that information into the `scope` via `vfileDataIntoScope` option within the serialize on the server side.
+
+#### Keep the state of the components in MDX
+
+`hydrate` runs the MDX again every time your component renders. The components in the MDX are then mounted again and lose their state: a counter goes back to `0`, and an opened accordion closes.
+
+If you don't need `mod`, use [`MDXClient`](#the-mdxclient-component), which keeps the state.
+
+If you need `mod`, call `hydrate` in `useMemo`:
+
+```tsx
+import { useMemo } from "react";
+import { hydrate, type SerializeResult } from "next-mdx-remote-client/csr";
+
+import { ErrorComponent } from "../components";
+import { components } from "../mdxComponents";
+
+type CompiledSource = Extract<SerializeResult, { compiledSource: string }>;
+
+function Article({ mdxSource }: { mdxSource: CompiledSource }) {
+  const { content, mod, error } = useMemo(
+    () => hydrate({ ...mdxSource, components }),
+    [mdxSource],
+  );
+
+  if (error) return <ErrorComponent error={error} />;
+
+  return (
+    <>
+      <em>{String(mod.something)}</em>
+      {content}
+    </>
+  );
+}
+
+export default function Page({ mdxSource }: { mdxSource: SerializeResult }) {
+  if ("error" in mdxSource) return <ErrorComponent error={mdxSource.error} />;
+
+  return <Article mdxSource={mdxSource} />;
+}
+```
+
+`Article` is a separate component because React does not allow a hook such as `useMemo` after an early `return`. If you create `components` inside your component, add it to the dependencies and keep its reference stable.
 
 ### The `MDXClient` component
 
@@ -2028,10 +2088,15 @@ import CountButton from "./CountButton";
 import BlockQuote, { default as blockquote } from "./BlockQuote";
 import pre from "./pre";
 
+const DynamicComponent = dynamic(() => import("./dynamic"));
+
 export const mdxComponents: MDXComponents = {
   Hello,
   CountButton,
-  Dynamic: dynamic(() => import("./dynamic")),
+  // TypeScript does not accept the result of `dynamic()` here, so wrap it in a function
+  Dynamic: (props: React.ComponentProps<typeof DynamicComponent>) => (
+    <DynamicComponent {...props} />
+  ),
   Image,
   Link,
   motion: { div: () => <div>Hello world</div> },
