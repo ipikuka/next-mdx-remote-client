@@ -2,7 +2,7 @@
 
 The reports of completed milestones (most `MR…` files and the SICF Core report) are no longer in the current tree. Links to them open the tag `v3.1.0-beta.22` on GitHub. Local copies are in the Git-ignored folder `archive/mr-reports/`. They describe the state at their time; [CURRENT-SPEC.md](CURRENT-SPEC.md) is authoritative.
 
-[MR9 Next.js Webpack compatibility](module-resolution/WEBPACK-COMPATIBILITY.md) records the accepted consumer investigation and configuration. The [public Webpack guide](../module-resolution-webpack.md) follows those results.
+[MR9 Next.js Webpack compatibility](contracts-and-reports/WEBPACK-COMPATIBILITY.md) records the accepted consumer investigation and configuration. The [public Webpack guide](../module-resolution-webpack.md) follows those results.
 
 The published [`v3.1.0-beta.0` release](https://github.com/ipikuka/next-mdx-remote-client/releases/tag/v3.1.0-beta.0) is the experimental reference for the MR10B comparison. See [CURRENT-SPEC.md](CURRENT-SPEC.md) for the integrated contracts.
 
@@ -63,7 +63,7 @@ For later compatibility questions, prefer the installed compiler, plugin and bun
 
 ## MR19 — MRF / SCF / CAST architecture
 
-- [Revised architecture contract](module-resolution/MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) — supersedes mixed registry and general CAST activation decisions.
+- [Revised architecture contract](contracts-and-reports/MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) — supersedes mixed registry and general CAST activation decisions.
 - [Implementation report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR19-IMPLEMENTATION-REPORT.md) — candidate source changes, offline validation and pending local gates.
 - [Source composition feature guide](../source-composition.md) — RSC sources, combined MRF/SCF and CAST examples.
 
@@ -101,4 +101,4 @@ The [current specification](CURRENT-SPEC.md) supersedes contradictory historical
 
 ## MR30 — Pages Router composition
 
-- [MR30 contract](module-resolution/MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) — cost policy, 3.0.0 upgrade baseline, API, bundled program versus document graph, and maintainer decisions.
+- [MR30 contract](contracts-and-reports/MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) — cost policy, 3.0.0 upgrade baseline, API, bundled program versus document graph, and maintainer decisions.

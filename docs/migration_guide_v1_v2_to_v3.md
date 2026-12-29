@@ -160,7 +160,7 @@ The benchmarks validate the expected rendered output and relevant execution beha
 
 Small differences should not be interpreted as definitive improvements or regressions when independent run ranges overlap.
 
-For the complete methodology, absolute timings, interquartile ranges, independent run ranges, artifact hashes, validation results, and reproduction instructions, see the [detailed benchmark report](./experimental/module-resolution/UNIFIED-V3-BENCHMARK.md).
+For the complete methodology, absolute timings, interquartile ranges, independent run ranges, artifact hashes, validation results, and reproduction instructions, see the [detailed benchmark report](./experimental/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
 
 ### Performance at a Glance
 
@@ -1078,4 +1078,4 @@ Overlapping independent run ranges are treated as inconclusive rather than as de
 
 The primary comparison uses the `3.1.0-beta.3` release candidate. Results apply to the measured artifacts and environment.
 
-For complete numerical results, measurement variability, validation details, and reproduction instructions, see the [Unified v2 to v3.1 Performance Audit](./experimental/module-resolution/UNIFIED-V3-BENCHMARK.md).
+For complete numerical results, measurement variability, validation details, and reproduction instructions, see the [Unified v2 to v3.1 Performance Audit](./experimental/contracts-and-reports/UNIFIED-V3-BENCHMARK.md).
