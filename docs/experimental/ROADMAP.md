@@ -82,7 +82,7 @@ Use the same machine, Node/React/compiler/dependency versions, fixtures, warmups
 
 ## MR19 — MRF / SCF / CAST architectural separation
 
-The [revised contract](module-resolution/MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
+The [revised contract](contracts-and-reports/MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
 
 | Stage | Deliverable                                                     | Status                                          |
 | ----- | --------------------------------------------------------------- | ----------------------------------------------- |
@@ -117,7 +117,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR27    | [AST traversal optimizations](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR27-AST-TRAVERSAL-OPTIMIZATION.md) | Released in beta.7                           |
 | MR28    | Rename `getNodeDocumentId` to `getSourceId`                                                                                                                                 | Released in beta.7                           |
 | MR29    | [beta.7 performance audit](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR29-BETA7-PERFORMANCE-AUDIT.md)       | Complete                                     |
-| MR30    | [Pages Router composition contract](module-resolution/MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md)                                                                            | Complete                                     |
+| MR30    | [Pages Router composition contract](contracts-and-reports/MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md)                                                                        | Complete                                     |
 | MR31A   | SCF in `serialize`, bundled program                                                                                                                                         | Complete                                     |
 | MR31B   | CAST for SCF in `serialize`                                                                                                                                                 | Complete                                     |
 | MR31C   | SICF in `serialize`, with CAST                                                                                                                                              | Complete                                     |
@@ -129,7 +129,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR35    | README update for MRF, SCF and SICF                                                                                                                                         | Complete                                     |
 | MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                                                                                                                         | Complete                                     |
 | MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                                                                                                                  | Complete                                     |
-| MR38    | [Simpler options without `enable*` flags](module-resolution/MR38-OPTIONS-CONTRACT.md)                                                                                       | Complete; published in beta.10               |
+| MR38    | [Simpler options without `enable*` flags](contracts-and-reports/MR38-OPTIONS-CONTRACT.md)                                                                                   | Complete; published in beta.10               |
 | MR39    | Source identity after a plugin rebuilds the tree, see CURRENT-SPEC §9                                                                                                       | Complete; published in beta.11               |
 | MR40    | CAST wrappers run as ordinary plugins without `sources`                                                                                                                     | Complete; published in beta.13               |
 | MR41    | The original error in `error.cause`, see CURRENT-SPEC                                                                                                                       | Complete; published in beta.14               |
