@@ -6,7 +6,7 @@ The reports of completed milestones (most `MR…` files and the SICF Core report
 
 The published [`v3.1.0-beta.0` release](https://github.com/ipikuka/next-mdx-remote-client/releases/tag/v3.1.0-beta.0) is the experimental reference for the MR10B comparison. See [CURRENT-SPEC.md](CURRENT-SPEC.md) for the integrated contracts.
 
-The [MR10B cost analysis](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR10B-COST-ANALYSIS.md) compares the two published releases with integrated OFF and ON. The local `../nmrc-module-resolution/benchmarks/mr10b/` workspace holds the reproduction scripts, artifacts, timing samples, module-load traces and production bundle evidence for Vite, Turbopack and Webpack.
+The [MR10B cost analysis](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR10B-COST-ANALYSIS.md) compares the two published releases with integrated OFF and ON. The local `../../nmrc-projects/nmrc-module-resolution/benchmarks/mr10b/` workspace holds the reproduction scripts, artifacts, timing samples, module-load traces and production bundle evidence for Vite, Turbopack and Webpack.
 
 The [MR11 cost check](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR11-COST-CHECK.md) compares the static binding validation with the accepted MR10 implementation using targeted Vite builds, synchronous execution, and compiled-source byte counts.
 

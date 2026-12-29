@@ -1,6 +1,6 @@
 # MR9 — Next.js Webpack compatibility
 
-This is consumer research against the accepted MR7G.2B artifact. The verified app is `../nmrc-module-resolution/apps/next-webpack`, relative to the NMRC project root. The accepted Turbopack app, public guide, production code, and APIs were left intact.
+This is consumer research against the accepted MR7G.2B artifact. The verified app is `../../nmrc-projects/nmrc-module-resolution/apps/next-webpack`, relative to the NMRC project root. The accepted Turbopack app, public guide, production code, and APIs were left intact.
 
 ## Environment
 
