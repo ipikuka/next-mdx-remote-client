@@ -1,6 +1,6 @@
 # Migration guide from `next-mdx-remote`
 
-If you already use `next-mdx-remote-client` v1 or v2, see the [v3 upgrade guide](migration_guide_v1_v2_to_v3.md).
+If you already use `next-mdx-remote-client` v1 or v2, see the [v3 upgrade guide](migration-guide-v1-v2-to-v3.md).
 
 ## Migration examples for "pages" router
 
@@ -665,7 +665,7 @@ If you used `compileMDX` to render `content`, you can render `evaluate().content
 
 `evaluate` also returns `scope` and `frontmatter`. On failure it returns an `error` and an empty `mod`.
 
-`mod.default` is not enumerable. `Object.keys(mod)`, `{ ...mod }` and comparisons of the whole object see only the named exports, as in v3.0.0. See [Complete MDX module exports](migration_guide_v1_v2_to_v3.md#complete-mdx-module-exports) for the details.
+`mod.default` is not enumerable. `Object.keys(mod)`, `{ ...mod }` and comparisons of the whole object see only the named exports, as in v3.0.0. See [Complete MDX module exports](migration-guide-v1-v2-to-v3.md#complete-mdx-module-exports) for the details.
 
 ```typescript
 const { content, mod, frontmatter, scope, error } = await evaluate<Frontmatter, Scope>({source, options, components});

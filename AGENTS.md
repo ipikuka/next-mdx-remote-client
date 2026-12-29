@@ -53,10 +53,10 @@ Ask for narrowly scoped network approval for operations outside the pre-authoriz
 
 The authoritative project documents are:
 
-- `docs/experimental/CURRENT-SPEC.md`
-- `docs/experimental/ROADMAP.md`
-- `docs/experimental/RESEARCH-INDEX.md`
-- `docs/experimental/STATUS.md`
+- `docs/development/CURRENT-SPEC.md`
+- `docs/development/ROADMAP.md`
+- `docs/development/RESEARCH-INDEX.md`
+- `docs/development/STATUS.md`
 
 Read these documents when establishing project context. Use the project skill `nmrc-beta-development` (`.agents/skills/nmrc-beta-development/SKILL.md`; `.claude/skills/nmrc-beta-development` is a symlink to its folder) for each implementation stage.
 

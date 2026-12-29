@@ -91,8 +91,8 @@ The installation is the same for React 18 and React 19:
 npm install next-mdx-remote-client
 ```
 
-- [Migrate from `next-mdx-remote`](docs/migration_guide_nmr_to_nmrc.md)
-- [Upgrade `next-mdx-remote-client` from v1/v2 to v3](docs/migration_guide_v1_v2_to_v3.md) for changes, compatibility notes, and benchmarks.
+- [Migrate from `next-mdx-remote`](docs/migration-guide-nmr-to-nmrc.md)
+- [Upgrade `next-mdx-remote-client` from v1/v2 to v3](docs/migration-guide-v1-v2-to-v3.md) for changes, compatibility notes, and benchmarks.
 
 ## What's new in v3
 
@@ -1752,7 +1752,7 @@ import { hydrateLazy, MDXClientLazy } from "next-mdx-remote-client/csr";
 
 When using `hydrateLazy`, the `mod` object contains the MDX exports immediately on the server. On the client, it is empty `{}` until the deferred execution runs.
 
-In the browser, both execution and rendering wait for the scheduled callback. See the [lazy hydration timing comparison](docs/migration_guide_v1_v2_to_v3.md#lazy-hydration-timing) when upgrading from v2.
+In the browser, both execution and rendering wait for the scheduled callback. See the [lazy hydration timing comparison](docs/migration-guide-v1-v2-to-v3.md#lazy-hydration-timing) when upgrading from v2.
 
 The internal scheduler uses `requestIdleCallback` and `cancelIdleCallback` when both are available. Otherwise, it uses a timer with a 1 ms delay (not a guaranteed idle period). Pending callbacks are canceled on cleanup. No browser globals are added or modified.
 
