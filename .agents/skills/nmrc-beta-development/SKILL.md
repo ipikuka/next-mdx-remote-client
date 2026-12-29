@@ -9,7 +9,7 @@ NMRC 3.1.0 is developed as `3.1.0-beta.N` on the branch `experimental`. The feat
 
 ## 1. Get the context
 
-Read the parts that the task needs, in `docs/experimental/module-resolution/`:
+Read the parts that the task needs, in `docs/experimental/`:
 
 | File                | Content                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |

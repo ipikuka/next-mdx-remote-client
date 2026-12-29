@@ -2,7 +2,7 @@
 
 Status: maintainer-approved design; MR19 implementation candidate, pending full validation.
 
-Reference: MR18D and published v3.1.0-beta.4. This contract supersedes conflicting decisions in [MR18-FINAL-CONTRACT.md](MR18-FINAL-CONTRACT.md). Preserve its analysis-only, metadata and lifecycle contracts except as explicitly revised below. MR21 and MR22 supersede the earlier cloning, root identity and cross-stage CAST evidence contracts. Earlier beta compatibility is not required. Stable behavior outside the experimental features remains protected.
+Reference: MR18D and published v3.1.0-beta.4. This contract supersedes conflicting decisions in [MR18-FINAL-CONTRACT.md](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR18-FINAL-CONTRACT.md). Preserve its analysis-only, metadata and lifecycle contracts except as explicitly revised below. MR21 and MR22 supersede the earlier cloning, root identity and cross-stage CAST evidence contracts. Earlier beta compatibility is not required. Stable behavior outside the experimental features remains protected.
 
 ## Terminology and public API
 
