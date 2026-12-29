@@ -51,7 +51,7 @@ All three paths render HTML immediately on the server. The browser work happens 
 
 ### Internal idle scheduler
 
-Lazy hydration uses native idle callbacks when available and a cancellable timer otherwise. Pending work is canceled on unmount. The scheduler leaves browser globals untouched.
+Lazy hydration uses native idle callbacks when available and a cancellable timer otherwise. Since 3.1.0, a page that stays busy delays a native idle callback by about 5 seconds at most, instead of without a limit. Pending work is canceled on unmount. The scheduler leaves browser globals untouched.
 
 ### Bounded runtime cache
 
