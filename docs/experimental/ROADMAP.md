@@ -1,6 +1,6 @@
 # Staged roadmap and validation gates
 
-See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage. Completed stage rows record their original scope. Apply the proportional validation and milestone workflow in [AGENTS.md](../../../AGENTS.md).
+See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage. Completed stage rows record their original scope. Apply the proportional validation and milestone workflow in [AGENTS.md](../../AGENTS.md).
 
 | Stage   | Deliverable                                                                                          | Gate                                                                                                                                                                                                                                                                                                                     |
 | ------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,22 +25,22 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 | MR7     | Benchmark and performance/memory audit                                                               | Stable unchanged; experimental cost separately measured; no leak or registry retention.                                                                                                                                                                                                                                  |
 | MR7G.2  | Lazy resolver and targeted final compiler pass simplification                                        | Eliminate artifact metadata and condition proof-dependent final recma work. Validate correctness under the existing production gates.                                                                                                                                                                                    |
 | MR7G.3  | Matched compiler benchmarks                                                                          | Compare MR6.1C, the A-only build and the final MR7G.2 build with the same targeted compiler workloads and compatible harness.                                                                                                                                                                                            |
-| MR8     | Public documentation and finalization                                                                | Add a short README introduction and a [public guide](../../module-resolution.md) with verified usage, CSR limits, partials-only discovery and a concise React 19 benchmark summary. Reuse completed validation. Publishing and release decisions stay with the maintainer.                                               |
+| MR8     | Public documentation and finalization                                                                | Add a short README introduction and a [public guide](../module-resolution.md) with verified usage, CSR limits, partials-only discovery and a concise React 19 benchmark summary. Reuse completed validation. Publishing and release decisions stay with the maintainer.                                                  |
 
 ## Integrated module resolution
 
-| Stage   | Deliverable                                                                         | Gate                                                                                                                                                                                                                                |
-| ------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MR10A   | Opt-in RSC, serialization and synchronous CSR on the existing entry points          | Unchanged v3.0.0 tests and standard output, experimental reference parity, separate MRF tests and compiler/runtime isolation.                                                                                                       |
-| MR10A.1 | Keep the integrated implementation and remove the duplicate beta entry points       | Migrate distinct beta regressions, verify stable tests unchanged and inspect the clean package.                                                                                                                                     |
-| MR10A.2 | Close remaining coverage gaps                                                       | Add focused coverage for the consolidated implementation. Preserve the original tests and coverage rules.                                                                                                                           |
-| MR10B   | [Measure the cost of integrated module resolution](MR10B-COST-ANALYSIS.md)          | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
-| MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                       | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers.                                                                                             |
-| MR11    | [Validate explicit static export bindings](STATUS.md#mr11-static-export-validation) | Check named and default binding availability in RSC and CSR, retain namespace behavior, and compare targeted costs with MR10.                                                                                                       |
-| MR12    | [Reduce opted-in resolver setup cost](MR12-GETTER-COST.md)                          | Compare import-free, static and dynamic execution against beta.1. Preserve compiled output, invocation isolation and lazy initialization.                                                                                           |
-| MR13A   | [Validate RSC hybrid resolution](MR13A-RSC-HYBRID.md)                               | Compare the beta.2 standard path and prototype on Node.js and both Next.js bundlers. Record native referrers, evaluation order and deployment limits.                                                                               |
-| MR13B   | [Implement ordered RSC-only native fallback](MR13B-HYBRID-VALIDATION.md)            | Preserve MR11 validation, the MR12 resolver, and CSR and serialization contracts. Verify ordered execution, registry-only behavior under `disableImports`, and Node.js and Next.js compatibility.                                   |
-| MR13C   | [Audit RSC hybrid resolution for beta.3](MR13C-RELEASE-AUDIT.md)                    | Complete. Fresh packed consumer, deployment, performance, CSR isolation, and release workflow checks passed. Release versioning and publication remain with the maintainer.                                                         |
+| Stage   | Deliverable                                                                                                                                                                          | Gate                                                                                                                                                                                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MR10A   | Opt-in RSC, serialization and synchronous CSR on the existing entry points                                                                                                           | Unchanged v3.0.0 tests and standard output, experimental reference parity, separate MRF tests and compiler/runtime isolation.                                                                                                       |
+| MR10A.1 | Keep the integrated implementation and remove the duplicate beta entry points                                                                                                        | Migrate distinct beta regressions, verify stable tests unchanged and inspect the clean package.                                                                                                                                     |
+| MR10A.2 | Close remaining coverage gaps                                                                                                                                                        | Add focused coverage for the consolidated implementation. Preserve the original tests and coverage rules.                                                                                                                           |
+| MR10B   | [Measure the cost of integrated module resolution](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR10B-COST-ANALYSIS.md) | Compare stable v3.0.0, the published experimental v3.1.0-beta.0, integrated OFF and integrated ON. Measure module loading, dependency graphs, tree shaking, initial bundles, async chunks, total output, compilation and execution. |
+| MR10C   | [Final integrated feature audit](STATUS.md#mr10c-final-audit)                                                                                                                        | Audit the approved contracts, stable test changes, packed package, and public documentation. Close MR10 after resolving audit blockers.                                                                                             |
+| MR11    | [Validate explicit static export bindings](STATUS.md#mr11-static-export-validation)                                                                                                  | Check named and default binding availability in RSC and CSR, retain namespace behavior, and compare targeted costs with MR10.                                                                                                       |
+| MR12    | [Reduce opted-in resolver setup cost](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR12-GETTER-COST.md)                 | Compare import-free, static and dynamic execution against beta.1. Preserve compiled output, invocation isolation and lazy initialization.                                                                                           |
+| MR13A   | [Validate RSC hybrid resolution](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR13A-RSC-HYBRID.md)                      | Compare the beta.2 standard path and prototype on Node.js and both Next.js bundlers. Record native referrers, evaluation order and deployment limits.                                                                               |
+| MR13B   | [Implement ordered RSC-only native fallback](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR13B-HYBRID-VALIDATION.md)   | Preserve MR11 validation, the MR12 resolver, and CSR and serialization contracts. Verify ordered execution, registry-only behavior under `disableImports`, and Node.js and Next.js compatibility.                                   |
+| MR13C   | [Audit RSC hybrid resolution for beta.3](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR13C-RELEASE-AUDIT.md)           | Complete. Fresh packed consumer, deployment, performance, CSR isolation, and release workflow checks passed. Release versioning and publication remain with the maintainer.                                                         |
 
 ## Deferred research
 
@@ -50,7 +50,7 @@ See [STATUS.md](STATUS.md) for the latest accepted milestone and the next stage.
 
 ## Composed MDX analysis
 
-- [MR18 final architecture contract](MR18-FINAL-CONTRACT.md) is approved. It defines the RSC opt-in, detached mutable analysis, document identity and root metadata commit. [MR18A–C](RESEARCH-INDEX.md) remain historical research.
+- [MR18 final architecture contract](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR18-FINAL-CONTRACT.md) is approved. It defines the RSC opt-in, detached mutable analysis, document identity and root metadata commit. [MR18A–C](RESEARCH-INDEX.md) remain historical research.
 - [MR18D](STATUS.md#mr18d-composed-ast-implementation) implemented the approved architecture and recorded the production checks. MR19 reworked it before it shipped in beta.5.
 - MR18E was completed only as a source audit. MR19 superseded it; the MR29 performance audit and the beta.6 consumer audit cover its remaining performance and production checks.
 - MR18F is covered by the beta.6 consumer audit, which used packed Next.js consumers with the published `rehype-flexible-slug@1.0.0`, `rehype-flexible-toc@1.0.1` and `remark-flexible-toc@1.4.1`. The companion packages remain independent of NMRC.
@@ -82,7 +82,7 @@ Use the same machine, Node/React/compiler/dependency versions, fixtures, warmups
 
 ## MR19 — MRF / SCF / CAST architectural separation
 
-The [revised contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
+The [revised contract](module-resolution/MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mixed registry and general CAST orchestration decisions. MR18D is the implementation reference; MR18E findings remain historical validation work.
 
 | Stage | Deliverable                                                     | Status                                          |
 | ----- | --------------------------------------------------------------- | ----------------------------------------------- |
@@ -94,62 +94,62 @@ The [revised contract](MRF-SCF-CAST-ARCHITECTURE-CONTRACT.md) supersedes the mix
 | MR19F | Regression, coverage, runtime, performance and bundle isolation | Released in beta.5; performance audited in MR29 |
 | MR19G | Packed Next.js and companion integration                        | Covered by the beta.6 consumer audit            |
 
-Released in `v3.1.0-beta.5`. See [MR19 implementation report](MR19-IMPLEMENTATION-REPORT.md).
+Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR19-IMPLEMENTATION-REPORT.md).
 
 ## MR20–MR26 — CAST consolidation and release
 
-| Stage   | Deliverable                                                                    | Status / gate                                |
-| ------- | ------------------------------------------------------------------------------ | -------------------------------------------- |
-| MR20    | Standalone mdast composition and root identity                                 | Integrated; superseded by MR21–22            |
-| MR21    | Delegate snapshot cloning and safeguards                                       | Maintainer reported all local checks passed  |
-| MR22    | Final mdast authority, remove cross-stage reconciliation                       | Maintainer accepted; formatting fixes local  |
-| MR23A   | Source architecture audit                                                      | Complete                                     |
-| MR23B–C | Remove container whitelist and layout exclusion                                | Implemented in MR23 candidate                |
-| MR23D   | Processor-free transformer execution                                           | Maintainer confirmed local checks            |
-| MR23E   | Current documentation and contract consolidation                               | Complete                                     |
-| MR23F   | Full regression and dependency isolation                                       | Maintainer confirmed all checks passed       |
-| MR24    | Composed HAST with `hast-util-compose`                                         | Maintainer confirmed local checks            |
-| MR25A.1 | Findings A/B and dependency review                                             | Implemented                                  |
-| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes          | Maintainer confirmed local checks            |
-| MR25A.4 | Remove Unified peer dependency via published type re-exports                   | Released in beta.5                           |
-| MR25B   | Performance/memory audit and Next.js consumer integration                      | B.1a, B.1c in beta.6; audits: MR29, beta.6   |
-| MR26    | Release preparation                                                            | Superseded by beta.5–beta.9; no stable 3.1.0 |
-| MR27    | [AST traversal optimizations](MR27-AST-TRAVERSAL-OPTIMIZATION.md)              | Released in beta.7                           |
-| MR28    | Rename `getNodeDocumentId` to `getSourceId`                                    | Released in beta.7                           |
-| MR29    | [beta.7 performance audit](MR29-BETA7-PERFORMANCE-AUDIT.md)                    | Complete                                     |
-| MR30    | [Pages Router composition contract](MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md) | Complete                                     |
-| MR31A   | SCF in `serialize`, bundled program                                            | Complete                                     |
-| MR31B   | CAST for SCF in `serialize`                                                    | Complete                                     |
-| MR31C   | SICF in `serialize`, with CAST                                                 | Complete                                     |
-| MR31D   | Public guides and Next.js Pages Router audit                                   | Complete; README done in MR35                |
-| MR31E   | [Upgrade gates against published 3.0.0](MR31E-UPGRADE-GATES.md)                | Complete; break fixed in MR33                |
-| MR32    | Clear errors for imports missing from `sources`                                | Complete                                     |
-| MR33    | Non-enumerable `mod.default`                                                   | Complete                                     |
-| MR34    | Feature abbreviations in source file names                                     | Complete                                     |
-| MR35    | README update for MRF, SCF and SICF                                            | Complete                                     |
-| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                            | Complete                                     |
-| MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                     | Complete                                     |
-| MR38    | [Simpler options without `enable*` flags](MR38-OPTIONS-CONTRACT.md)            | Complete; published in beta.10               |
-| MR39    | Source identity after a plugin rebuilds the tree, see CURRENT-SPEC §9          | Complete; published in beta.11               |
-| MR40    | CAST wrappers run as ordinary plugins without `sources`                        | Complete; published in beta.13               |
-| MR41    | The original error in `error.cause`, see CURRENT-SPEC                          | Complete; published in beta.14               |
-| MR42    | `getSourceDeclarations` for plugins, see CURRENT-SPEC §9                       | Complete; published in beta.15               |
-| MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                | Complete; published in beta.16               |
-| MR44    | The exact place of MDX errors in the code frame, see CURRENT-SPEC              | Complete; published in beta.16               |
-| MR45    | The file name and the line of the file in compile errors, see CURRENT-SPEC     | Complete; published in beta.17               |
-| MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC   | Complete; published in beta.18               |
-| MR47    | `getSourceId` for documents that SICF does not place, see CURRENT-SPEC         | Complete; published in beta.18               |
-| MR48    | Copy `scope` instead of writing into the object of the caller                  | Complete; published in beta.19               |
-| MR49    | Return invalid frontmatter as `error`, with the name of the document           | Complete; published in beta.19               |
-| MR50    | Names of an imported document win over `scope`; explain the clash in the root  | Complete; published in beta.19               |
-| MR51    | A tag with children is a use in SICF; its children replace `{props.children}`  | Complete; published in beta.20               |
-| MR52    | The same composed AST rule for a tag with children in SCF                      | Complete; published in beta.20               |
-| MR53    | Suggest a similar key of `sources` when an import is missing                   | Complete; published in beta.21               |
-| MR54    | Report a missing export of a natively loaded module                            | Complete; published in beta.21               |
-| MR55    | Compile `.md` sources as Markdown with `format: "detect"`                      | Complete; published in beta.21               |
-| MR56    | Return the given `scope` with a `serialize` error in SCF and SICF              | Complete; published in beta.22               |
+| Stage   | Deliverable                                                                                                                                                                 | Status / gate                                |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| MR20    | Standalone mdast composition and root identity                                                                                                                              | Integrated; superseded by MR21–22            |
+| MR21    | Delegate snapshot cloning and safeguards                                                                                                                                    | Maintainer reported all local checks passed  |
+| MR22    | Final mdast authority, remove cross-stage reconciliation                                                                                                                    | Maintainer accepted; formatting fixes local  |
+| MR23A   | Source architecture audit                                                                                                                                                   | Complete                                     |
+| MR23B–C | Remove container whitelist and layout exclusion                                                                                                                             | Implemented in MR23 candidate                |
+| MR23D   | Processor-free transformer execution                                                                                                                                        | Maintainer confirmed local checks            |
+| MR23E   | Current documentation and contract consolidation                                                                                                                            | Complete                                     |
+| MR23F   | Full regression and dependency isolation                                                                                                                                    | Maintainer confirmed all checks passed       |
+| MR24    | Composed HAST with `hast-util-compose`                                                                                                                                      | Maintainer confirmed local checks            |
+| MR25A.1 | Findings A/B and dependency review                                                                                                                                          | Implemented                                  |
+| MR25A.3 | Direct dependency and declaration consolidation; remaining lint fixes                                                                                                       | Maintainer confirmed local checks            |
+| MR25A.4 | Remove Unified peer dependency via published type re-exports                                                                                                                | Released in beta.5                           |
+| MR25B   | Performance/memory audit and Next.js consumer integration                                                                                                                   | B.1a, B.1c in beta.6; audits: MR29, beta.6   |
+| MR26    | Release preparation                                                                                                                                                         | Superseded by beta.5–beta.9; no stable 3.1.0 |
+| MR27    | [AST traversal optimizations](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR27-AST-TRAVERSAL-OPTIMIZATION.md) | Released in beta.7                           |
+| MR28    | Rename `getNodeDocumentId` to `getSourceId`                                                                                                                                 | Released in beta.7                           |
+| MR29    | [beta.7 performance audit](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR29-BETA7-PERFORMANCE-AUDIT.md)       | Complete                                     |
+| MR30    | [Pages Router composition contract](module-resolution/MR30-PAGES-ROUTER-COMPOSITION-CONTRACT.md)                                                                            | Complete                                     |
+| MR31A   | SCF in `serialize`, bundled program                                                                                                                                         | Complete                                     |
+| MR31B   | CAST for SCF in `serialize`                                                                                                                                                 | Complete                                     |
+| MR31C   | SICF in `serialize`, with CAST                                                                                                                                              | Complete                                     |
+| MR31D   | Public guides and Next.js Pages Router audit                                                                                                                                | Complete; README done in MR35                |
+| MR31E   | [Upgrade gates against published 3.0.0](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR31E-UPGRADE-GATES.md)   | Complete; break fixed in MR33                |
+| MR32    | Clear errors for imports missing from `sources`                                                                                                                             | Complete                                     |
+| MR33    | Non-enumerable `mod.default`                                                                                                                                                | Complete                                     |
+| MR34    | Feature abbreviations in source file names                                                                                                                                  | Complete                                     |
+| MR35    | README update for MRF, SCF and SICF                                                                                                                                         | Complete                                     |
+| MR36    | `getSourceContext` for plugins, see CURRENT-SPEC §9                                                                                                                         | Complete                                     |
+| MR37    | Consistent source identity utilities, see CURRENT-SPEC §10                                                                                                                  | Complete                                     |
+| MR38    | [Simpler options without `enable*` flags](module-resolution/MR38-OPTIONS-CONTRACT.md)                                                                                       | Complete; published in beta.10               |
+| MR39    | Source identity after a plugin rebuilds the tree, see CURRENT-SPEC §9                                                                                                       | Complete; published in beta.11               |
+| MR40    | CAST wrappers run as ordinary plugins without `sources`                                                                                                                     | Complete; published in beta.13               |
+| MR41    | The original error in `error.cause`, see CURRENT-SPEC                                                                                                                       | Complete; published in beta.14               |
+| MR42    | `getSourceDeclarations` for plugins, see CURRENT-SPEC §9                                                                                                                    | Complete; published in beta.15               |
+| MR43    | One tree walk per plugin in `getSourceDeclarations`, see STATUS                                                                                                             | Complete; published in beta.16               |
+| MR44    | The exact place of MDX errors in the code frame, see CURRENT-SPEC                                                                                                           | Complete; published in beta.16               |
+| MR45    | The file name and the line of the file in compile errors, see CURRENT-SPEC                                                                                                  | Complete; published in beta.17               |
+| MR46    | `debug.nativeImports` prints the imports loaded by Node.js, see CURRENT-SPEC                                                                                                | Complete; published in beta.18               |
+| MR47    | `getSourceId` for documents that SICF does not place, see CURRENT-SPEC                                                                                                      | Complete; published in beta.18               |
+| MR48    | Copy `scope` instead of writing into the object of the caller                                                                                                               | Complete; published in beta.19               |
+| MR49    | Return invalid frontmatter as `error`, with the name of the document                                                                                                        | Complete; published in beta.19               |
+| MR50    | Names of an imported document win over `scope`; explain the clash in the root                                                                                               | Complete; published in beta.19               |
+| MR51    | A tag with children is a use in SICF; its children replace `{props.children}`                                                                                               | Complete; published in beta.20               |
+| MR52    | The same composed AST rule for a tag with children in SCF                                                                                                                   | Complete; published in beta.20               |
+| MR53    | Suggest a similar key of `sources` when an import is missing                                                                                                                | Complete; published in beta.21               |
+| MR54    | Report a missing export of a natively loaded module                                                                                                                         | Complete; published in beta.21               |
+| MR55    | Compile `.md` sources as Markdown with `format: "detect"`                                                                                                                   | Complete; published in beta.21               |
+| MR56    | Return the given `scope` with a `serialize` error in SCF and SICF                                                                                                           | Complete; published in beta.22               |
 
-No composed ESTree work without a concrete need. See [MR23 report](MR23-IMPLEMENTATION-REPORT.md).
+No composed ESTree work without a concrete need. See [MR23 report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR23-IMPLEMENTATION-REPORT.md).
 
 ## SICF — independent source instance composition
 
@@ -171,4 +171,4 @@ All standard production consumer checks are accepted on the maintainer-supplied 
 
 Stable Occurrence Identity is a future research item: consider opt-in author-defined naming or a naming callback, without changing default allocation or promising anchor stability. No API or implementation is approved. The SCF and SICF provenance APIs remain separate.
 
-No changes to runtime behavior or new dependencies in SICF-Audit A or C. See the [SICF guide](../../source-instance-composition.md) and its [SCF CAST versus SICF CAST comparison](../../source-instance-composition.md#should-i-use-it-always).
+No changes to runtime behavior or new dependencies in SICF-Audit A or C. See the [SICF guide](../source-instance-composition.md) and its [SCF CAST versus SICF CAST comparison](../source-instance-composition.md#should-i-use-it-always).

@@ -53,16 +53,16 @@ Ask for narrowly scoped network approval for operations outside the pre-authoriz
 
 The authoritative project documents are:
 
-- `docs/experimental/module-resolution/CURRENT-SPEC.md`
-- `docs/experimental/module-resolution/ROADMAP.md`
-- `docs/experimental/module-resolution/RESEARCH-INDEX.md`
-- `docs/experimental/module-resolution/STATUS.md`
+- `docs/experimental/CURRENT-SPEC.md`
+- `docs/experimental/ROADMAP.md`
+- `docs/experimental/RESEARCH-INDEX.md`
+- `docs/experimental/STATUS.md`
 
 Read these documents when establishing project context. Use the project skill `nmrc-beta-development` (`.agents/skills/nmrc-beta-development/SKILL.md`; `.claude/skills/nmrc-beta-development` is a symlink to its folder) for each implementation stage.
 
 Once context is established, reuse it within the same session. Refresh relevant sections when documents change, when context is compacted, or when information is missing or uncertain. Do not repeatedly read all unchanged documents at every milestone.
 
-These current documents supersede conflicting historical research. Original ZIPs and archived PoCs are evidence, not patches to apply to this repository.
+These current documents supersede conflicting historical research. Archived reports are evidence, not instructions.
 
 Continue from the latest maintainer-accepted milestone and follow the current ROADMAP.md and STATUS.md. Never restart completed stages.
 
@@ -108,7 +108,7 @@ Maintain high reasoning quality while minimizing unnecessary context consumption
 - Prefer targeted searches and focused file reads over broad repository scans.
 - Do not repeatedly scan the entire repository or reread unchanged files within the same task or session.
 - Reuse information already established in the conversation, tool results and current project documents when it remains valid.
-- Consult archived research, original ZIPs and PoC files only when needed to resolve a concrete question.
+- Consult archived reports only when needed to resolve a concrete question.
 - Reuse accepted architectural decisions instead of reconsidering them without new evidence or changed requirements.
 - Do not re-investigate completed milestones unless a regression, inconsistency or new requirement provides a concrete reason.
 - Avoid dumping entire files, large diffs, generated artifacts, lockfiles, dependency trees or extensive directory listings into the conversation.

@@ -1,6 +1,6 @@
 # MR30 — Source composition for `serialize` and `hydrate` (contract)
 
-**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–E are accepted; the README was updated in MR35.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](CURRENT-SPEC.md) describes the current behavior.
+**Status: final contract with maintainer decisions D1–D7, 2026-12-20. MR31A–E are accepted; the README was updated in MR35.** MR31E needs separate approval. Until a stage lands, [CURRENT-SPEC.md](../CURRENT-SPEC.md) describes the current behavior.
 
 ## 1. Goal
 
@@ -34,7 +34,7 @@ Measured on 2026-12-20 on one laptop. The `v3.0.0` commit was built locally and 
 
 `serialize` was slightly slower in all four comparisons, so a small real cost cannot be excluded; gate U2 checks it against the published package. Installing 3.1.0 also adds three packages (`mdast-util-compose`, `hast-util-compose`, `unified-ast-transform`), which the standard path does not load. Two behavior differences exist:
 
-- **`mod` now contains `default`.** In 3.0.0 it held only the named exports. An enumerable `default`, as in beta.7, broke pages that pass the whole `mod` to a Client Component ([MR31E](MR31E-UPGRADE-GATES.md)). MR33 made it non-enumerable, so code that enumerates, spreads, compares or serializes `mod` behaves as in 3.0.0.
+- **`mod` now contains `default`.** In 3.0.0 it held only the named exports. An enumerable `default`, as in beta.7, broke pages that pass the whole `mod` to a Client Component ([MR31E](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR31E-UPGRADE-GATES.md)). MR33 made it non-enumerable, so code that enumerates, spreads, compares or serializes `mod` behaves as in 3.0.0.
 
 - **Exported components in RSC can use `components`.** `export const Foo = () => <Bar />` failed in 3.0.0 when `Bar` came from `components`, and renders in beta.7. This only turns an error into a result.
 
