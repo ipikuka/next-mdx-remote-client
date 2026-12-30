@@ -1055,7 +1055,7 @@ If the MDX imports `date-fns` and `fancy-badge`, the console shows only the one 
 [next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it
 ```
 
-Each module is printed once for every `evaluate` call. The option also works without `modules` and `sources`. To get an error instead, use [`disableNativeImportFallback`](#disablenativeimportfallback).
+Each module is printed once for every `evaluate` call. The option also works [without `modules` and `sources`](docs/module-resolution.md#without-modules-and-sources). To get an error instead, use [`disableNativeImportFallback`](#disablenativeimportfallback).
 
 ### The `MDXRemote` component
 

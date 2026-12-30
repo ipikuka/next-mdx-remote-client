@@ -592,6 +592,34 @@ const modules = { "date-fns": dateFns, "date-fns/locale": locales };
 
 Nothing is printed now, and the import also works after deployment.
 
+#### Without `modules` and `sources`
+
+`debug.nativeImports` also works if you supply neither `modules` nor `sources`. It then does one more thing: it checks that each imported name exists.
+
+For example, `format` is misspelled here:
+
+```mdx
+import { formt } from "date-fns"
+
+Published in {formt(new Date(2026, 0, 15), "yyyy")}.
+```
+
+Without `debug.nativeImports`, `evaluate` returns no `error`. The page fails later, while it renders:
+
+```
+formt is not a function
+```
+
+With `debug: { nativeImports: true }`, `evaluate` returns an `error` that names the problem:
+
+```
+[module resolution in mdx] Module "date-fns" has no export named "formt"
+```
+
+So a page can show an `error` only while `debug.nativeImports` is on. Correct the import; do not just turn the option off.
+
+If you supply `modules` or `sources`, the names are always checked, and `debug.nativeImports` only prints.
+
 ### Components and hooks
 
 **Register every component that uses a hook.** A native import cannot run it, and the page fails with an error like this:
