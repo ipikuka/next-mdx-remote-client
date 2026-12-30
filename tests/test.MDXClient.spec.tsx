@@ -170,6 +170,22 @@ describe.each([
     },
   );
 
+  test("keeps working when a wrapper is added and removed", async () => {
+    const result = await serialize({ source: "# Hi" });
+    if ("error" in result) throw result.error;
+    const wrapper = ({ children }: React.PropsWithChildren) => <main>{children}</main>;
+
+    const { rerender } = render(<Client {...result} components={{}} />);
+    expect(await screen.findByRole("heading")).toHaveTextContent("Hi");
+
+    rerender(<Client {...result} components={{ wrapper }} />);
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading"));
+
+    rerender(<Client {...result} components={{}} />);
+    expect(screen.queryByRole("main")).toBeNull();
+    expect(screen.getByRole("heading")).toHaveTextContent("Hi");
+  });
+
   test("preserves child state when scope and frontmatter are omitted", async () => {
     const compiledSource = await compileSource("<Counter />");
     const components = { Counter };

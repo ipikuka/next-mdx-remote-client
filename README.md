@@ -1541,6 +1541,8 @@ const options: SerializeOptions = {
 
 When using relative imports in MDX, **`baseUrl`** should represent the location of the MDX document. Keep in mind that `import.meta.url` refers to the URL of the JavaScript or TypeScript module in which `evaluate`, `MDXRemote`, or `serialize` is called, not the URL of the MDX document itself. If the MDX document is located elsewhere, construct an appropriate URL that represents its location. See [import with a relative path](docs/module-resolution.md#3-import-with-a-relative-path) for examples.
 
+If the MDX itself uses `import.meta.url` or a relative `import()`, `serialize` writes `baseUrl` into `compiledSource`, which goes to the browser. Use a public URL, such as `https://example.com/posts/hello.mdx`, if you do not want to show a file path of your server there.
+
 #### `enableModuleResolution`
 
 It is a **boolean** option that enables the [Module Resolution Feature](#module-resolution-feature-mrf). By default it is **false**.

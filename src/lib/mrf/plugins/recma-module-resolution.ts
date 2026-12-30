@@ -24,14 +24,7 @@ import type { Transformer } from "unified-ast-transform";
 
 import type { ModuleCompilation } from "../compile-with-mrf.js";
 import { resolveStaticSpecifier } from "../module-specifier.js";
-import {
-  exportName,
-  metaUrl,
-  specifierHelper,
-  topLevelAwaits,
-  unsupported,
-  visit,
-} from "./mdx-module-ast.js";
+import { exportName, topLevelAwaits, unsupported, visit } from "./mdx-module-ast.js";
 import { loweredSpecifier } from "./recma-module-provenance.js";
 
 function identifier(name: string): Identifier {
@@ -249,7 +242,8 @@ function resolveModules(
     if (node.type !== "ImportExpression") return;
 
     const evidence = proof?.imports.get(node);
-    if (!evidence || seenImports?.has(node)) unsupported("unproven import after recma plugins");
+    if (!proof || !evidence || seenImports?.has(node))
+      unsupported("unproven import after recma plugins");
     seenImports?.add(node);
     const { call, source, callee } = loweredSpecifier(node);
     if (call !== evidence.call || source !== evidence.source || callee !== evidence.callee) {
@@ -265,7 +259,7 @@ function resolveModules(
           ...resolutionCall(binding, "resolveDynamic", [
             // Read the argument after replacing nested imports.
             call.arguments[0],
-            baseUrl === undefined ? identifier(metaUrl) : literal(baseUrl),
+            baseUrl === undefined ? identifier(proof.metaUrlName) : literal(baseUrl),
           ]),
           loc,
           range,
@@ -328,7 +322,7 @@ function resolveModules(
     );
     let usesMetaUrl = false;
     visit({ body: remaining }, (node) => {
-      if (node.type === "Identifier" && node.name === metaUrl) {
+      if (node.type === "Identifier" && node.name === proof.metaUrlName) {
         if (!proof.metaReferences.has(node))
           unsupported("unexpected reference to MDX's import.meta.url binding");
         usesMetaUrl = true;
@@ -347,7 +341,7 @@ function resolveModules(
   visit(tree, (node) => {
     if (node.type === "ImportExpression" || node.type === "ImportDeclaration")
       unsupported("a native import survived transformation");
-    if (proof && node.type === "Identifier" && node.name === specifierHelper) {
+    if (node.type === "Identifier" && node.name === proof?.helperName) {
       unsupported("unexpected reference to MDX's specifier helper");
     }
   });

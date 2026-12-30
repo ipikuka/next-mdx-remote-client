@@ -4,7 +4,14 @@
  */
 
 import type { CompileOptions } from "@mdx-js/mdx";
-import type { AwaitExpression, ImportExpression, Literal, Node, Program } from "estree-jsx";
+import type {
+  AwaitExpression,
+  Identifier,
+  ImportExpression,
+  Literal,
+  NewExpression,
+  Program,
+} from "estree-jsx";
 import type { Transformer } from "unified-ast-transform";
 
 import type { ModuleCompilation } from "../compile-with-mrf.js";
@@ -24,7 +31,7 @@ export function loweredSpecifier(node: ImportExpression) {
   if (
     call.type !== "CallExpression" ||
     call.callee.type !== "Identifier" ||
-    call.callee.name !== specifierHelper ||
+    !specifierHelper.test(call.callee.name) ||
     call.arguments.length !== 1 ||
     call.arguments[0].type === "SpreadElement" ||
     call.optional ||
@@ -68,6 +75,19 @@ function isClassicImport(owner: AwaitSlot["owner"], source: Literal, options: Co
     property.value.type === "Identifier" &&
     property.value.name === (options.pragma ?? "React.createElement").split(".")[0]
   );
+}
+
+// MDX writes "globalThis.Error" when the document declares "Error".
+function isGlobalError(callee: NewExpression["callee"]) {
+  const name =
+    callee.type === "MemberExpression" &&
+    !callee.computed &&
+    callee.object.type === "Identifier" &&
+    callee.object.name === "globalThis"
+      ? callee.property
+      : callee;
+
+  return name.type === "Identifier" && name.name === "Error";
 }
 
 function observeLowering(tree: Program, provenance: Provenance, options: CompileOptions) {
@@ -118,11 +138,11 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   }
 
   const imports = new Map<ImportExpression, ImportProof>();
-  const metaReferences = new Set<Node>();
+  const identifiers: Identifier[] = [];
   visit(tree, (node) => {
     if (node.type === "ImportDeclaration")
       unsupported("raw import survived MDX function-body lowering");
-    if (node.type === "Identifier" && node.name === metaUrl) metaReferences.add(node);
+    if (node.type === "Identifier") identifiers.push(node);
     if (node.type !== "ImportExpression") return;
     const staticImport = generated.get(node);
     if (imports.has(node) || (!staticImport && !provenance.dynamics.has(node))) {
@@ -133,13 +153,12 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   });
 
   if (!imports.size) return;
+  const [{ callee }] = imports.values();
   const helpers = tree.body.filter(
     (node) =>
-      node.type === "FunctionDeclaration" &&
-      node.id.name === specifierHelper &&
-      positionless(node),
+      node.type === "FunctionDeclaration" && node.id.name === callee.name && positionless(node),
   );
-  if (helpers.length !== 1 || provenance.identifiers.has(specifierHelper)) {
+  if (helpers.length !== 1 || provenance.identifiers.has(callee.name)) {
     unsupported("ambiguous MDX specifier helper");
   }
 
@@ -147,6 +166,7 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
 
   // MDX emits this adjacent declaration and guard for import.meta.url or when
   // it needs a runtime base URL. Track their actual identities before recma.
+  let metaUrlName = "";
   const index = tree.body.findIndex((node) => {
     if (
       node.type !== "VariableDeclaration" ||
@@ -156,9 +176,9 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
     )
       return false;
     const [{ id, init }] = node.declarations;
+    if (id.type !== "Identifier" || !metaUrl.test(id.name)) return false;
+    metaUrlName = id.name;
     return (
-      id.type === "Identifier" &&
-      id.name === metaUrl &&
       init?.type === "MemberExpression" &&
       !init.computed &&
       init.property.type === "Identifier" &&
@@ -175,18 +195,17 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   if (index !== -1) {
     const guard = basePair[1];
     if (
-      provenance.identifiers.has(metaUrl) ||
+      provenance.identifiers.has(metaUrlName) ||
       guard?.type !== "IfStatement" ||
       !positionless(guard) ||
       guard.alternate != null ||
       guard.test.type !== "UnaryExpression" ||
       guard.test.operator !== "!" ||
       guard.test.argument.type !== "Identifier" ||
-      guard.test.argument.name !== metaUrl ||
+      guard.test.argument.name !== metaUrlName ||
       guard.consequent.type !== "ThrowStatement" ||
       guard.consequent.argument.type !== "NewExpression" ||
-      guard.consequent.argument.callee.type !== "Identifier" ||
-      guard.consequent.argument.callee.name !== "Error" ||
+      !isGlobalError(guard.consequent.argument.callee) ||
       guard.consequent.argument.arguments.length !== 1 ||
       guard.consequent.argument.arguments[0].type !== "Literal" ||
       guard.consequent.argument.arguments[0].value !==
@@ -199,8 +218,10 @@ function observeLowering(tree: Program, provenance: Provenance, options: Compile
   return {
     imports,
     helper,
+    helperName: callee.name,
     basePair,
-    metaReferences,
+    metaUrlName,
+    metaReferences: new Set(identifiers.filter(({ name }) => name === metaUrlName)),
     owned: [helper, ...basePair].map((node) => ({ node, snapshot: structuredClone(node) })),
   };
 }

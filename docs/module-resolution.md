@@ -840,7 +840,6 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 
 ## Limitations
 
-- `export * as Dates from "date-fns"` does not work as expected in MDX. Write `import * as Dates from "date-fns"` and then `export { Dates }`.
 - Compile and run the MDX with the same version of `next-mdx-remote-client`. If you store the result of `serialize`, create it again after an upgrade.
 
 ## Troubleshooting

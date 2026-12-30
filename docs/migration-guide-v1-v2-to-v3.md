@@ -63,6 +63,15 @@ The compiler registers its built-in ESM removal plugin only when `disableImports
 
 ## Changes in 3.1.0
 
+### `@mdx-js/mdx` 3.2.0
+
+NMRC now requires `@mdx-js/mdx` and `@mdx-js/react` 3.2.0 or later. New installations of 3.0.0 get this version too. It fixes some errors:
+
+- You can add or remove the `wrapper` component while the page is open. Before, `MDXClient` stopped with "Rendered fewer hooks than expected".
+- An MDX document can declare names such as `Error`, `URL` or `MDXContent`.
+- `import.meta.url` in MDX works with `serialize`, if you give `mdxOptions.baseUrl`.
+- `export * as dates from "date-fns"` gives `mod.dates`. Before, the exports of the module were directly in `mod`, so replace `mod.format` with `mod.dates.format` if you relied on that.
+
 ### Opt-in module resolution
 
 For RSC, supply `options.modules` to `evaluate` or `MDXRemote`. For CSR, set `options.enableModuleResolution: true` in `serialize`, then supply `modules` at execution. See the [module resolution guide](module-resolution.md) and [Webpack supplement](module-resolution-webpack.md).
