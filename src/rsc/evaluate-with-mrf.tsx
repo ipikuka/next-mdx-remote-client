@@ -37,6 +37,7 @@ export async function evaluateWithModuleResolution<
     parseFrontmatter,
     vfileDataIntoScope,
     debug,
+    debugNativeImports,
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
@@ -106,7 +107,7 @@ export async function evaluateWithModuleResolution<
             disableRuntimeCache,
           },
           undefined,
-          createNativeImportLog(debug?.nativeImports),
+          createNativeImportLog(debugNativeImports),
         );
 
     return {

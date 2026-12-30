@@ -547,7 +547,7 @@ We recommend this for production, because a native import can work on your compu
 
 ### See which imports are native
 
-A native import gives no sign that it is native. To see it without an error, set `debug: { nativeImports: true }`. In this example, `"date-fns"` is registered, but `"date-fns/locale"` is a separate key and is forgotten:
+A native import gives no sign that it is native. To see it without an error, set `debugNativeImports: true`. In this example, `"date-fns"` is registered, but `"date-fns/locale"` is a separate key and is forgotten:
 
 ```tsx
 import { evaluate } from "next-mdx-remote-client/rsc";
@@ -565,7 +565,7 @@ export default async function Page() {
     source,
     options: {
       modules: { "date-fns": dateFns },
-      debug: { nativeImports: true },
+      debugNativeImports: true,
     },
   });
 
@@ -594,7 +594,7 @@ Nothing is printed now, and the import also works after deployment.
 
 #### Without `modules` and `sources`
 
-`debug.nativeImports` also works if you supply neither `modules` nor `sources`. It then does one more thing: it checks that each imported name exists.
+`debugNativeImports` also works if you supply neither `modules` nor `sources`. It then does one more thing: it checks that each imported name exists.
 
 For example, `format` is misspelled here:
 
@@ -604,21 +604,21 @@ import { formt } from "date-fns"
 Published in {formt(new Date(2026, 0, 15), "yyyy")}.
 ```
 
-Without `debug.nativeImports`, `evaluate` returns no `error`. The page fails later, while it renders:
+Without `debugNativeImports`, `evaluate` returns no `error`. The page fails later, while it renders:
 
 ```
 formt is not a function
 ```
 
-With `debug: { nativeImports: true }`, `evaluate` returns an `error` that names the problem:
+With `debugNativeImports: true`, `evaluate` returns an `error` that names the problem:
 
 ```
 [module resolution in mdx] Module "date-fns" has no export named "formt"
 ```
 
-So a page can show an `error` only while `debug.nativeImports` is on. Correct the import; do not just turn the option off.
+So a page can show an `error` only while `debugNativeImports` is on. Correct the import; do not just turn the option off.
 
-If you supply `modules` or `sources`, the names are always checked, and `debug.nativeImports` only prints.
+If you supply `modules` or `sources`, the names are always checked, and `debugNativeImports` only prints.
 
 ### Components and hooks
 
@@ -649,7 +649,7 @@ This is the same for your own components and for npm packages.
 
 To find a component that you forgot to register, set `disableNativeImportFallback: true`. `evaluate` then returns an error with its name: `Module "@/components/badge" is not registered`.
 
-If you use native imports on purpose, set `debug: { nativeImports: true }` instead. The page continues to work, and the console of the server shows every module that Node.js loads:
+If you use native imports on purpose, set `debugNativeImports: true` instead. The page continues to work, and the console of the server shows every module that Node.js loads:
 
 ```
 [next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it

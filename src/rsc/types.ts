@@ -95,14 +95,20 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      */
     vfileDataIntoScope?: VfileDataIntoScope;
     /**
-     * Prints details to the console of the server, for debugging.
+     * for debugging
      */
     debug?: {
-      /** Prints the compiled source of the article. */
+      /** Prints the compiled source of the article to the console of the server. */
       compiledSource?: boolean;
-      /** Prints each import that is not in `modules` or `sources`, when it is loaded natively. */
-      nativeImports?: boolean;
     };
+    /**
+     * Whether to print each import that is not in `modules` or `sources` to the console of the
+     * server, when it is loaded natively. Without `modules` and `sources`, it also reports an
+     * import of a name that the module does not export.
+     *
+     * @default false
+     */
+    debugNativeImports?: boolean;
   };
 
 type EvaluateMdxOptions = Omit<

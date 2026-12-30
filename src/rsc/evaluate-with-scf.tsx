@@ -36,7 +36,7 @@ export async function evaluateWithSourceComposition<
   const nativeFallback =
     !options.disableImports && options.disableNativeImportFallback !== true;
   const modules = options.modules === undefined ? {} : options.modules;
-  const logNativeImport = createNativeImportLog(options.debug?.nativeImports);
+  const logNativeImport = createNativeImportLog(options.debugNativeImports);
   let composition: Composition | undefined;
 
   try {

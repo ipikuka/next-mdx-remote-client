@@ -40,11 +40,14 @@ const local = (path: string) => new URL(path, import.meta.url).href;
 const line = (key: string) =>
   `[next-mdx-remote-client] native import: "${key}" is not in "modules" or "sources", so Node.js loads it`;
 const printed = () => log.mock.calls.map(([message]) => message as string);
-const debug = { nativeImports: true };
+const debugNativeImports = true;
 const mdxOptions = { baseUrl: import.meta.url };
 
 const run = async (source: string, options: EvaluateOptions = {}) => {
-  const result = await evaluate({ source, options: { mdxOptions, debug, ...options } });
+  const result = await evaluate({
+    source,
+    options: { mdxOptions, debugNativeImports, ...options },
+  });
   return { ...result, html: result.error ? "" : renderToStaticMarkup(result.content) };
 };
 
@@ -53,7 +56,7 @@ describe.each([
   ["modules", { modules: {} }],
   ["compile-once", { sources: {} }],
   ["compile-per-occurrence", { sources: {}, sourcesCompilation: "compile-per-occurrence" }],
-] satisfies [string, EvaluateOptions][])("debug.nativeImports with %s", (_, feature) => {
+] satisfies [string, EvaluateOptions][])("debugNativeImports with %s", (_, feature) => {
   const source =
     'import { sep } from "node:path"\nimport { EOL } from "node:os"\nimport "../context/data.js"\n\n{typeof sep} {typeof EOL}';
 
@@ -71,8 +74,8 @@ describe.each([
   it("prints nothing without the option", async () => {
     // Vitest cannot run the import() of standard MDX.
     if (!("modules" in feature) && !("sources" in feature)) return;
-    for (const value of [undefined, {}, { nativeImports: false }]) {
-      const { error } = await run(source, { ...feature, debug: value });
+    for (const value of [undefined, false]) {
+      const { error } = await run(source, { ...feature, debugNativeImports: value });
       expect(error).toBeUndefined();
     }
 

@@ -50,6 +50,7 @@ export async function evaluateWithSourceInstanceComposition<
     parseFrontmatter,
     vfileDataIntoScope,
     debug,
+    debugNativeImports,
     scope = {} as TScope,
   } = options;
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
@@ -57,7 +58,7 @@ export async function evaluateWithSourceInstanceComposition<
   const modules = options.modules === undefined ? {} : options.modules;
   const rootBase = mdxOptions.baseUrl ?? undefined;
   const nativeFallback = !disableImports && disableNativeImportFallback !== true;
-  const logNativeImport = createNativeImportLog(debug?.nativeImports);
+  const logNativeImport = createNativeImportLog(debugNativeImports);
   const readSource = createSourceReader({ sources, rootBase, parseFrontmatter });
   const allocateZone = createSourceInstanceAllocator();
   const context: InstanceContext = { mdxOptions, sources, modules, nativeFallback };
