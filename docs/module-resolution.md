@@ -399,7 +399,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     <MDXRemote
       source={source}
       components={{ Image }}
-      options={{ modules, mdxOptions: { baseUrl: `${site}${path}` } }}
+      options={{
+        modules,
+        disableNativeImportFallback: true, // an import that is not in "modules" is an error
+        mdxOptions: { baseUrl: `${site}${path}` },
+      }}
     />
   );
 }
@@ -408,6 +412,28 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 The registry is the same for every article. Only `source` and `baseUrl` change.
 
 Run `npm run dev` and open `/articles/article-1`.
+
+### Why `disableNativeImportFallback: true`?
+
+Suppose that you forget to add `date-fns` to `modules`, but `article-1.mdx` imports it.
+
+Without this option, the server does not find `date-fns` in `modules`, so Node.js tries to load it from `node_modules`. This is called a **native import**:
+
+- **On your computer**, `date-fns` is in `node_modules`. The page works, and you do not notice the mistake.
+- **On the production server**, `date-fns` may be missing. For example, Next.js with `output: "standalone"` copies only the packages that it finds in your code, and it does not see the imports in an MDX file. The page then fails.
+
+With `disableNativeImportFallback: true`, Node.js does not try to load it. You get the same error everywhere, so you see the mistake while you develop:
+
+| `date-fns` is not in `modules` | On your computer | On a server without `date-fns` |
+| --- | --- | --- |
+| Without the option | The page works | `Cannot find package 'date-fns'` |
+| `disableNativeImportFallback: true` | `Module "date-fns" is not registered` | `Module "date-fns" is not registered` |
+
+To correct it, add the package to `modules`: `"date-fns": DateFns`.
+
+Leave the option out if you use native imports on purpose. Then read [native imports in production](#native-imports-in-production) before you deploy.
+
+In the `pages` router you do not need this option. An import that is not in `modules` is always an error there.
 
 ### The same page in the `pages` router
 
