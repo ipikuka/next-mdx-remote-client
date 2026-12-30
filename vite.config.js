@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "vite";
 import { configDefaults, coverageConfigDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
@@ -12,6 +13,9 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    // More workers make the slow SICF tests reach their timeout, and save only a few seconds.
+    // Smaller machines, such as the ones of CI, keep the default of Vitest.
+    maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 1)),
     setupFiles: ["./vitest-setup-tests.js"],
     poolOptions: {
       vmThreads: { memoryLimit: "1 MB" },
