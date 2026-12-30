@@ -10,12 +10,12 @@ import { hydrate } from "../../src/csr/index.js";
 import { evaluate } from "../../src/rsc/index.js";
 import { serialize, type SerializeOptions } from "../../src/csr/serialize.js";
 
-// SHA-256 of the exact standard serializer output from the v3.0.0 compiler.
+// SHA-256 of the exact standard serializer output of v3.0.0 with @mdx-js/mdx 3.2.0.
 it.each([
-  ["# Baseline", "4d6e90e9de93f0c6491ebb4f89a9ec45c0281a3f6e398df56c638c2e741cc883"],
+  ["# Baseline", "9aecbe5f974fb9365a9e2275544991e690f571185793f91a5d7d4cbe792d466c"],
   [
     'import { value } from "./fixture.mjs";\n\n{value}',
-    "5dd225c94094e5f619945fe49370e8da0acea8fdce82f797c052a117a16869ce",
+    "5aeff5ab09bf8f4b8a44020130e3a0f4a903d378eae09f40ac1552f27e7837b8",
   ],
 ])("preserves standard compiled bytes for %s", async (source, expected) => {
   const cases: (SerializeOptions | undefined)[] = [

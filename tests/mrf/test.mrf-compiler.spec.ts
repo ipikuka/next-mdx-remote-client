@@ -77,6 +77,25 @@ describe("module resolution plugin diagnostics", () => {
     ).rejects.toThrow("missing MDX runtime baseUrl binding");
   });
 
+  it.each([
+    ["FunctionDeclaration", "ambiguous MDX specifier helper"],
+    ["IfStatement", "ambiguous MDX baseUrl guard"],
+  ])("rejects compiler output without the expected %s", async (type, message) => {
+    const state: ModuleCompilation = { staticDependencies: new Set() };
+    const options = { outputFormat: "function-body" } as const;
+    const removeStatement = recma((tree) => {
+      tree.body = tree.body.filter((node) => node.type !== type);
+    });
+
+    await expect(
+      compileMdx('import "pkg";', {
+        ...options,
+        rehypePlugins: [[rehypeModuleProvenance, state]],
+        recmaPlugins: [removeStatement, [recmaModuleProvenance, state, options]],
+      }),
+    ).rejects.toThrow(message);
+  });
+
   it("rejects a recma plugin that restores a native import during replacement", async () => {
     const setter = vi.fn();
     const restoreNativeImport = recma((tree) => {
@@ -783,12 +802,46 @@ export const computed = (key) => import(key);
     ).rejects.toThrow(error);
   });
 
-  it.each(["_resolveDynamicMdxSpecifier", "_importMetaUrl"])(
-    "detects collisions with %s",
-    async (name) => {
-      await expect(compileSource(`import "pkg";\nexport const ${name} = 1;`)).rejects.toThrow(
-        /ambiguous MDX/,
-      );
+  describe.each(["_resolveDynamicMdxSpecifier", "_importMetaUrl", "Error", "URL"])(
+    "a document that declares %s",
+    (name) => {
+      const modules = { pkg: { value: "loaded" } };
+      const source = `import { value } from "pkg"
+export const ${name} = "authored"
+export const load = () => import("pkg")
+
+{value} {${name}}`;
+
+      it("works in evaluate without a base URL", async () => {
+        const { content, mod, error } = await evaluate({ source, options: { modules } });
+
+        expect(error).toBeUndefined();
+        expect(renderToStaticMarkup(content)).toBe("loaded\nauthored");
+        await expect((mod.load as () => Promise<unknown>)()).resolves.toBe(modules.pkg);
+      });
+
+      it("works in serialize, also with import.meta.url", async () => {
+        const baseUrl = "https://example.com/article.mdx";
+        const result = await serialize({
+          source: `${source}\n\n{import.meta.url}`,
+          options: { enableModuleResolution: true, mdxOptions: { baseUrl } },
+        });
+        if ("error" in result) throw result.error;
+        const { content, mod, error } = hydrate({ ...result, modules });
+
+        expect(error).toBeUndefined();
+        expect(renderToStaticMarkup(content)).toBe(`loaded\nauthored\n${baseUrl}`);
+        await expect((mod.load as () => Promise<unknown>)()).resolves.toBe(modules.pkg);
+      });
     },
   );
+
+  it("exports a module under one name with export * as", async () => {
+    const modules = { pkg: { value: "loaded" } };
+    const source = 'export * as pkg from "pkg"';
+    const { mod, error } = await evaluate({ source, options: { modules } });
+
+    expect(error).toBeUndefined();
+    expect(mod).toEqual({ pkg: modules.pkg });
+  });
 });

@@ -13,8 +13,9 @@ import type {
   VariableDeclarator,
 } from "estree-jsx";
 
-export const specifierHelper = "_resolveDynamicMdxSpecifier";
-export const metaUrl = "_importMetaUrl";
+// MDX adds a number to a generated name that the document already uses.
+export const specifierHelper = /^_resolveDynamicMdxSpecifier\d*$/;
+export const metaUrl = /^_importMetaUrl\d*$/;
 
 export function exportName(name: Identifier | Literal): string {
   return name.type === "Identifier" ? name.name : String(name.value);

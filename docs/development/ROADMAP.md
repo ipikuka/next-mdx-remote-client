@@ -149,6 +149,7 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR55    | Compile `.md` sources as Markdown with `format: "detect"`                                                                                                                   | Complete; published in beta.21               |
 | MR56    | Return the given `scope` with a `serialize` error in SCF and SICF                                                                                                           | Complete; published in beta.22               |
 | MR57    | A timeout of 5 seconds for lazy hydration on a busy page                                                                                                                    | Complete; published in beta.23               |
+| MR58    | Upgrade to `@mdx-js/mdx` 3.2.0 and accept its generated names in MRF                                                                                                        | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR23-IMPLEMENTATION-REPORT.md).
 

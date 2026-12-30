@@ -34,12 +34,15 @@ test("provides understanding about differences of the compiled sources", async (
     }
     function MDXContent(props = {}) {
       const {wrapper: MDXLayout} = props.components || ({});
-      return MDXLayout ? _jsx(MDXLayout, {
-        ...props,
-        children: _jsx(_createMdxContent, {
-          ...props
-        })
-      }) : _createMdxContent(props);
+      if (MDXLayout) {
+        return _jsx(MDXLayout, {
+          ...props,
+          children: _jsx(_createMdxContent, {
+            ...props
+          })
+        });
+      }
+      return _createMdxContent(props);
     }
     return {
       default: MDXContent
@@ -79,12 +82,16 @@ test("provides understanding about differences of the compiled sources", async (
         ..._provideComponents(),
         ...props.components
       };
-      return MDXLayout ? _jsx(MDXLayout, {
-        ...props,
-        children: _jsx(_createMdxContent, {
-          ...props
-        })
-      }) : _createMdxContent(props);
+      if (MDXLayout) {
+        _provideComponents();
+        return _jsx(MDXLayout, {
+          ...props,
+          children: _jsx(_createMdxContent, {
+            ...props
+          })
+        });
+      }
+      return _createMdxContent(props);
     }
     return {
       default: MDXContent
@@ -124,12 +131,16 @@ test("provides understanding about differences of the compiled sources", async (
         ..._provideComponents(),
         ...props.components
       };
-      return MDXLayout ? _jsx(MDXLayout, {
-        ...props,
-        children: _jsx(_createMdxContent, {
-          ...props
-        })
-      }) : _createMdxContent(props);
+      if (MDXLayout) {
+        _provideComponents();
+        return _jsx(MDXLayout, {
+          ...props,
+          children: _jsx(_createMdxContent, {
+            ...props
+          })
+        });
+      }
+      return _createMdxContent(props);
     }
     return {
       default: MDXContent
@@ -168,12 +179,16 @@ test("provides understanding about differences of the compiled sources", async (
         ..._provideComponents(),
         ...props.components
       };
-      return MDXLayout ? _jsx(MDXLayout, {
-        ...props,
-        children: _jsx(_createMdxContent, {
-          ...props
-        })
-      }) : _createMdxContent(props);
+      if (MDXLayout) {
+        _provideComponents();
+        return _jsx(MDXLayout, {
+          ...props,
+          children: _jsx(_createMdxContent, {
+            ...props
+          })
+        });
+      }
+      return _createMdxContent(props);
     }
     function _missingMdxReference(id, component) {
       throw new Error("Expected " + (component ? "component" : "object") + " \`" + id + "\` to be defined: you likely forgot to import, pass, or provide it.");

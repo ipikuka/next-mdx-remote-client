@@ -1,6 +1,6 @@
 # Current status
 
-The latest published version is `3.1.0-beta.23` (2026-12-30, `gitHead` `e488e63`). `latest` on npm is `3.0.0`. All milestones up to MR57 are complete and published. No further stage is approved.
+The latest published version is `3.1.0-beta.23` (2026-12-30, `gitHead` `e488e63`). `latest` on npm is `3.0.0`. All milestones up to MR57 are complete and published. MR58 is complete, but not published. No further stage is approved.
 
 This file has the current state, what is open and the latest milestones. When a new release is published, remove the oldest milestones; [ROADMAP.md](ROADMAP.md) keeps one row for each. The complete history up to beta.22 is in the [STATUS.md of `v3.1.0-beta.22`](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md), with a local copy in the Git-ignored folder `archive/mr-reports/`.
 
@@ -14,6 +14,8 @@ These steps belong to the maintainer:
 4. Publish 3.1.0.
 
 ## Latest milestones
+
+**MR58 is complete, not published (2026-12-30).** `@mdx-js/mdx` and `@mdx-js/react` are `^3.2.0`. MDX 3.2.0 writes `globalThis.Error` in its `baseUrl` guard when a document declares `Error` ([mdx-js/mdx#2708](https://github.com/mdx-js/mdx/issues/2708)), and MRF rejected that output with "ambiguous MDX baseUrl guard". It happened with `modules` and without `baseUrl`, also in beta.23, whose range `^3.1.1` allows 3.2.0. MRF now reads the generated names from the tree. With approval, 13 test expectations changed: 11 compare the generated code, and two expected an error for names that work now. The hashes in `tests/mrf/test.mrf-standard.esm.spec.ts` are the output of the published 3.0.0 with MDX 3.2.0. In 1040 comparisons of the published 3.0.0 with MDX 3.1.1 and 3.2.0, nothing stopped working; only the result of `export * as` changed, as intended by MDX. Node 24.22.3: 1018 tests with React 19 and 983 with React 18.3.0, 100% V8 and type coverage (9258/9258), TypeScript, ESLint and build passed. A copy of the Pages Router application built with the packed NMRC (Turbopack).
 
 **MR57 is complete and published.** The maintainer published `v3.1.0-beta.23` on 2026-12-30: npm `gitHead` is `e488e63`, the `beta` dist-tag points to it and `latest` stays `3.0.0`. `scheduleIdle` calls `requestIdleCallback` with `timeout: 5000`, so a page that stays busy cannot delay `hydrateLazy` and `MDXClientLazy` without a limit. The request came from the audit of a consumer application, and the maintainer chose the value. One expectation in `tests/test.idle-scheduler.spec.ts` changed with approval. In headless Chrome, with the main thread busy for 8 seconds, the built scheduler ran its callback after 5.0 seconds. Node 24.22.3: 1007 tests in 65 files, 100% V8 and type coverage (9223/9223), TypeScript, ESLint and build passed. The CI of the release commit passed, also with React 18.3.0. The consumer application that reported it then passed its 79 tests, type check, ESLint and `next build` with beta.23. In Chromium, on a page that stays busy, `hydrateLazy` and `MDXClientLazy` hydrated after about 5.2 seconds; without the timeout they had not hydrated after about 7.8 seconds. The same audit led to notes in the README: `hydrate` does not keep the state of components in MDX unless it is called in `useMemo`, and the `error` of `serialize` is a plain object.
 

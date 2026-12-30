@@ -47,12 +47,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -106,12 +109,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -172,12 +178,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -221,12 +230,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -268,12 +280,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -355,12 +370,16 @@ describe("the result of the compile function", () => {
           ..._provideComponents(),
           ...props.components
         };
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          _provideComponents();
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -412,16 +431,19 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsxDEV(MDXLayout, {
-          ...props,
-          children: _jsxDEV(_createMdxContent, {
-            ...props
+        if (MDXLayout) {
+          return _jsxDEV(MDXLayout, {
+            ...props,
+            children: _jsxDEV(_createMdxContent, {
+              ...props
+            }, undefined, false, {
+              fileName: "<source.js>"
+            }, this)
           }, undefined, false, {
             fileName: "<source.js>"
-          }, this)
-        }, undefined, false, {
-          fileName: "<source.js>"
-        }, this) : _createMdxContent(props);
+          }, this);
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
@@ -491,12 +513,15 @@ describe("the result of the compile function", () => {
       }
       function MDXContent(props = {}) {
         const {wrapper: MDXLayout} = props.components || ({});
-        return MDXLayout ? _jsx(MDXLayout, {
-          ...props,
-          children: _jsx(_createMdxContent, {
-            ...props
-          })
-        }) : _createMdxContent(props);
+        if (MDXLayout) {
+          return _jsx(MDXLayout, {
+            ...props,
+            children: _jsx(_createMdxContent, {
+              ...props
+            })
+          });
+        }
+        return _createMdxContent(props);
       }
       return {
         default: MDXContent
