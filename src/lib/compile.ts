@@ -56,7 +56,7 @@ export async function compile(vfile: VFile, options?: CompileOptions): Promise<C
     ).finally(trees.close);
 
     // for debugging
-    if (options?.debugCompiledSource) {
+    if (options?.printCompiledSource) {
       console.log(String(compiledSource));
     }
 

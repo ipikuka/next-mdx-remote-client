@@ -36,7 +36,7 @@ export type SourceDocument = {
     disableImports?: boolean;
     disableExports?: boolean;
     vfileDataIntoScope?: VfileDataIntoScope;
-    debugCompiledSource?: boolean;
+    printCompiledSource?: boolean;
   };
 };
 
@@ -84,7 +84,7 @@ export async function compileInstance(
     },
     disableImports: rootOptions?.disableImports,
     disableExports: rootOptions?.disableExports,
-    debugCompiledSource: rootOptions?.debugCompiledSource,
+    printCompiledSource: rootOptions?.printCompiledSource,
     nativeFallback,
     observers: {
       beforeRemark: () => (tree, currentFile) =>

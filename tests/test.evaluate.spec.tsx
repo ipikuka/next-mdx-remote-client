@@ -367,7 +367,7 @@ describe("evaluate", () => {
 
     await evaluate({
       source: "Hi",
-      options: { debug: { compiledSource: true } },
+      options: { printCompiledSource: true },
     });
 
     expect(logSpy).toHaveBeenCalledTimes(1);

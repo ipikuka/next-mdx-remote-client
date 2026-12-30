@@ -293,7 +293,7 @@ describe("composed remark plugin configuration", () => {
             source: new VFile({ path: "root.mdx", value: "# Hello" }),
             options: {
               sources,
-              debug: { compiledSource: true },
+              printCompiledSource: true,
               mdxOptions: { remarkPlugins },
             },
           });
@@ -1415,7 +1415,7 @@ describe("composition metadata and evaluation lifecycle", () => {
               disableRuntimeCache: index === 2,
               vfileDataIntoScope: "summary",
               mdxOptions: { baseUrl, remarkPlugins },
-              debug: { compiledSource: true },
+              printCompiledSource: true,
             },
           }),
         ),

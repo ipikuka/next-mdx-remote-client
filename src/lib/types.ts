@@ -58,9 +58,9 @@ export type CompileOptions = {
    */
   disableImports?: boolean;
   /**
-   * for debugging
+   * Whether to print the compiled source to the console. Defaults to false.
    */
-  debugCompiledSource?: boolean;
+  printCompiledSource?: boolean;
 };
 
 export type CompileMdxOptions = Omit<OriginalCompileOptions, "outputFormat">;

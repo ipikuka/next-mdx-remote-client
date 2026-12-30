@@ -128,7 +128,7 @@ async function evaluateSource<
     disableRuntimeCache,
     parseFrontmatter,
     vfileDataIntoScope,
-    debug,
+    printCompiledSource,
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter);
@@ -141,7 +141,7 @@ async function evaluateSource<
       mdxOptions: { ...compileMDXOptions, providerImportSource: "#" },
       disableExports,
       disableImports,
-      debugCompiledSource: debug?.compiledSource,
+      printCompiledSource,
     });
 
     if (vfileDataIntoScope)

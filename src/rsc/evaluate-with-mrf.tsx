@@ -36,7 +36,7 @@ export async function evaluateWithModuleResolution<
     scope = {} as TScope,
     parseFrontmatter,
     vfileDataIntoScope,
-    debug,
+    printCompiledSource,
     debugNativeImports,
   } = options;
 
@@ -50,7 +50,7 @@ export async function evaluateWithModuleResolution<
       mdxOptions: { ...mdxOptions, providerImportSource: "#" },
       disableExports,
       disableImports,
-      debugCompiledSource: debug?.compiledSource,
+      printCompiledSource,
       nativeFallback,
     });
 

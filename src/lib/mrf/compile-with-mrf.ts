@@ -95,7 +95,7 @@ export async function compile(
       vfile,
       composeCompileOptions(state, options, trees.observePlugins),
     ).finally(trees.close);
-    if (options?.debugCompiledSource) {
+    if (options?.printCompiledSource) {
       console.log(String(compiledSource));
     }
 

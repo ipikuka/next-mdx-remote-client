@@ -15,7 +15,7 @@ These steps belong to the maintainer:
 
 ## Latest milestones
 
-**Small changes, not published (2026-12-30).** `debug.nativeImports` is now the option `debugNativeImports`: `debug` only prints, but `debugNativeImports` can change the result without `modules` and `sources`, see CURRENT-SPEC. When `hydrate` gets `modules` and the MDX was serialized without `enableModuleResolution`, the syntax error of the import ends with a hint.
+**Small changes, not published (2026-12-30).** The `debug` object is gone, see CURRENT-SPEC. `debug.compiledSource`, which 3.0.0 has, is now `printCompiledSource`, and `debug.nativeImports` is `debugNativeImports`, because it can change the result without `modules` and `sources`. When `hydrate` gets `modules` and the MDX was serialized without `enableModuleResolution`, the syntax error of the import ends with a hint.
 
 **MR59 is complete, not published (2026-12-30).** The SICF evaluator had one function of about 210 lines, and `serialize` repeated half of it. Both now use `source-reader.ts` (reads a document and checks cycles, depth, count and URL) and `compile-instance.ts` (compiles one document and plans its instances) in `src/lib/sicf`; `document-modules.ts` holds the registry of one document in `evaluate`. Behavior, messages, public API and tests did not change. The builds before and after gave the same result in 224 comparisons of `evaluate` and `serialize` (HTML, `compiledSource`, errors, the order in which plugins and documents run). Node 24.22.3: 1018 tests with React 19 and 983 with React 18.3.0, 100% V8 and type coverage (9301/9301), TypeScript, ESLint and build passed.
 

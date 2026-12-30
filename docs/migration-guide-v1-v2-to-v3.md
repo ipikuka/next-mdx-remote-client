@@ -63,6 +63,8 @@ The compiler registers its built-in ESM removal plugin only when `disableImports
 
 ## Changes in 3.1.0
 
+In `evaluate` and `MDXRemote`, the option `debug: { compiledSource: true }` is now `printCompiledSource: true`.
+
 ### `@mdx-js/mdx` 3.2.0
 
 NMRC now requires `@mdx-js/mdx` and `@mdx-js/react` 3.2.0 or later. New installations of 3.0.0 get this version too. It fixes some errors:

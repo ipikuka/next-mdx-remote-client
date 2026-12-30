@@ -264,7 +264,7 @@ it("preserves diagnostic and scope behavior on the MRF compiler path", async () 
       modules: {},
       mdxOptions: plugins,
       vfileDataIntoScope: true,
-      debug: { compiledSource: true },
+      printCompiledSource: true,
     },
   });
   expect(evaluated.mod.answer).toBe("from plugin");

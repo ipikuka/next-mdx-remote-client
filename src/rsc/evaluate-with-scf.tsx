@@ -149,7 +149,7 @@ async function evaluateDocument<
     scope = {} as TScope,
     parseFrontmatter,
     vfileDataIntoScope,
-    debug,
+    printCompiledSource,
   } = options;
 
   const { vfile, frontmatter } = prepare<TFrontmatter>(source, parseFrontmatter, sourceKey);
@@ -163,7 +163,7 @@ async function evaluateDocument<
       mdxOptions: { ...withSourceFormat(mdxOptions, vfile), providerImportSource: "#" },
       disableExports,
       disableImports,
-      debugCompiledSource: debug?.compiledSource,
+      printCompiledSource,
       nativeFallback,
       observers: composition?.observe(vfile, baseUrl, isRoot, sourceKey),
     });

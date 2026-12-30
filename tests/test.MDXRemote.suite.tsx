@@ -297,7 +297,7 @@ export function registerMDXRemoteTests(renderMDXRemote: RenderMDXRemote) {
         mdxOptions: { providerImportSource: "#" },
       });
 
-      await renderMDXRemote({ source: "Hi", options: { debug: { compiledSource: true } } });
+      await renderMDXRemote({ source: "Hi", options: { printCompiledSource: true } });
 
       expect(logSpy).toHaveBeenCalledTimes(1);
       expect(logSpy).toHaveBeenCalledWith(String(result.compiledSource));

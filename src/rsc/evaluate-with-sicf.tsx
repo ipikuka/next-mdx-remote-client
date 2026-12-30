@@ -49,7 +49,7 @@ export async function evaluateWithSourceInstanceComposition<
     disableNativeImportFallback,
     parseFrontmatter,
     vfileDataIntoScope,
-    debug,
+    printCompiledSource,
     debugNativeImports,
     scope = {} as TScope,
   } = options;
@@ -243,7 +243,7 @@ export async function evaluateWithSourceInstanceComposition<
         disableImports,
         disableExports,
         vfileDataIntoScope,
-        debugCompiledSource: debug?.compiledSource,
+        printCompiledSource,
       },
     });
     const { Content, mod } = await execute();

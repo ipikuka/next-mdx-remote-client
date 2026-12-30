@@ -676,7 +676,6 @@ type EvaluateOptions<TScope> = {
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
-  debug?: { compiledSource?: boolean };
   debugNativeImports?: boolean;
 };
 ```
@@ -1035,16 +1034,6 @@ export default async function Page() {
 
 If the article has 1,400 words, the page shows "Reading time: 7 min", although `header.mdx` itself has only a few words. To give an imported document another value, pass it as a prop: `<Bio words={30} />` in the article, and `{props.words}` in `bio.mdx`.
 
-#### `debug`
-
-Set `compiledSource: true` to print the compiled source of the article to the console of the server.
-
-```typescript
-const options: EvaluateOptions = {
-  debug: { compiledSource: true },
-};
-```
-
 #### `debugNativeImports`
 
 It is a **boolean** option that prints each import that is not in `modules` or `sources` to the console of the server, when Node.js loads it. By default it is **false**. Use it to find a module that you forgot to register.
@@ -1139,7 +1128,6 @@ type MDXRemoteOptions = {
   parseFrontmatter?: boolean;
   scope?: Record<string, unknown>;
   vfileDataIntoScope?: VfileDataIntoScope;
-  debug?: { compiledSource?: boolean };
   debugNativeImports?: boolean;
 };
 ```

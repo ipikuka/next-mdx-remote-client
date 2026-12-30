@@ -95,12 +95,11 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      */
     vfileDataIntoScope?: VfileDataIntoScope;
     /**
-     * for debugging
+     * Whether to print the compiled source of the article to the console of the server.
+     *
+     * @default false
      */
-    debug?: {
-      /** Prints the compiled source of the article to the console of the server. */
-      compiledSource?: boolean;
-    };
+    printCompiledSource?: boolean;
     /**
      * Whether to print each import that is not in `modules` or `sources` to the console of the
      * server, when it is loaded natively. Without `modules` and `sources`, it also reports an

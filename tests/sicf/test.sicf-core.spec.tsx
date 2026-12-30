@@ -472,7 +472,7 @@ describe("SICF module semantics", () => {
     try {
       const result = await sicf(importNote + "export const root = 1\n\n<Note />", {
         disableExports: true,
-        debug: { compiledSource: true },
+        printCompiledSource: true,
         sources: { [note]: "export const value = 2\n\n## Note\n\n{value}" },
         disableRuntimeCache: true,
       });

@@ -92,7 +92,7 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
           source: "# Debug",
           options: {
             modules: {},
-            debug: { compiledSource: true },
+            printCompiledSource: true,
           },
         })
       ).error,
