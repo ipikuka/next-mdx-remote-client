@@ -633,20 +633,29 @@ if ("error" in result) {
 }
 ```
 
-Next.js sends the props of a page to the browser, and `error.stack` and `error.cause` can contain file paths of your server. If you do not want to show them, return only the name and the message:
+Next.js sends the props of a page to the browser, and `error.stack` and `error.cause` can contain file paths of your server. If you do not want to show them, keep only the name and the message:
 
 ```tsx
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+function omitErrorDetails<
+  TFrontmatter extends Record<string, unknown>,
+  TScope extends Record<string, unknown>,
+>(
+  mdxSource: SerializeResult<TFrontmatter, TScope>,
+): SerializeResult<TFrontmatter, TScope> {
+  if (!("error" in mdxSource)) return mdxSource;
+
+  console.error(mdxSource.error.stack); // stays on the server
+
+  const { name, message } = mdxSource.error;
+  return { ...mdxSource, error: { name, message } };
+}
+
 export async function getStaticProps() {
   const mdxSource = await serialize({ source, options });
 
-  if ("error" in mdxSource) {
-    console.error(mdxSource.error.stack); // stays on the server
-
-    const { name, message } = mdxSource.error;
-    return { props: { mdxSource: { ...mdxSource, error: { name, message } } } };
-  }
-
-  return { props: { mdxSource } };
+  return { props: { mdxSource: omitErrorDetails(mdxSource) } };
 }
 ```
 
