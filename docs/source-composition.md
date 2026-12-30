@@ -553,7 +553,110 @@ This technique is called **Composed AST (CAST)**. An AST is the tree of headings
 
 ### Composed AST (CAST)
 
-There are two wrappers. Choose where a plugin works:
+A Composed AST (CAST) is a single syntax tree built from the article and the documents it imports. It lets a remark or rehype plugin analyze the whole article at once, for example to build a table of contents or to count the words in the source. It is a tree for analysis, not the React render tree.
+
+Take an article that uses two documents, once each. `intro.mdx` has the heading `## Introduction`, and `note.mdx` has the heading `## Note`:
+
+```mdx
+import Intro from "./intro.mdx"
+import Note from "./note.mdx"
+
+# My article
+
+<Intro />
+
+<Note />
+
+This page has {count} headings.
+```
+
+**1. Each document is compiled on its own.** The article, Intro and Note go through the same steps separately:
+
+```
+Markdown or MDX text → mdast → hast → estree → compiled source (string)
+```
+
+During the compilation, two copies are taken from each document: its mdast after the remark plugins, and its hast after the rehype plugins. At the end, the compiled sources of all three documents are ready, but their trees are still separate.
+
+**2. The copies are composed.** This happens only after all three documents are compiled:
+
+- The mdast copies of the article, Intro and Note become one **composed mdast**.
+- The hast copies of the article, Intro and Note become one **composed hast**.
+
+In both trees, the content of Intro takes the place of `<Intro />`, and the content of Note takes the place of `<Note />`. So the composed AST of this article has this order, in mdast and in hast:
+
+```
+heading    My article
+heading    Introduction
+heading    Note
+paragraph  This page has {count} headings.
+```
+
+**3. The wrapped plugins run on the composed trees.** These are the plugins that you wrap with `operateInComposedAst` or `operateOnlyInComposedAst`. A wrapped remark plugin receives the composed mdast, and a wrapped rehype plugin receives the composed hast.
+
+For example, this custom rehype plugin counts the headings and stores the result in `file.data`:
+
+```ts
+// rehype-count-headings.ts
+import type { Root } from "hast";
+import type { VFile } from "vfile";
+import { visit } from "unist-util-visit";
+
+export const countHeadings = () => (tree: Root, file: VFile) => {
+  let count = 0;
+
+  visit(tree, "element", (node) => {
+    if (/^h[1-6]$/.test(node.tagName)) count += 1;
+  });
+
+  file.data.count = count;
+};
+```
+
+Suppose that your `page.tsx` renders the article with `MDXRemote`. Wrap the plugin in the options:
+
+```tsx
+// page.tsx
+import {
+  MDXRemote,
+  operateOnlyInComposedAst,
+  type MDXRemoteOptions,
+} from "next-mdx-remote-client/rsc";
+import { countHeadings } from "./rehype-count-headings";
+
+const options: MDXRemoteOptions = {
+  sources,
+  mdxOptions: {
+    baseUrl,
+    rehypePlugins: [operateOnlyInComposedAst(countHeadings)],
+  },
+};
+
+export default function Page() {
+  return <MDXRemote source={source} options={options} />;
+}
+```
+
+The plugin now counts 3 headings, but the number is only in `file.data`. The article cannot read it yet, so `{count}` gives the error `count is not defined`.
+
+**4. The result reaches the page through the scope.** The compiled sources were finished in step 1, so a change to a composed tree cannot affect the page. To use the result, copy it from `file.data` into the scope. Add `vfileDataIntoScope` to the same options:
+
+```tsx
+const options: MDXRemoteOptions = {
+  sources,
+  vfileDataIntoScope: "count", // file.data.count → scope.count
+  mdxOptions: {
+    baseUrl,
+    rehypePlugins: [operateOnlyInComposedAst(countHeadings)],
+  },
+};
+```
+
+The value is in the scope before the article runs, so `{count}` works, and the page says "This page has 3 headings."
+
+#### The two wrappers
+
+Choose where a plugin works:
 
 | | On each document | On all documents together |
 | --- | --- | --- |
@@ -561,11 +664,12 @@ There are two wrappers. Choose where a plugin works:
 | `operateInComposedAst(plugin)` | Yes | Yes |
 | `operateOnlyInComposedAst(plugin)` | No | Yes |
 
+`operateInComposedAst` also runs the plugin in step 1. What the plugin changes there is on the page.
+
 For a plugin with options, write `[operateOnlyInComposedAst(plugin), options]`.
 
-Five things to know:
+Four things to know:
 
-- **It is for collecting information, not for changing the page.** With `sources`, if a wrapped plugin changes a heading there, the page does not change. What it stores in `file.data` is what you get. Use it for a table of contents, reading time or a search index.
 - **Collect the table of contents with a rehype plugin**, as above. It reads the IDs that the headings really have. A remark plugin has to guess them, and can guess wrong.
 - **Only simple uses are included:** `<Note />`, `<Note color="red" />` or `<Note>text</Note>` without text next to it, also inside a list, a quote or another tag. A use inside a sentence or inside `{...}` still renders, but the plugin does not see its headings. For a condition, such as `{showFaq && <Faq />}`, see [Show a document only sometimes](#show-a-document-only-sometimes).
 - **The content of `<Note>text</Note>` takes the place of `{props.children}`** in `note.mdx`, as on the page. Write `{props.children}` alone in the braces: with `{props.open && props.children}`, the content can appear on the page, but the plugin does not see its headings.
@@ -582,6 +686,18 @@ Five things to know:
 >   operateOnlyInComposedAst(rehypeFlexibleToc),
 > ];
 > ```
+
+#### The composed AST is not an exact copy of the page
+
+The composed AST is built from the code of your documents, before that code runs. So it does not always match the page one to one. These cases can surprise you:
+
+- **Conditional JSX**, such as `{show && <Note />}`
+- **`.map()` at runtime**, such as `{items.map((item) => <Note key={item} />)}`
+- **MDX used inside a sentence**, such as `text <Note /> text`
+- **Conditional `props.children`**, such as `{props.open && props.children}`
+- **Plugins that build a new AST**, such as `rehype-raw`
+
+In the first four, the content can be on the page, but a wrapped plugin does not see it. In the last one, the plugin can lose the information about which document a heading comes from. There is no error or warning.
 
 #### Without `sources`
 

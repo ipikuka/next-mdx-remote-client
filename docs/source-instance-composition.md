@@ -157,6 +157,131 @@ Two things do not change:
 - **Footnotes.** Each use has the same footnote IDs, such as `user-content-fn-1`. So a footnote link in the second use can go to the footnote of the first use.
 - **IDs and links written as JSX**, such as `<a href="#usage">`.
 
+## Composed AST (CAST)
+
+The [source composition guide](source-composition.md#composed-ast-cast) explains how a Composed AST (CAST) is made. The steps are the same here, with one difference: **a document is compiled again for each use**. So each use has its own tree, and a plugin can give each one different heading IDs.
+
+Take an article that uses `note.mdx` twice. `note.mdx` has the heading `## Usage`:
+
+```mdx
+import Note from "./note.mdx"
+
+# My article
+
+<Note />
+
+<Note />
+
+Headings on this page: {ids.join(", ")}
+```
+
+**1. Each use is compiled on its own.** The article is compiled once and `note.mdx` twice, so there are three compilations. With normal source composition there are two, because both uses share one compiled `note.mdx`.
+
+| | Normal source composition | `"compile-per-occurrence"` |
+| --- | --- | --- |
+| Article | Compiled once | Compiled once |
+| First `<Note />` | Compiled once, shared | Compiled as `note` |
+| Second `<Note />` | The same result | Compiled again as `note-1` |
+
+A plugin without a wrapper runs in this step, on each tree separately. For example, [`rehype-flexible-slug`](https://github.com/ipikuka/rehype-flexible-slug) is a plugin that gives an ID to every heading. Here, its `prefix` option puts the name of the use in front of the ID:
+
+```ts
+import { getSourceInstanceId } from "next-mdx-remote-client/rsc";
+import rehypeFlexibleSlug, { type FlexibleSlugOptions } from "rehype-flexible-slug";
+
+const slugOptions: FlexibleSlugOptions = {
+  prefix(node) {
+    const name = getSourceInstanceId(node); // "note" or "note-1"
+    return name ? `${name}-` : ""; // no prefix for the article itself
+  },
+};
+```
+
+Thanks to `rehypeFlexibleSlug`, every heading in the trees now has an ID. The heading "Usage" gets the ID `note-usage` in the first use and `note-1-usage` in the second.
+
+As before, a copy of the mdast is taken after the remark plugins, and a copy of the hast after the rehype plugins. So the IDs are in the hast copies.
+
+**2. The copies are composed.** This happens only after all three compilations. The mdast copies become one **composed mdast**, and the hast copies become one **composed hast**. Each `<Note />` is replaced by the tree of its own compilation. The composed hast has these headings:
+
+```
+h1  My article  id: my-article
+h2  Usage       id: note-usage
+h2  Usage       id: note-1-usage
+```
+
+**3. The wrapped plugins run on the composed trees.** The headings already have their IDs from step 1. For example, this custom rehype plugin takes these IDs from the composed hast and puts them together in one list:
+
+```ts
+// rehype-collect-heading-ids.ts
+import type { Root } from "hast";
+import type { VFile } from "vfile";
+import { visit } from "unist-util-visit";
+
+export const collectHeadingIds = () => (tree: Root, file: VFile) => {
+  const ids: string[] = [];
+
+  visit(tree, "element", (node) => {
+    if (/^h[1-6]$/.test(node.tagName)) ids.push(String(node.properties.id));
+  });
+
+  file.data.ids = ids;
+};
+```
+
+In `page.tsx`, use both plugins. Only the second one is wrapped:
+
+```tsx
+const options: MDXRemoteOptions = {
+  sources,
+  sourcesCompilation: "compile-per-occurrence",
+  mdxOptions: {
+    baseUrl,
+    rehypePlugins: [
+      [rehypeFlexibleSlug, slugOptions], // step 1: gives an ID to each heading
+      operateOnlyInComposedAst(collectHeadingIds), // step 3: lists all the IDs
+    ],
+  },
+};
+```
+
+**4. The result reaches the page through the scope.** All compiled sources were finished in step 1, so a wrapped plugin cannot change the page. Add `vfileDataIntoScope` to the same options to copy the result into the scope:
+
+```tsx
+const options: MDXRemoteOptions = {
+  sources,
+  sourcesCompilation: "compile-per-occurrence",
+  vfileDataIntoScope: "ids", // file.data.ids → scope.ids
+  mdxOptions: {
+    baseUrl,
+    rehypePlugins: [
+      [rehypeFlexibleSlug, slugOptions],
+      operateOnlyInComposedAst(collectHeadingIds),
+    ],
+  },
+};
+```
+
+The page now shows a different ID for each heading:
+
+| | Headings on this page |
+| --- | --- |
+| Normal source composition | `my-article, usage, usage` |
+| `"compile-per-occurrence"` | `my-article, note-usage, note-1-usage` |
+
+This is the reason to choose `"compile-per-occurrence"`: a link to `#usage` can reach only the first note, but `#note-usage` and `#note-1-usage` reach both.
+
+### The composed AST is not an exact copy of the page
+
+The composed AST is built from the code of your documents, before that code runs. So it does not always match the page one to one. These cases can surprise you:
+
+- **Conditional JSX**, such as `{show && <Note />}`
+- **`.map()` at runtime**, such as `{items.map((item) => <Note key={item} />)}`
+- **MDX used inside a sentence**, such as `text <Note /> text`
+- **Conditional `props.children`**, such as `{props.open && props.children}`
+- **Plugins that build a new AST**, such as `rehype-raw`
+
+In the first four, the content can be on the page, but a wrapped plugin does not see it. In the last one, the plugin can lose the information about which document a heading comes from. There is no error or warning.
+
 ## Add a table of contents
 
 Collect the headings of all documents with `operateOnlyInComposedAst`, as in the [source composition guide](source-composition.md#5-build-one-table-of-contents). The links now reach the right heading, because every ID is different.
