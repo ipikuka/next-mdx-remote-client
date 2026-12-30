@@ -19,6 +19,8 @@ import type { HydrateAsyncProps, HydrateResult } from "./types.js";
  * in the domain of client side rendering (csr).
  *
  * the hydration process occurs asynchronously in the useEffect so as to import modules in the compiled source.
+ *
+ * @deprecated
  */
 export function hydrateAsync({
   compiledSource,

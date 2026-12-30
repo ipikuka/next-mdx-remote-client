@@ -12,6 +12,8 @@ import { hydrateAsync } from "./hydrateAsync.js";
  * renders the content on the client side (csr), which is provided by the "hydrateAsync" function.
  *
  * the content is going to be hydrated "asynchronously" in a useEffect hook.
+ *
+ * @deprecated
  */
 export function MDXClientAsync(props: MDXClientAsyncProps): React.JSX.Element {
   const { onError: ErrorComponent, ...rest } = props;
