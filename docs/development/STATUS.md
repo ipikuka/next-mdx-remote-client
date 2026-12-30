@@ -35,7 +35,7 @@ These steps belong to the maintainer:
 
 - In SICF, an ordinary rehype plugin that rebuilds the tree hides the imported documents from composed remark plugins, without an error. The SICF guide documents this.
 - `ignore-scripts=true` in `.npmrc` makes `npm test` skip its build, so run `npm run build` first.
-- On a busy machine some SICF tests can reach the timeout of 5 s. The full suite passes with `--maxWorkers=4`.
+- On a busy machine some SICF tests can reach the timeout of 5 s. `vite.config.js` limits the tests to 4 workers for this reason.
 
 **A native module that throws while it loads stops `next dev`: a bug of Node.js, not of NMRC (2026-12-28).** In development, React installs an `async_hooks` hook whose `promiseResolve` calls `performance.now()`. While a module that throws is evaluated, Node.js throws the error of the module from that call, and an error in a hook ends the process. It happens without NMRC and without Next.js, in Node.js 22.23.5, 24.22.3 and 26.13.1, but not in 20.20.2. Production is not affected, and `evaluate` returns the error there. A syntax error, a missing file, a CommonJS module and a module with a top-level `await` before the error do not stop the process. NMRC needs no change. The bug is open as [nodejs/node#67964](https://github.com/nodejs/node/issues/67964), where a comment reports that a build of `main` from November is not affected.
 
