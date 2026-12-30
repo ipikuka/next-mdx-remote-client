@@ -31,6 +31,11 @@ export function executeMDXSync(
       },
     });
   } catch (error: unknown) {
+    // With "enableModuleResolution", the compiled source has no "await import".
+    if (modules && error instanceof SyntaxError && compiledSource.includes("await import(")) {
+      error.message += '\nDid you forget "enableModuleResolution: true" in "serialize"?';
+    }
+
     return { Content: () => <div className="mdx-empty" />, mod: {}, error: error as Error };
   }
 }

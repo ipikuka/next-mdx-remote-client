@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { render as rtlRender } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Plugin } from "unified";
 import { VFile } from "vfile";
@@ -110,6 +111,26 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
   expect(renderToStaticMarkup(<MDXClient compiledSource="throw 0;" modules={{}} />)).toContain(
     "mdx-empty",
   );
+});
+
+it("asks for a forgotten enableModuleResolution only when modules are supplied", async () => {
+  const hint = 'Did you forget "enableModuleResolution: true" in "serialize"?';
+  const onError = ({ error }: { error: Error }) => error.message;
+  const render = async (source: string, modules?: Modules) => {
+    const result = await serialize({ source });
+    if ("error" in result) throw result.error;
+    return <MDXClient {...result} modules={modules} onError={onError} />;
+  };
+
+  const imported = 'import Chart from "pkg"\n\n<Chart />';
+  const authored = 'export const value = await fetch("x")';
+  const { container } = rtlRender(await render(imported, { pkg: {} }));
+  expect(container.textContent).toContain(hint);
+  for (const element of [await render(imported), await render(authored, {})]) {
+    const { container } = rtlRender(element);
+    expect(container.textContent).toContain("await is only valid");
+    expect(container.textContent).not.toContain(hint);
+  }
 });
 
 it("reports invalid RSC registries and resolves dynamic keys supplied with a runtime URL", async () => {
