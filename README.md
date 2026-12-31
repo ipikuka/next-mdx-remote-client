@@ -1463,7 +1463,7 @@ export default function Page({ mdxSource }: Props) {
 
 ### Keep the error details on the server
 
-The original error is in `error.cause`, but as a plain object, because Next.js sends the result to the browser as JSON. So read `cause.stack` without `instanceof Error`.
+The original error is in `error.cause`, but as a plain object, because Next.js sends the result to the browser as JSON. So read `cause.stack` without `instanceof Error`. When a plugin throws, `cause.stack` shows the file and the line in that plugin. For a mistake in the MDX itself, `cause.stack` is empty, and `error.message` shows the place in the source.
 
 This also means that the visitors of your page can read the `error`. Its `stack` and `cause` can contain file paths of your server. To keep them private, log the details on the server, and send only the name and the message to the page:
 
