@@ -140,7 +140,7 @@ Where to go next:
 - **Source instance composition (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [source instance composition (SICF)](#source-instance-composition-feature-sicf).
 - **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
 - **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="ipikuka" />`.
-- **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. [See the original error](#see-the-original-error).
+- **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. See how to read it in the [`app` router](#see-the-original-error) or the [`pages` router](#keep-the-error-details-on-the-server).
 
 ### Which of the new features do I need?
 
