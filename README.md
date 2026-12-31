@@ -18,7 +18,7 @@ A warm thanks 🙌 to [@ErfanEbrahimnia](https://github.com/ErfanEbrahimnia), [@
 **`next-mdx-remote-client`** is recommended in the [`Next.js` official documentation](https://nextjs.org/docs/15/app/guides/mdx#remote-mdx).
 
 > [!IMPORTANT]
-> **Version 3 supports both React 18 (18.3+) and React 19** and includes new runtime and rendering optimizations.
+> **Version 3 supports both React 18 (18.3+) and React 19** and includes optimizations for both runtime execution and rendering.
 >
 > See [Installation](#installation).
 
@@ -32,16 +32,7 @@ See some blog applications in which **`next-mdx-remote-client`** is used:
 
 I started to create **`next-mdx-remote-client`** in line with the mindset of **`@mdx-js/mdx`** in early 2024 considering **`next-mdx-remote`** had not been updated for a long time, and finally, a brand new package emerged.
 
-**`next-mdx-remote-client`** serves as a **viable alternative** to **`next-mdx-remote`** having **more features**.
-
-**I would like to highlight some main features:**
-+ It supports MDX ver.3
-+ It provides well designed APIs for both "pages" router and "app" router, which are completely isolated from each other.
-+ It provides internal error handling mechanism.
-+ It supports `import statements` and `export statements` in MDX source, which can be disabled as well.
-+ It supports passing `vfile.data` into the `scope` for creating table of contents (TOC) easily. 
-+ You can get frontmatter without compiling the source for example for listing articles/posts via `getFrontmatter`.
-+ It exports some components and types from `@mdx-js/react` and `mdx/types` so as you don't need to install.
+**`next-mdx-remote-client`** serves as a **viable alternative** to **`next-mdx-remote`** and offers **more features**. Keep in mind that the **`next-mdx-remote`** project is now archived and no longer maintained.
 
 ## Comparison with next-mdx-remote
 
@@ -50,22 +41,22 @@ Let's compare the features of **`next-mdx-remote`** and **`next-mdx-remote-clien
 | Features | `next-mdx-remote` | `next-mdx-remote-client` |
 | :--- | :---: | :---: |
 | **MDX ver.3** | ✅ | ✅ |
-| **import npm packages, local modules and assets in MDX** | ❌ | ✅ |
-| **import other MDX documents in MDX**, supplied as raw strings | ❌ | ✅ |
+| **import npm packages, local modules and assets** | ❌ | ✅ |
+| **import other MDX documents**, supplied as raw strings | ❌ | ✅ |
 | **get exports** from MDX via **`mod`** object | ❌ | ✅ |
 | **disable imports and exports** | ✅ | ✅ |
-| **error handling**, with an `onError` component to show instead of broken MDX | ❌ | ✅ |
-| get **frontmatter** and the **resulting scope** in `app` router | ❌ | ✅ |
-| support **passing `vfile.data` into `scope`** | ❌ | ✅ |
-| **utility for getting frontmatter** without compiling | ❌ | ✅ |
+| **internal error handling**, with an `onError` component | ❌ | ✅ |
+| **get frontmatter** and the **resulting scope** in `app` router | ❌ | ✅ |
+| **support passing `vfile.data`** into **`scope`** | ❌ | ✅ |
+| **get frontmatter without compiling** (utility) | ❌ | ✅ |
 | **disable parent `MDXProvider` contexts** | ❌ | ✅ |
 | provide exports from `@mdx-js/react` and `mdx/types` | ❌ | ✅ |
 | **runtime cache** for running the same compiled MDX, can be turned off | ❌ | ✅ |
 | **no polyfills on `window`**, such as `requestIdleCallback` | ❌ | ✅ |
-| **share the app's `React` instance** with components imported in MDX, through [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react) or [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
-| **lazy execution**, so the compiled MDX does not run until lazy rendering starts | ❌ | ✅ |
+| **share the app's `React` instance** with components imported, through [`recma-mdx-share-react`](https://www.npmjs.com/package/recma-mdx-share-react) or [`recma-mdx-import-react`](https://www.npmjs.com/package/recma-mdx-import-react) | ❌ | ✅ |
+| **lazy execution**, so the compiled MDX doesn't run till lazy rendering starts | ❌ | ✅ |
 | **lazy rendering** in the browser | ✅ | ✅ |
-| **avoid re-running MDX** when the page re-renders, with `MDXClient` | ✅ | ✅ |
+| **avoid re-executing compiled MDX** on unrelated re-renders | ✅ | ✅ |
 
 ## General considerations about development environment
 
@@ -144,16 +135,16 @@ Where to go next:
 
 ### New features (v3.1.0)
 
-- **Module resolution feature (MRF):** remote MDX can import npm packages, local modules, and assets (such as `import { format } from "date-fns"` or `import Chart from "@/components/Chart"`) from your application. See [MRF](#module-resolution-feature-mrf).
-- **Source composition feature (SCF):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [SCF](#source-composition-feature-scf).
-- **Source instance composition feature (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [SICF](#source-instance-composition-feature-sicf).
+- **Module resolution (MRF):** remote MDX can import npm packages, local modules, and assets (such as `import { format } from "date-fns"` or `import Chart from "@/components/Chart"`) from your application. See [module resolution (MRF)](#module-resolution-feature-mrf).
+- **Source composition (SCF):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [source composition (SCF)](#source-composition-feature-scf).
+- **Source instance composition (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [source instance composition (SCF)](#source-instance-composition-feature-sicf).
 - **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
 - **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="ipikuka" />`.
-- **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. See [Find the plugin that throws](#find-the-plugin-that-throws).
+- **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. [See the original error](#see-the-original-error).
 
 ### Which of the new features do I need?
 
-**Maybe none.** If you only pass components and values to MDX, **`components`** and **`scope`** are **enough**.
+**Maybe none.** If you only pass components and values to MDX, **`components`** and **`scope`** are enough.
 
 **The new features are opt-in:** if you do not use them, your existing project works without code changes and performs almost the same as before.
 
@@ -568,77 +559,26 @@ If you provide the generic **type parameters**, as in `await evaluate<Frontmatte
 
 In the above example, I assume you use **`remark-flexible-toc`** remark plugin in order to collect the headings from MDX content, and you pass that information into the `scope` via `vfileDataIntoScope` option.
 
-### Which errors are in `error`?
+### Which errors are caught?
 
-`evaluate` compiles and runs the MDX, but does not render it. So `error` has the errors that happen before rendering, and `MDXRemote` passes the same errors to `onError`:
+The `error` in the result of `evaluate`, and the `onError` component of `MDXRemote`, catch these errors:
 
-| The problem | Where you see it |
-| --- | --- |
-| A syntax error in the MDX, or a plugin that throws | `error` / `onError` |
-| [Invalid frontmatter](#invalid-frontmatter) | `error` / `onError` |
-| An import that cannot be found, or documents that import each other in a circle | `error` / `onError` |
-| Code in an `export` that throws, such as `export const a = b.c` without `b` | `error` / `onError` |
-| Options that do not work together, such as `sourcesCompilation` without `sources` | `error` / `onError` |
-| A component that you did not pass: `<Foo />` | While rendering |
-| A variable that does not exist: `{foo}` | While rendering |
-| A component that throws while it renders | While rendering |
+- a syntax error in the MDX, such as `<Toc>` without a closing tag
+- invalid frontmatter, such as `title: Release: 2.0` without quotes
+- a remark, rehype or recma plugin that throws
+- an import that cannot be found, or documents that import each other in a circle
+- code in an `export` that throws, such as `export const a = b.c` without `b`
+- options that do not work together, such as `sourcesCompilation` without `sources`
 
-`onError` does not catch the errors of the last three rows. In Next.js, you see them in [`error.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/error).
+They do not catch the errors that happen later, while React renders the content. In Next.js, you see these in [`error.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/error):
 
-### Find the syntax error
+- a component that you did not pass, such as `<Foo />`
+- a variable that does not exist, such as `{foo}`
+- a component that throws while it renders
 
-If the MDX has a syntax error, `error.message` marks its place in the source:
+### See the original error
 
-```
-[next-mdx-remote-client] error compiling MDX:
-Expected a closing tag for `<Toc>` (3:1-3:16)
-
-  1 | a
-  2 |
-> 3 | <Toc toc={toc}>
-    | ^^^^^^^^^^^^^^^
-  4 |
-  5 | ## H
-```
-
-A plugin can mark a node in the same way with `file.fail("...", node)`.
-
-The message also helps you find the right file and line:
-
-```
-[next-mdx-remote-client] error compiling MDX in p.mdx:
-Expected a closing tag for `<Toc>` (4:1-4:16)
-
-  2 | text
-  3 |
-> 4 | <Toc toc={toc}>
-    | ^^^^^^^^^^^^^^^
-
-Line numbers do not count the frontmatter: this is line 9 of the file.
-```
-
-- **`in p.mdx`** means that the error is in an imported document from `sources`. For a URL key, the message shows only the path: `p.mdx` for `https://example.com/p.mdx`, and `/guides/note.mdx` for a document in a folder. An error in the article itself has no name.
-- **The last line** appears with `parseFrontmatter: true`, if the document has a frontmatter. NMRC removes the frontmatter before the compilation, so MDX starts to count after it.
-
-### Invalid frontmatter
-
-With `parseFrontmatter: true`, a mistake in the frontmatter is an `error` too, so `onError` works. For example, YAML needs quotes around a value that contains a colon and a space, as in `title: Release: 2.0`:
-
-```
-[next-mdx-remote-client] error parsing the frontmatter in p.mdx:
-Nested mappings are not allowed in compact mappings at line 1, column 8:
-
-title: Release: 2.0
-       ^
-
-Line numbers do not count the opening "---": this is line 2 of the file.
-```
-
-The `frontmatter` in the result is then an empty object. The function `getFrontmatter` has no `error` in its result, so it throws the YAML error.
-
-### Find the plugin that throws
-
-If the MDX cannot be compiled, `error.message` tells what went wrong, and `error.cause` is the original error. If a remark, rehype or recma plugin threw it, its `stack` shows the file and the line:
+`error.message` tells what went wrong. If the MDX cannot be compiled, `error.cause` is the original error. When a plugin throws, `error.cause.stack` shows the file and the line in that plugin:
 
 ```tsx
 const { content, error } = await evaluate({ source, options });
@@ -654,46 +594,9 @@ if (error) {
 }
 ```
 
-Syntax errors of MDX, and errors that a plugin reports with `file.fail()`, have an empty `stack`. Look at `error.cause.source` and `error.cause.ruleId` instead.
+For a mistake in the MDX itself, `stack` is empty; `error.message` shows the place in the source.
 
-`MDXRemote` passes the same `error` to the `onError` component. If that component is a Client Component, React replaces the error with a general message in production, and `error.cause` is missing. Use a Server Component to read it.
-
-`serialize` returns `error.cause` too, but as a plain object with `name`, `message`, `stack` and the other fields of the error. So `instanceof Error` does not work there:
-
-```tsx
-const result = await serialize({ source, options });
-
-if ("error" in result) {
-  const cause = result.error.cause as Error | undefined;
-  console.error(cause?.stack);
-}
-```
-
-Next.js sends the props of a page to the browser, and `error.stack` and `error.cause` can contain file paths of your server. If you do not want to show them, keep only the name and the message:
-
-```tsx
-import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
-
-function omitErrorDetails<
-  TFrontmatter extends Record<string, unknown>,
-  TScope extends Record<string, unknown>,
->(
-  mdxSource: SerializeResult<TFrontmatter, TScope>,
-): SerializeResult<TFrontmatter, TScope> {
-  if (!("error" in mdxSource)) return mdxSource;
-
-  console.error(mdxSource.error.stack); // stays on the server
-
-  const { name, message } = mdxSource.error;
-  return { ...mdxSource, error: { name, message } };
-}
-
-export async function getStaticProps() {
-  const mdxSource = await serialize({ source, options });
-
-  return { props: { mdxSource: omitErrorDetails(mdxSource) } };
-}
-```
+If the `onError` component of `MDXRemote` is a Client Component, React replaces the error with a general message in production, and `error.cause` is missing; use a Server Component to read it.
 
 ### The evaluate options (`EvaluateOptions`)
 
@@ -1521,6 +1424,38 @@ export default function Page({ mdxSource }: Props) {
 };
 ```
 
+### Keep the error details on the server
+
+The original error is in `error.cause`, but as a plain object, because Next.js sends the result to the browser as JSON. So read `cause.stack` without `instanceof Error`.
+
+This also means that the visitors of your page can read the `error`. Its `stack` and `cause` can contain file paths of your server. To keep them private, log the details on the server, and send only the name and the message to the page:
+
+```tsx
+import { serialize, type SerializeResult } from "next-mdx-remote-client/serialize";
+
+function omitErrorDetails<
+  TFrontmatter extends Record<string, unknown>,
+  TScope extends Record<string, unknown>,
+>(
+  mdxSource: SerializeResult<TFrontmatter, TScope>,
+): SerializeResult<TFrontmatter, TScope> {
+  if (!("error" in mdxSource)) return mdxSource;
+
+  console.error(mdxSource.error.stack); // stays on the server
+
+  const { name, message } = mdxSource.error;
+  return { ...mdxSource, error: { name, message } };
+}
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({ source, options });
+
+  return { props: { mdxSource: omitErrorDetails(mdxSource) } };
+}
+```
+
+The page works as before: `mdxSource.error.message` is still there.
+
 ### The serialize options (`SerializeOptions`)
 
 All options are optional.
@@ -2245,6 +2180,8 @@ const { frontmatter, strippedSource } = getFrontmatter<TFrontmatter>(source);
 If you provide the generic **type parameter**, it ensures the `frontmatter` gets the type `TFrontmatter`, otherwise `Record<string, unknown>` by default.
 
 **If there is no frontmatter** in the source, the `frontmatter` will be **empty object `{}`**.
+
+**If the frontmatter is invalid**, such as `title: Release: 2.0` without quotes, `getFrontmatter` throws the error, because its result has no `error` field. Use `try...catch` if you do not control the source.
 
 > [!IMPORTANT]
 > \
