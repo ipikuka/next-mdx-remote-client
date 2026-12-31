@@ -40,7 +40,7 @@ describe.each<[key: string, value: object, mdx: string, content: string, message
     dayjs,
     '{x("Monday")}',
     "on Monday",
-    '[module resolution in mdx] Expected a preloaded namespace for "dayjs". Import it with "import * as X", or register { default: X }.',
+    '[module resolution in mdx] Expected a preloaded namespace for "dayjs". Import it with "import * as X", or register { default: X } for a default import, { X } for a named import.',
   ],
   [
     "@/lib/site",
@@ -66,6 +66,17 @@ describe.each<[key: string, value: object, mdx: string, content: string, message
   it("works as { default: X }", async () => {
     expect(await run(source, { [key]: { default: value } })).toBe(content);
   });
+});
+
+it("tells how to register a named import", async () => {
+  const source = 'import { format } from "date-fns"\n\n{format("Monday")}';
+
+  expect(await run(source, { "date-fns": dayjs })).toBe(
+    html(
+      '[module resolution in mdx] Expected a preloaded namespace for "date-fns". Import it with "import * as X", or register { default: X } for a default import, { X } for a named import.',
+    ),
+  );
+  expect(await run(source, { "date-fns": { format: dayjs } })).toBe("on Monday");
 });
 
 it("gives no hint for another missing export", async () => {

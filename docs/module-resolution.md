@@ -127,6 +127,13 @@ import { format } from "date-fns";
 const modules = { "date-fns": { format } };
 ```
 
+Keep the braces around `format`. The package looks for the name `format` in what you register, and the function alone does not have it:
+
+```ts
+const modules = { "date-fns": format }; // error
+const modules = { "date-fns": { format } }; // correct
+```
+
 The MDX does not change. The bundler can now leave the unused functions out, which matters most in the `pages` router, where the modules are sent to the browser.
 
 If the MDX then imports something you left out, you get a clear error:

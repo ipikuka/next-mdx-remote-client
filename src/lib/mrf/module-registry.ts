@@ -14,7 +14,7 @@ export type Modules = Readonly<Record<string, ModuleNamespace>>;
 /** Reports a registered value that is not a namespace, such as a default export. */
 export function createNamespaceError(key: string): TypeError {
   return new TypeError(
-    `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}. Import it with "import * as X", or register { default: X }.`,
+    `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}. Import it with "import * as X", or register { default: X } for a default import, { X } for a named import.`,
   );
 }
 
