@@ -137,7 +137,7 @@ Where to go next:
 
 - **Module resolution (MRF):** remote MDX can import npm packages, local modules, and assets (such as `import { format } from "date-fns"` or `import Chart from "@/components/Chart"`) from your application. See [module resolution (MRF)](#module-resolution-feature-mrf).
 - **Source composition (SCF):** MDX documents can import other MDX documents supplied as raw strings, and plugins can analyze them together with Composed AST (CAST). See [source composition (SCF)](#source-composition-feature-scf).
-- **Source instance composition (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [source instance composition (SCF)](#source-instance-composition-feature-sicf).
+- **Source instance composition (SICF):** an alternative to SCF for when an article uses the same imported MDX more than once. Each use is compiled separately, so your plugins can produce different output for each one, such as different heading IDs. See [source instance composition (SICF)](#source-instance-composition-feature-sicf).
 - **Utilities for plugins:** when an article imports other MDX documents, a remark or rehype plugin can find out whether a heading (or any other node) was written in the article or in an imported document, and read the `frontmatter` and `scope` of that document. See [Utilities for remark and rehype plugins](#utilities-for-remark-and-rehype-plugins).
 - **Compiled component in `mod`:** `evaluate` and `hydrate` return the exports of the MDX document in the `mod` object. It now also contains the compiled MDX component as `mod.default`, so you can render it yourself with your own props: `<mod.default author="ipikuka" />`.
 - **The original error in `error.cause`:** when a plugin throws while the MDX is compiled, you can see where the error comes from. [See the original error](#see-the-original-error).
@@ -483,6 +483,12 @@ type EvaluateProps<TScope> = {
 };
 ```
 
+`source` is usually a string, but it accepts any `Compatible` value of [`vfile`](https://github.com/vfile/vfile):
+
+- a string, or the `Buffer` that `readFile` returns
+- an object with the content and the path of the file, `{ value, path }`, to [show the file name in the error](#show-the-file-name-in-the-error)
+- a `VFile`
+
 **Result of the `evaluate` function**
 
 ```typescript
@@ -597,6 +603,31 @@ if (error) {
 For a mistake in the MDX itself, `stack` is empty; `error.message` shows the place in the source.
 
 If the `onError` component of `MDXRemote` is a Client Component, React replaces the error with a general message in production, and `error.cause` is missing; use a Server Component to read it.
+
+### Show the file name in the error
+
+If you have many MDX files, give the `path` of the file together with its content. The error message then tells which file has the mistake:
+
+```tsx
+const { content, error } = await evaluate({
+  source: { value: source, path: "data/my-article.mdx" },
+  options,
+});
+
+// [next-mdx-remote-client] error compiling MDX in data/my-article.mdx:
+// Expected a closing tag for `<B>` (1:3-1:6) before the end of `paragraph`
+```
+
+It works the same in `serialize` and `MDXRemote`:
+
+```tsx
+<MDXRemote
+  source={{ value: source, path: "data/my-article.mdx" }}
+  options={options}
+/>
+```
+
+A plain string still works; the message then has no file name. The visitors of your page may see this message, so prefer a relative path.
 
 ### The evaluate options (`EvaluateOptions`)
 
@@ -1018,6 +1049,8 @@ type MDXRemoteProps = {
 };
 ```
 
+`source` accepts the same values as in [`evaluate`](#the-evaluate-function).
+
 The `MDXRemote` has **internal error handling mechanism** as much as it can, in order to do so, it takes **`onError`** prop in addition to `evaluate` function.
 
 > [!CAUTION]
@@ -1353,6 +1386,8 @@ type SerializeProps<TScope> = {
 };
 ```
 
+`source` accepts the same values as in [`evaluate`](#the-evaluate-function).
+
 **Result of the `serialize` function**
 
 Either the `compiledSource` or the `error` exists, in addition to `frontmatter` and `scope`. With an `error`, `scope` has only the values you gave, without the values of the `vfileDataIntoScope` option.
@@ -1443,9 +1478,12 @@ function omitErrorDetails<
 ): SerializeResult<TFrontmatter, TScope> {
   if (!("error" in mdxSource)) return mdxSource;
 
-  console.error(mdxSource.error.stack); // stays on the server
+  const { name, message, cause } = mdxSource.error;
 
-  const { name, message } = mdxSource.error;
+  // These stay on the server
+  console.error(message);
+  if (cause instanceof Object && "stack" in cause) console.error(cause.stack);
+
   return { ...mdxSource, error: { name, message } };
 }
 

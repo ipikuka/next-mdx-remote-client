@@ -150,7 +150,9 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR56    | Return the given `scope` with a `serialize` error in SCF and SICF                                                                                                           | Complete; published in beta.22               |
 | MR57    | A timeout of 5 seconds for lazy hydration on a busy page                                                                                                                    | Complete; published in beta.23               |
 | MR58    | Upgrade to `@mdx-js/mdx` 3.2.0 and accept its generated names in MRF                                                                                                        | Complete; published in beta.24               |
-| MR59    | Split the SICF evaluator into smaller parts                                                                                                                                 | Complete; not published                      |
+| MR59    | Split the SICF evaluator into smaller parts                                                                                                                                 | Complete; published in beta.25               |
+| MR60    | Rename `disableNativeImports`, `debugNativeImports` and `printCompiledSource`, and hint at a forgotten `enableModuleResolution`                                             | Complete; published in beta.25               |
+| MR61    | Name the article in the error message if `source` is a `VFile` with a `path`                                                                                                | Complete; not published                      |
 
 No composed ESTree work without a concrete need. See [MR23 report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR23-IMPLEMENTATION-REPORT.md).
 
