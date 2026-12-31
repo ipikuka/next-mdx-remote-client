@@ -1482,7 +1482,7 @@ function omitErrorDetails<
 
   // These stay on the server
   console.error(message);
-  if (cause instanceof Object && "stack" in cause) console.error(cause.stack);
+  if (cause instanceof Object && "stack" in cause && cause.stack) console.error(cause.stack);
 
   return { ...mdxSource, error: { name, message } };
 }

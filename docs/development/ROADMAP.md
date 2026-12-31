@@ -152,9 +152,9 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR58    | Upgrade to `@mdx-js/mdx` 3.2.0 and accept its generated names in MRF                                                                                                        | Complete; published in beta.24               |
 | MR59    | Split the SICF evaluator into smaller parts                                                                                                                                 | Complete; published in beta.25               |
 | MR60    | Rename `disableNativeImports`, `debugNativeImports` and `printCompiledSource`, and hint at a forgotten `enableModuleResolution`                                             | Complete; published in beta.25               |
-| MR61    | Name the article in the error message if `source` is a `VFile` with a `path`                                                                                                | Complete; not published                      |
-| MR62    | Tell how to register a module that was imported with `import X`                                                                                                             | Complete; not published                      |
-| MR63    | Compile a copy of a `VFile`, so that it can be used again                                                                                                                   | Complete; not published                      |
+| MR61    | Name the article in the error message if `source` is a `VFile` with a `path`                                                                                                | Complete; published in beta.26               |
+| MR62    | Tell how to register a module that was imported with `import X`                                                                                                             | Complete; published in beta.26               |
+| MR63    | Compile a copy of a `VFile`, so that it can be used again                                                                                                                   | Complete; published in beta.26               |
 
 No composed ESTree work without a concrete need. See [MR23 report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR23-IMPLEMENTATION-REPORT.md).
 
