@@ -2470,6 +2470,8 @@ Because MDX compiles to executable JavaScript, rendering **untrusted MDX** can i
 
 This is not unique to **`next-mdx-remote-client`**; it is intrinsic to how MDX works and has long been documented across the MDX ecosystem.
 
+For real attacks and how to stop each of them, step by step, see [How MDX gets hacked, and how to stop it](docs/mdx-security.md).
+
 ### Trust Model
 
 If MDX content is **not fully trusted**, then **RCE** is inherently possible.
