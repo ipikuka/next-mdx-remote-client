@@ -622,6 +622,17 @@ Nothing is printed now, and the import also works after deployment.
 
 `debugNativeImports` also works if you supply neither `modules` nor `sources`. It then does one more thing: it checks that each imported name exists.
 
+In this case, `mdxOptions.baseUrl` is required, as for every `import` in standard MDX:
+
+```ts
+const options = {
+  mdxOptions: { baseUrl },
+  debugNativeImports: true,
+};
+```
+
+If you forget `baseUrl`, the import does not run. `evaluate` returns an error that begins with "Unexpected missing `options.baseUrl`", and nothing is printed.
+
 For example, `format` is misspelled here:
 
 ```mdx
