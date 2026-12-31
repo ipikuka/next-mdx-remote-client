@@ -629,6 +629,24 @@ It works the same in `serialize` and `MDXRemote`:
 
 A plain string still works; the message then has no file name. The visitors of your page may see this message, so prefer a relative path.
 
+The `path` can also change how the content is compiled. See [MDX or Markdown?](#mdx-or-markdown)
+
+### MDX or Markdown?
+
+`mdxOptions.format` decides how the content is compiled. If you do not set it, its default value `"detect"` looks at the file extension: `.md` and `.markdown` are Markdown, everything else is MDX.
+
+| Content | no `format` | `"detect"` | `"mdx"` | `"md"` |
+| --- | --- | --- | --- | --- |
+| `source`, string | MDX | MDX | MDX | Markdown |
+| `source`, `.mdx` path | MDX | MDX | MDX | Markdown |
+| `source`, `.md` path | **Markdown** | **Markdown** | MDX | Markdown |
+| `sources`, `.mdx` file | MDX | MDX | MDX | not imported |
+| `sources`, `.md` file | **Markdown** | **Markdown** | MDX | not imported |
+
+In Markdown, `{1 + 1}` stays as text, and components such as `<Hello />` disappear without an error. If your `.md` files contain MDX, set `format: "mdx"`.
+
+With `format: "md"`, the article is Markdown too, so it cannot import the documents in `sources`.
+
 ### The evaluate options (`EvaluateOptions`)
 
 All options are optional.

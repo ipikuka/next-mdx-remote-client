@@ -155,6 +155,8 @@ Released in `v3.1.0-beta.5`. See [MR19 implementation report](https://github.com
 | MR61    | Name the article in the error message if `source` is a `VFile` with a `path`                                                                                                | Complete; published in beta.26               |
 | MR62    | Tell how to register a module that was imported with `import X`                                                                                                             | Complete; published in beta.26               |
 | MR63    | Compile a copy of a `VFile`, so that it can be used again                                                                                                                   | Complete; published in beta.26               |
+| MR64    | Tell how to register a named import in the namespace error                                                                                                                  | Complete; not published yet                  |
+| MR65    | Compile `.md` sources as Markdown also without a `format`                                                                                                                   | Complete; not published yet                  |
 
 No composed ESTree work without a concrete need. See [MR23 report](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/MR23-IMPLEMENTATION-REPORT.md).
 

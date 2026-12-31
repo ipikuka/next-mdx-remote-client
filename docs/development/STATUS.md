@@ -1,6 +1,6 @@
 # Current status
 
-The latest published version is `3.1.0-beta.26` (2026-12-31, `gitHead` `c6414c9`). `latest` on npm is `3.0.0`. All milestones up to MR63 are complete and published. No further stage is approved.
+The latest published version is `3.1.0-beta.26` (2026-12-31, `gitHead` `c6414c9`). `latest` on npm is `3.0.0`. All milestones up to MR63 are complete and published; MR64 and MR65 are complete and not published yet. No further stage is approved.
 
 This file has the current state, what is open and the latest milestones. When a new release is published, remove the oldest milestones; [ROADMAP.md](ROADMAP.md) keeps one row for each. The complete history up to beta.22 is in the [STATUS.md of `v3.1.0-beta.22`](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md), with a local copy in the Git-ignored folder `archive/mr-reports/`.
 
@@ -14,6 +14,10 @@ These steps belong to the maintainer:
 4. Publish 3.1.0.
 
 ## Latest milestones
+
+**MR65 is complete, not published yet.** Without `mdxOptions.format`, a document in `sources` whose key ends with `.md` or `.markdown` is now Markdown, as with `"detect"`. Before, it was MDX, while an article with a `.md` path was Markdown, although `@mdx-js/mdx` treats a missing `format` and `"detect"` the same. 3.0.0 has no `sources`, so this changes only the betas. A `.md` source with expressions or components needs `format: "mdx"` or the name `.mdx`. The change is one condition in `src/lib/scf/source-format.ts`. With approval, the expectation for a missing `format` in `tests/scf/test.source-format.spec.tsx` changed. The README has a table for all formats, checked with `evaluate`, `MDXRemote` and `serialize`. Node 24.22.3, React 19: 1091 tests, 100% V8 and type coverage (9313/9313), TypeScript and ESLint passed. Not run with React 18.
+
+**MR64 is complete, not published yet.** The error "Expected a preloaded namespace" now also tells how to register a named import: `{ X }`. Its hint `{ default: X }` led to a second error there. Only the text changed, with one approved expectation in `tests/mrf/test.registration-hint.spec.tsx`.
 
 **MR63 is complete and published.** The maintainer published `v3.1.0-beta.26` with MR61 to MR63 on 2026-12-31: npm `gitHead` is `c6414c9`, the `beta` dist-tag points to it and `latest` stays `3.0.0`. Node 24.22.3: 1082 tests with React 19 and 1047 with React 18.3.0, 100% V8 and type coverage (9311/9311). The published package was installed from npm and gave the expected results for the three milestones. The same `VFile` can be the `source` of more than one call. `prepare` used the given object itself, as 3.0.0 does, so the compiler replaced its MDX with JavaScript and a second call failed with "Could not parse expression with acorn". It now works on a copy. The copy shares `data` and `messages` with the given `VFile`, by decision: what a plugin writes can still be read after the call, and a copy of `data` would break six existing tests. With approval, two expectations changed, in `tests/mrf/test.mrf-serialization.spec.tsx` and `tests/cast/test.mrf-composed-ast.spec.tsx`; `tests/test.vfile-source.spec.ts` is new.
 

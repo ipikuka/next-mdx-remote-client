@@ -240,7 +240,9 @@ Now both uses are correct:
 
 ### Markdown documents (`.md`)
 
-Every document in `sources` is compiled as MDX, also if its name ends with `.md`. Some Markdown is not valid MDX, such as an HTML comment, and gives an error:
+If you do not set `mdxOptions.format`, the name of a document in `sources` decides how it is compiled. A name that ends with `.md` or `.markdown` means Markdown, any other name means MDX.
+
+For example, HTML comments are allowed in Markdown, but not in MDX. This document works as `newsletter.md`, and gives an error as `newsletter.mdx`:
 
 ```md
 <!-- shown under each article -->
@@ -250,53 +252,24 @@ Every document in `sources` is compiled as MDX, also if its name ends with `.md`
 **Subscribe** to our newsletter.
 ```
 
-If you have such files, set `format: "detect"`. The end of the key then decides: `.md` and `.markdown` are Markdown, everything else is MDX.
+The article imports it like any other document:
 
-```tsx
-import { evaluate } from "next-mdx-remote-client/rsc";
-
-const article = `
+```mdx
 import Newsletter from "./newsletter.md"
 
-# My article
-
 <Newsletter />
-`;
-
-const newsletter = `
-<!-- shown under each article -->
-
-## Newsletter
-
-**Subscribe** to our newsletter.
-`;
-
-export default async function Page() {
-  const { content, error } = await evaluate({
-    source: article,
-    options: {
-      sources: { "https://example.com/newsletter.md": newsletter },
-      mdxOptions: {
-        baseUrl: "https://example.com/article.mdx",
-        format: "detect",
-      },
-    },
-  });
-
-  if (error) return <p>{error.message}</p>;
-
-  return content;
-}
 ```
 
-Markdown knows less than MDX. In a `.md` document with `format: "detect"`:
+Some things that you can do in MDX do not work in a `.md` document:
 
-- `import`, `export` and `{name}` are normal text, and components such as `<Card />` do not work.
+- `import`, `export` and `{name}` are normal text, and components such as `<Card />` disappear without an error.
 - HTML tags are removed. Inside a line, their text stays: `<u>new</u>` becomes `new`. HTML that starts its own block, such as `<div>block</div>`, is removed with its text. To keep the HTML, add the plugin [`rehype-raw`](https://github.com/rehypejs/rehype-raw) as shown [below](#composed-ast-cast).
 
-So do not use `"detect"` if your `.md` files contain `{props.name}` or components. Name them `.mdx`, or leave `format` out. The article itself is MDX here, because it is given as a string and has no file name.
+If a `.md` file contains `{props.name}` or components, name it `.mdx`.
 
-Do not set `format: "md"` for this. It makes the article Markdown too, and Markdown cannot import anything.
+If all your `.md` files are like this, you can set `format: "mdx"` instead. Every document is then compiled as MDX, also the `.md` ones. `{props.name}` and components work in them, but an HTML comment gives an error.
+
+Do not set `format: "md"`. It makes the article Markdown too, and then its `import` lines are normal text. See [MDX or Markdown?](../README.md#mdx-or-markdown) for all cases.
 
 ## 3. Read the documents from files
 
@@ -1019,7 +992,8 @@ export default function Page({ scope, ...props }: Props) {
 | What you see | What to do |
 | --- | --- |
 | `Module "…" is not registered in "sources"` | Add the document to `sources` with exactly the key in the message. If the message ends with `Did you mean "…"?`, the import is probably misspelled or points to another folder. If it is not an MDX document, use [`modules`](#4-import-packages-and-components-too). |
-| A `.md` document gives an MDX error, such as ``Unexpected character `!` `` | It is compiled as MDX. Set `format: "detect"`. See [Markdown documents](#markdown-documents-md). |
+| A `.md` document shows `{props.name}` as text, or a component is missing | It is compiled as Markdown. Name it `.mdx`, or set `format: "mdx"`. See [Markdown documents](#markdown-documents-md). |
+| A `.md` document gives an MDX error, such as ``Unexpected character `!` `` | It is compiled as MDX, because `format` is `"mdx"`. Remove `format`. See [Markdown documents](#markdown-documents-md). |
 | `Expected a raw MDX source string for "…"` | The value in `sources` must be text. A compiled document or a component goes in `modules`. |
 | `A valid mdxOptions.baseUrl is required` | Set `baseUrl` to the address of the article. |
 | `The specifier "…" cannot be defined in both "modules" and "sources"` | Remove it from one of them. |

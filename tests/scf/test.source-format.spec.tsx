@@ -82,9 +82,19 @@ describe.each([
         },
       );
 
-      it.each([undefined, "mdx"] as const)("is MDX for .md with %s", async (format) => {
-        expect(await run("./news.md", "Sum: {1 + 1}", { format })).toBe("<p>Sum: 2</p>");
-        await expect(run("./news.md", markdown, { format })).rejects.toThrow("news.md");
+      it.each([{}, { format: undefined }, { format: null }])(
+        'is the same with %o as with "detect"',
+        async (mdxOptions) => {
+          expect(await run("./news.md", markdown, mdxOptions)).toBe(rendered);
+          expect(await run("./news.mdx", "Sum: {1 + 1}", mdxOptions)).toBe("<p>Sum: 2</p>");
+        },
+      );
+
+      it('is MDX for .md with "mdx"', async () => {
+        const options: MdxOptions = { format: "mdx" };
+
+        expect(await run("./news.md", "Sum: {1 + 1}", options)).toBe("<p>Sum: 2</p>");
+        await expect(run("./news.md", markdown, options)).rejects.toThrow("news.md");
       });
 
       it('uses "mdExtensions"', async () => {
