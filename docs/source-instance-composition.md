@@ -199,7 +199,7 @@ const slugOptions: FlexibleSlugOptions = {
 
 Thanks to `rehypeFlexibleSlug`, every heading in the trees now has an ID. The heading "Usage" gets the ID `note-usage` in the first use and `note-1-usage` in the second.
 
-As before, a copy of the mdast is taken after the remark plugins, and a copy of the hast after the rehype plugins. So the IDs are in the hast copies.
+As before, a copy of the mdast is taken after the remark plugins, and a copy of the hast after the rehype plugins. The mdast is copied only if you wrap a remark plugin with `operateInComposedAst` or `operateOnlyInComposedAst`, and the hast only if you wrap a rehype plugin. This example wraps a rehype plugin, so the IDs are in the hast copies.
 
 **2. The copies are composed.** This happens only after all three compilations. The mdast copies become one **composed mdast**, and the hast copies become one **composed hast**. Each `<Note />` is replaced by the tree of its own compilation. The composed hast has these headings:
 

@@ -576,7 +576,7 @@ This page has {count} headings.
 Markdown or MDX text → mdast → hast → estree → compiled source (string)
 ```
 
-During the compilation, two copies are taken from each document: its mdast after the remark plugins, and its hast after the rehype plugins. At the end, the compiled sources of all three documents are ready, but their trees are still separate.
+During the compilation, two copies are taken from each document: its mdast after the remark plugins, and its hast after the rehype plugins. To avoid unnecessary work, the mdast is copied only if you wrap a remark plugin with `operateInComposedAst` or `operateOnlyInComposedAst`, and the hast only if you wrap a rehype plugin. At the end, the compiled sources of all three documents are ready, but their trees are still separate.
 
 **2. The copies are composed.** This happens only after all three documents are compiled:
 
