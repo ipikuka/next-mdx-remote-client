@@ -94,6 +94,42 @@ npm install next-mdx-remote-client
 - [Migrate from `next-mdx-remote`](docs/migration-guide-nmr-to-nmrc.md)
 - [Upgrade `next-mdx-remote-client` from v1/v2 to v3](docs/migration-guide-v1-v2-to-v3.md) for changes, compatibility notes, and benchmarks.
 
+## Quick start
+
+In the `app` router:
+
+```tsx
+import { MDXRemote } from "next-mdx-remote-client/rsc";
+
+export default function Page() {
+  return <MDXRemote source="# Hello, MDX!" />;
+}
+```
+
+In the `pages` router, `serialize` compiles the MDX on the server, and `MDXClient` renders it:
+
+```tsx
+import { MDXClient } from "next-mdx-remote-client/csr";
+import { serialize } from "next-mdx-remote-client/serialize";
+
+export async function getStaticProps() {
+  const mdxSource = await serialize({ source: "# Hello, MDX!" });
+
+  return { props: { mdxSource } };
+}
+
+export default function Page({ mdxSource }) {
+  if ("error" in mdxSource) return <p>{mdxSource.error.message}</p>;
+
+  return <MDXClient {...mdxSource} />;
+}
+```
+
+Where to go next:
+
+- For the `app` router, see [the part associated with Next.js `app` router](#the-part-associated-with-nextjs-app-router).
+- For the `pages` router, see [the part associated with Next.js `pages` router](#the-part-associated-with-nextjs-pages-router).
+
 ## What's new in v3
 
 **`next-mdx-remote-client` ver.3 supports both React 18 and React 19**, so you no longer need to choose a major version of this package according to your React version.
