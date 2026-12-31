@@ -46,20 +46,16 @@ async function evaluateSource<
   options = {},
   components = {},
 }: EvaluateProps<TScope>): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  const { modules, sources, sourcesCompilation, disableNativeImportFallback } = options;
+  const { modules, sources, sourcesCompilation, disableNativeImports } = options;
   const scope = copyScope(options.scope);
   options = { ...options, scope };
 
   try {
     assertSourcesCompilation(sourcesCompilation, sources);
 
-    if (
-      disableNativeImportFallback === true &&
-      modules === undefined &&
-      sources === undefined
-    ) {
+    if (disableNativeImports === true && modules === undefined && sources === undefined) {
       throw new Error(
-        '[module resolution in mdx] The "disableNativeImportFallback" option requires the "modules" or "sources" option.',
+        '[module resolution in mdx] The "disableNativeImports" option requires the "modules" or "sources" option.',
       );
     }
 

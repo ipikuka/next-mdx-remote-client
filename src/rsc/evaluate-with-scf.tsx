@@ -33,8 +33,7 @@ export async function evaluateWithSourceComposition<
   }: EvaluateProps<TScope> & { options: EvaluateOptions<TScope> },
   sources: Sources,
 ): Promise<EvaluateResult<TFrontmatter, TScope>> {
-  const nativeFallback =
-    !options.disableImports && options.disableNativeImportFallback !== true;
+  const nativeFallback = !options.disableImports && options.disableNativeImports !== true;
   const modules = options.modules === undefined ? {} : options.modules;
   const logNativeImport = createNativeImportLog(options.debugNativeImports);
   let composition: Composition | undefined;

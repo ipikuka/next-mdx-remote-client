@@ -136,10 +136,10 @@ it.each(["compile-once", "compile-per-occurrence"] as const)(
   },
 );
 
-it("reports a missing module only as an error with disableNativeImportFallback", async () => {
+it("reports a missing module only as an error with disableNativeImports", async () => {
   const { error } = await run('import "node:path"', {
     modules: {},
-    disableNativeImportFallback: true,
+    disableNativeImports: true,
   });
   expect(error?.message).toContain('Module "node:path" is not registered');
   expect(printed()).toEqual([]);

@@ -162,9 +162,9 @@ describe("SICF core activation", () => {
 
     const source = importNote + 'import { basename } from "node:path"\n\n<Note />';
     html(await sicf(source));
-    expect(
-      (await sicf(source, { disableNativeImportFallback: true })).error?.message,
-    ).toContain('"node:path" is not registered');
+    expect((await sicf(source, { disableNativeImports: true })).error?.message).toContain(
+      '"node:path" is not registered',
+    );
   });
 
   it("validates registries without reading conflicting or unused values", async () => {
@@ -531,7 +531,7 @@ describe("SICF module semantics", () => {
   it.each([false, true])(
     "never exposes aliases or another parent's raw module to authored dynamic import (fallback=%s)",
     async (fallback) => {
-      const options = { modules: {}, disableNativeImportFallback: !fallback };
+      const options = { modules: {}, disableNativeImports: !fallback };
       const hidden = await sicf(
         importNote +
           'export const exposed = await import("nmrc-instance:" + 1)\n\n<Note />\n\n<Note />',
@@ -563,7 +563,7 @@ describe("SICF module semantics", () => {
         'export const value = (await import("nmrc-instance:" + 1)).value\nexport const SicfSourceInstance3 = () => <span>authored</span>\n\n<SicfSourceInstance3 />\n\n<Note />\n\n<Note />\n\n{SicfSourceInstance4}',
       {
         sources,
-        disableNativeImportFallback: true,
+        disableNativeImports: true,
         modules: { "nmrc-instance:1": { value: 42 } },
         scope: { SicfSourceInstance4: "scope" },
         vfileDataIntoScope: { name: "custom", as: "SicfSourceInstance5" },
@@ -624,7 +624,7 @@ describe("SICF module semantics", () => {
     expect(
       (
         await sicf(source, {
-          disableNativeImportFallback: true,
+          disableNativeImports: true,
           modules,
         })
       ).error?.message,

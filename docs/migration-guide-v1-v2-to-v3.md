@@ -92,7 +92,7 @@ Register the exports your MDX needs to give the bundler a chance to drop unused 
 
 ### Native module import fallback in RSC
 
-With module resolution enabled, RSC checks the registry first and tries a native import by default when the registry lacks the key. A missing export on a registered module produces a binding error. Static fallback runs at the import site, and dynamic fallback waits for the call. Set `disableNativeImportFallback: true` to get an error instead of a native import; the option also works with `sources`. `disableImports: true` disables fallback for surviving lookups.
+With module resolution enabled, RSC checks the registry first and tries a native import by default when the registry lacks the key. A missing export on a registered module produces a binding error. Static fallback runs at the import site, and dynamic fallback waits for the call. Set `disableNativeImports: true` to get an error instead of a native import; the option also works with `sources`. `disableImports: true` disables fallback for surviving lookups.
 
 ### Lazy module resolution
 

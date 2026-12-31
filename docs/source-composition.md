@@ -491,7 +491,7 @@ The imported documents can use `modules` as well. The same key must not be in bo
 ### What if an import is in neither of them?
 
 - **In the `pages` router**, it is an error.
-- **In the `app` router**, the server tries to load it by itself. This can work for an installed package and then fail in production. Set `disableNativeImportFallback: true` to get an error instead. See [imports you did not register](module-resolution.md#imports-you-did-not-register).
+- **In the `app` router**, the server tries to load it by itself. This can work for an installed package and then fail in production. Set `disableNativeImports: true` to get an error instead. See [imports you did not register](module-resolution.md#imports-you-did-not-register).
 
 ## 5. Build one table of contents
 

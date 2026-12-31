@@ -92,7 +92,7 @@ describe.each(["compile-once", "compile-per-occurrence"] as const)(
 it.each([
   ["no registry", {}],
   ["a registry", { modules }],
-  ["a registry only", { modules, disableNativeImportFallback: true }],
+  ["a registry only", { modules, disableNativeImports: true }],
   ["disabled imports", { disableImports: true }],
 ])("explains the clash in the article with %s", async (_, options) => {
   const { error } = await evaluate({

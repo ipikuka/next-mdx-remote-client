@@ -46,7 +46,7 @@ export async function evaluateWithSourceInstanceComposition<
     disableImports,
     disableExports,
     disableRuntimeCache,
-    disableNativeImportFallback,
+    disableNativeImports,
     parseFrontmatter,
     vfileDataIntoScope,
     printCompiledSource,
@@ -57,7 +57,7 @@ export async function evaluateWithSourceInstanceComposition<
   const mdxOptions = options.mdxOptions ?? {};
   const modules = options.modules === undefined ? {} : options.modules;
   const rootBase = mdxOptions.baseUrl ?? undefined;
-  const nativeFallback = !disableImports && disableNativeImportFallback !== true;
+  const nativeFallback = !disableImports && disableNativeImports !== true;
   const logNativeImport = createNativeImportLog(debugNativeImports);
   const readSource = createSourceReader({ sources, rootBase, parseFrontmatter });
   const allocateZone = createSourceInstanceAllocator();

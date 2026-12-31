@@ -56,7 +56,7 @@ it("exposes the same RSC export shape with an empty, omitted or undefined regist
   const sourceWithImport = 'import "node:path";';
   const registryOnly = {
     modules: {},
-    disableNativeImportFallback: true,
+    disableNativeImports: true,
   };
   const failed = await evaluate({ source: sourceWithImport, options: registryOnly });
   expect(failed.error?.message).toContain('Module "node:path" is not registered');

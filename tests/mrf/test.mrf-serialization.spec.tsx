@@ -75,7 +75,7 @@ it("preserves opted-in RSC and CSR error rendering and debug output", async () =
   const source = 'import "missing";';
   const registryOnly = {
     modules: {},
-    disableNativeImportFallback: true,
+    disableNativeImports: true,
   };
   const onError = ({ error }: { error: Error }) => <p>{error.message}</p>;
   await expect(MDXRemote({ source, options: registryOnly })).rejects.toThrow(error);
@@ -141,7 +141,7 @@ it("reports invalid RSC registries and resolves dynamic keys supplied with a run
   expect(result.error?.message).toContain("Expected a registry");
   const missing = await evaluate({
     source: 'import "pkg";',
-    options: { modules: {}, disableNativeImportFallback: true },
+    options: { modules: {}, disableNativeImports: true },
   });
   expect(missing.error?.message).toContain('Module "pkg" is not registered');
   const ns = {};

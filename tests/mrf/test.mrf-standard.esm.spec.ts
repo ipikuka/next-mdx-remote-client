@@ -47,8 +47,8 @@ it("loads natively without a registry when the fallback is not disabled, includi
     'import { double } from "../context/hybrid-native.mjs?standard";\nexport const value = double(10);';
   const mdxOptions = { baseUrl: import.meta.url };
   for (const options of [
-    { mdxOptions, disableNativeImportFallback: undefined },
-    { mdxOptions, modules: undefined, disableNativeImportFallback: false },
+    { mdxOptions, disableNativeImports: undefined },
+    { mdxOptions, modules: undefined, disableNativeImports: false },
   ]) {
     const result = await evaluate({ source, options });
     expect(result.error).toBeUndefined();

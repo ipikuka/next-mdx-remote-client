@@ -16,7 +16,7 @@ async function executeBoth(
   source: string,
   modules: Modules,
   mdxOptions?: SerializeOptions["mdxOptions"],
-  disableNativeImportFallback?: boolean,
+  disableNativeImports?: boolean,
 ) {
   const [serialized, rsc] = await Promise.all([
     serialize({ source, options: { enableModuleResolution: true, mdxOptions } }),
@@ -25,7 +25,7 @@ async function executeBoth(
       options: {
         modules,
         mdxOptions,
-        disableNativeImportFallback,
+        disableNativeImports,
       },
     }),
   ]);

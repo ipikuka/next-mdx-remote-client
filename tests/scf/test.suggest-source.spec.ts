@@ -88,7 +88,7 @@ describe.each(modes)("a misspelled document with %s", (sourcesCompilation) => {
     expect(error?.message.endsWith(suggestion)).toBe(true);
   });
 
-  it.each([{ disableNativeImportFallback: true }, { disableImports: true }])(
+  it.each([{ disableNativeImports: true }, { disableImports: true }])(
     "is explained without native imports: %o",
     async (options) => {
       const { error } = await evaluate({
@@ -108,7 +108,7 @@ describe.each(modes)("a misspelled document with %s", (sourcesCompilation) => {
         sources: { ...sources, [`${base}intro.mdx`]: source },
         sourcesCompilation,
         mdxOptions,
-        disableNativeImportFallback: true,
+        disableNativeImports: true,
       },
     });
 
@@ -118,7 +118,7 @@ describe.each(modes)("a misspelled document with %s", (sourcesCompilation) => {
   it("is explained for a dynamic import", async () => {
     const { error } = await evaluate({
       source: 'export const callout = await import("./partials/Calout.mdx")',
-      options: { sources, sourcesCompilation, mdxOptions, disableNativeImportFallback: true },
+      options: { sources, sourcesCompilation, mdxOptions, disableNativeImports: true },
     });
 
     expect(error?.message).toBe(`[module resolution in mdx] ${missing}${suggestion}`);
@@ -138,7 +138,7 @@ describe.each(modes)("a misspelled document with %s", (sourcesCompilation) => {
   it("keeps the message when no document is similar", async () => {
     const { error } = await evaluate({
       source: 'import Other from "./other.mdx"\n\n<Other />',
-      options: { sources, sourcesCompilation, mdxOptions, disableNativeImportFallback: true },
+      options: { sources, sourcesCompilation, mdxOptions, disableNativeImports: true },
     });
 
     expect(error?.message).toBe(

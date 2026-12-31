@@ -58,13 +58,6 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      */
     sourcesCompilation?: SourcesCompilation;
     /**
-     * Whether to report an error for an import that is missing from `modules` and `sources`
-     * instead of loading it with a native `import()`. Requires `modules` or `sources`.
-     *
-     * @default false
-     */
-    disableNativeImportFallback?: boolean;
-    /**
      * Whether or not strip out "export"s from MDX. Defaults to false, which means it does NOT strip out.
      */
     disableExports?: boolean;
@@ -100,6 +93,13 @@ export type EvaluateOptions<TScope extends Record<string, unknown> = Record<stri
      * @default false
      */
     printCompiledSource?: boolean;
+    /**
+     * Whether to report an error for an import that is missing from `modules` and `sources`
+     * instead of loading it with a native `import()`. Requires `modules` or `sources`.
+     *
+     * @default false
+     */
+    disableNativeImports?: boolean;
     /**
      * Whether to print each import that is not in `modules` or `sources` to the console of the
      * server, when it is loaded natively. Without `modules` and `sources`, it also reports an

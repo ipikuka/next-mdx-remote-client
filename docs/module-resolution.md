@@ -240,7 +240,7 @@ new URL("../assets/logo.png", baseUrl).href;
 In short: **if it starts with `.` or `..` or `/`, it needs `baseUrl`.** Otherwise the key is the text itself.
 
 > [!TIP]
-> Not sure what the key is? In the `app` router, set [`disableNativeImportFallback: true`](#imports-you-did-not-register). The error then prints the key it looked for: `Module "https://example.com/content/articles/utils.js" is not registered`. In the `pages` router you get this error without any option.
+> Not sure what the key is? In the `app` router, set [`disableNativeImports: true`](#imports-you-did-not-register). The error then prints the key it looked for: `Module "https://example.com/content/articles/utils.js" is not registered`. In the `pages` router you get this error without any option.
 
 ## 4. Import an image
 
@@ -401,7 +401,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       components={{ Image }}
       options={{
         modules,
-        disableNativeImportFallback: true, // an import that is not in "modules" is an error
+        disableNativeImports: true, // an import that is not in "modules" is an error
         mdxOptions: { baseUrl: `${site}${path}` },
       }}
     />
@@ -413,7 +413,7 @@ The registry is the same for every article. Only `source` and `baseUrl` change.
 
 Run `npm run dev` and open `/articles/article-1`.
 
-### Why `disableNativeImportFallback: true`?
+### Why `disableNativeImports: true`?
 
 Suppose that you forget to add `date-fns` to `modules`, but `article-1.mdx` imports it.
 
@@ -422,12 +422,12 @@ Without this option, the server does not find `date-fns` in `modules`, so Node.j
 - **On your computer**, `date-fns` is in `node_modules`. The page works, and you do not notice the mistake.
 - **On the production server**, `date-fns` may be missing. For example, Next.js with `output: "standalone"` copies only the packages that it finds in your code, and it does not see the imports in an MDX file. The page then fails.
 
-With `disableNativeImportFallback: true`, Node.js does not try to load it. You get the same error everywhere, so you see the mistake while you develop:
+With `disableNativeImports: true`, Node.js does not try to load it. You get the same error everywhere, so you see the mistake while you develop:
 
 | `date-fns` is not in `modules` | On your computer | On a server without `date-fns` |
 | --- | --- | --- |
 | Without the option | The page works | `Cannot find package 'date-fns'` |
-| `disableNativeImportFallback: true` | `Module "date-fns" is not registered` | `Module "date-fns" is not registered` |
+| `disableNativeImports: true` | `Module "date-fns" is not registered` | `Module "date-fns" is not registered` |
 
 To correct it, add the package to `modules`: `"date-fns": DateFns`.
 
@@ -564,12 +564,12 @@ This check needs `modules` or `sources`. Without them, standard MDX runs, and th
 If you prefer an error over a native import, turn it off:
 
 ```ts
-const options = { modules, disableNativeImportFallback: true };
+const options = { modules, disableNativeImports: true };
 ```
 
 We recommend this for production, because a native import can work on your computer and fail after deployment. The next section explains why.
 
-`disableNativeImportFallback` needs `modules` or `sources`. Without them, setting it is an error: standard MDX would still load the imports natively.
+`disableNativeImports` needs `modules` or `sources`. Without them, setting it is an error: standard MDX would still load the imports natively.
 
 ### See which imports are native
 
@@ -684,7 +684,7 @@ const modules = { "@/components/badge": BadgeModule };
 
 This is the same for your own components and for npm packages.
 
-To find a component that you forgot to register, set `disableNativeImportFallback: true`. `evaluate` then returns an error with its name: `Module "@/components/badge" is not registered`.
+To find a component that you forgot to register, set `disableNativeImports: true`. `evaluate` then returns an error with its name: `Module "@/components/badge" is not registered`.
 
 If you use native imports on purpose, set `debugNativeImports: true` instead. The page continues to work, and the console of the server shows every module that Node.js loads:
 
@@ -734,7 +734,7 @@ const modules = await getModules(article);
 
 <MDXRemote
   source={article.source}
-  options={{ modules, disableNativeImportFallback: true }}
+  options={{ modules, disableNativeImports: true }}
 />;
 ```
 
@@ -916,7 +916,7 @@ Today is {dates.format(new Date(), "yyyy-MM-dd")}.
 | `"…" is not registered for module "…"` | You registered the module, but not this export. Add it. For `import X from "…"`, the export is named `default`. |
 | `Expected a preloaded namespace for "…"` | The value in `modules` must be a module (`import * as X`) or an object of exports (`{ format }`), not a string or a function. |
 | `A valid mdxOptions.baseUrl is required` | The MDX has a relative import. Set `baseUrl`; in the `pages` router, in `serialize`. |
-| `The "disableNativeImportFallback" option requires the "modules" or "sources" option.` | Supply `modules` or `sources`, or remove the option. |
+| `The "disableNativeImports" option requires the "modules" or "sources" option.` | Supply `modules` or `sources`, or remove the option. |
 | `Cannot read properties of null (reading 'useId')`, or another hook | The component is not registered, so it uses a different copy of React. Register it, or use `recma-mdx-share-react`. See [components and hooks](#components-and-hooks). |
 | A relative import looks in the wrong folder | `baseUrl` must be the address of the **MDX document**, not of the page that renders it. |
 | It works locally, but a package is missing in production | See [native imports in production](#native-imports-in-production). |

@@ -69,12 +69,12 @@ it("uses native built-ins without a base for default and explicit fallback", asy
   expect(renderToStaticMarkup(result.content)).toBe("b");
   const content = await MDXRemote({
     source,
-    options: { modules: {}, disableNativeImportFallback: false },
+    options: { modules: {}, disableNativeImports: false },
   });
   expect(renderToStaticMarkup(content)).toBe("b");
   const strict = await evaluate({
     source,
-    options: { modules: {}, disableNativeImportFallback: true },
+    options: { modules: {}, disableNativeImports: true },
   });
   expect(strict.error?.message).toBe(
     '[module resolution in mdx] Module "node:path" is not registered',
@@ -330,7 +330,7 @@ it("does not fall back for present dynamic entries or initialize a loader for pl
     `Module ${JSON.stringify(absolute)} is not registered`,
   );
   const strict = await evaluateMdx(deferred("node:path"), {
-    disableNativeImportFallback: true,
+    disableNativeImports: true,
   });
   await expect(load(strict.mod)).rejects.toThrow('Module "node:path" is not registered');
   const invalidBase = await evaluateMdx(deferred("./relative.mjs"), { mdxOptions: undefined });
@@ -370,7 +370,7 @@ it("prepares nested raw MDX with its own base and shares the child namespace", a
 });
 
 it("keeps removed imports, surviving re-exports and dynamic lookups registry-only with disableImports", async () => {
-  const options = { disableImports: true, disableNativeImportFallback: false };
+  const options = { disableImports: true, disableNativeImports: false };
   const source = 'import "missing-package";\nexport { value } from "node:path";';
   const registered = await evaluateMdx(source, {
     ...options,

@@ -353,7 +353,7 @@ export * from "values";
       source: 'import "./logo.png";',
       options: {
         modules: {},
-        disableNativeImportFallback: true,
+        disableNativeImports: true,
         mdxOptions: { baseUrl: new URL("https://docs.example/doc.mdx") },
       },
     });

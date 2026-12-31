@@ -608,13 +608,13 @@ type EvaluateOptions<TScope> = {
   modules?: Modules;
   sources?: Sources;
   sourcesCompilation?: "compile-once" | "compile-per-occurrence";
-  disableNativeImportFallback?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
   parseFrontmatter?: boolean;
   scope?: TScope;
   vfileDataIntoScope?: VfileDataIntoScope;
+  disableNativeImports?: boolean;
   debugNativeImports?: boolean;
 };
 ```
@@ -706,21 +706,6 @@ const options: EvaluateOptions = {
   sourcesCompilation: "compile-per-occurrence",
 };
 ```
-
-#### `disableNativeImportFallback`
-
-It is a **boolean** option that determines what happens to an import that is not in `modules` or `sources`. By default it is **false**, and the import is loaded with a native `import()`. Set it to `true` to get an error instead.
-
-```typescript
-const options: EvaluateOptions = {
-  modules,
-  disableNativeImportFallback: true,
-};
-```
-
-It requires `modules` or `sources`. Without them, standard MDX handles the imports.
-
-A bundler does not see natively loaded packages, so such an import can work in development and fail in production. For native imports in production, especially Next.js standalone output, the application must deploy the required files and dependencies and use a valid runtime document URL. See [native imports in production](docs/module-resolution.md#native-imports-in-production) for registry-based alternatives, file tracing and `baseUrl` examples.
 
 #### `disableExports`
 
@@ -973,6 +958,23 @@ export default async function Page() {
 
 If the article has 1,400 words, the page shows "Reading time: 7 min", although `header.mdx` itself has only a few words. To give an imported document another value, pass it as a prop: `<Bio words={30} />` in the article, and `{props.words}` in `bio.mdx`.
 
+#### `disableNativeImports`
+
+It is a **boolean** option that determines what happens to an import that is not in `modules` or `sources`. By default it is **false**, and the import is loaded with a native `import()`. Set it to `true` to get an error instead.
+
+```typescript
+const options: EvaluateOptions = {
+  modules,
+  disableNativeImports: true,
+};
+```
+
+It requires `modules` or `sources`. Without them, standard MDX handles the imports.
+
+It is not the same as [`disableImports`](#disableimports), which removes the `import` statements from the MDX.
+
+A bundler does not see natively loaded packages, so such an import can work in development and fail in production. For native imports in production, especially Next.js standalone output, the application must deploy the required files and dependencies and use a valid runtime document URL. See [native imports in production](docs/module-resolution.md#native-imports-in-production) for registry-based alternatives, file tracing and `baseUrl` examples.
+
 #### `debugNativeImports`
 
 It is a **boolean** option that prints each import that is not in `modules` or `sources` to the console of the server, when Node.js loads it. By default it is **false**. Use it to find a module that you forgot to register.
@@ -991,7 +993,7 @@ If the MDX imports `date-fns` and `fancy-badge`, the console shows only the one 
 [next-mdx-remote-client] native import: "fancy-badge" is not in "modules" or "sources", so Node.js loads it
 ```
 
-Each module is printed once for every `evaluate` call. `debugNativeImports` also works [without `modules` and `sources`](docs/module-resolution.md#without-modules-and-sources). To get an error instead, use [`disableNativeImportFallback`](#disablenativeimportfallback).
+Each module is printed once for every `evaluate` call. `debugNativeImports` also works [without `modules` and `sources`](docs/module-resolution.md#without-modules-and-sources). To get an error instead, use [`disableNativeImports`](#disablenativeimports).
 
 ### The `MDXRemote` component
 
@@ -1060,13 +1062,13 @@ type MDXRemoteOptions = {
   modules?: Modules;
   sources?: Sources;
   sourcesCompilation?: "compile-once" | "compile-per-occurrence";
-  disableNativeImportFallback?: boolean;
   disableExports?: boolean;
   disableImports?: boolean;
   disableRuntimeCache?: boolean;
   parseFrontmatter?: boolean;
   scope?: Record<string, unknown>;
   vfileDataIntoScope?: VfileDataIntoScope;
+  disableNativeImports?: boolean;
   debugNativeImports?: boolean;
 };
 ```
@@ -2460,7 +2462,7 @@ Dynamic `import()` expressions remain when static imports are disabled. In other
 
 `disableImports` and `disableExports` apply only to the article, not to the documents in `sources`. Plugins apply to all of them. Put only documents that you trust in `sources`.
 
-In RSC, an import that you did not supply in `modules` or `sources` is loaded natively, so MDX can load any module the server can reach. `disableNativeImportFallback: true` turns such an import into an error. This limits what MDX can import, but it is not a sandbox: expressions in the MDX still run.
+In RSC, an import that you did not supply in `modules` or `sources` is loaded natively, so MDX can load any module the server can reach. `disableNativeImports: true` turns such an import into an error. This limits what MDX can import, but it is not a sandbox: expressions in the MDX still run.
 
 ### Runtime Evaluation (`eval` / `new Function`)
 

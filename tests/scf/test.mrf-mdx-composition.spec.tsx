@@ -104,7 +104,7 @@ export function Named() { return <Badge>Named JSX</Badge>; }
       components: { Badge },
       options: {
         modules: { fixture: { label: "kept" } },
-        disableNativeImportFallback: true,
+        disableNativeImports: true,
       },
     });
     const Named = result.mod.Named as ComponentType;
@@ -178,7 +178,7 @@ export function Badge({ children }) { return <small>{children}</small>; }
       name: "registry-only async",
       options: {
         modules: { fixture: { word: "Path" } },
-        disableNativeImportFallback: true,
+        disableNativeImports: true,
       },
       source: 'import { word } from "fixture";\n\n<Badge>{word}</Badge>',
     },
@@ -373,7 +373,7 @@ export const contents = toc;
           ...options,
           scope: firstScope,
           modules: {},
-          disableNativeImportFallback: true,
+          disableNativeImports: true,
         },
       });
       const html = renderToStaticMarkup(output);

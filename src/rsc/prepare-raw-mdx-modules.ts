@@ -25,7 +25,7 @@ export function prepareRawMdxModules(
     disableRuntimeCache,
     scope,
     disableImports,
-    disableNativeImportFallback,
+    disableNativeImports,
   }: EvaluateOptions,
   components: EvaluateProps["components"],
   evaluateDocument: (
@@ -34,7 +34,7 @@ export function prepareRawMdxModules(
     sourceKey: string,
   ) => Promise<EvaluateResult>,
 ): PrepareDependencies {
-  const nativeFallback = !disableImports && disableNativeImportFallback !== true;
+  const nativeFallback = !disableImports && disableNativeImports !== true;
   const prepared = Object.create(null) as Record<string, ModuleNamespace>;
   const active: string[] = [];
   let inheritedScope: EvaluateOptions["scope"];

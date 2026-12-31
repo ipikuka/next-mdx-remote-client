@@ -147,8 +147,8 @@ it.each([
     '"sourcesCompilation" option must be "compile-once" or "compile-per-occurrence"',
   ],
   [
-    { disableNativeImportFallback: true },
-    '"disableNativeImportFallback" option requires the "modules" or "sources" option',
+    { disableNativeImports: true },
+    '"disableNativeImports" option requires the "modules" or "sources" option',
   ],
 ] satisfies [EvaluateOptions, string][])(
   "rejects inconsistent options before compilation (%j)",
@@ -291,7 +291,7 @@ it("resolves native imports without modules unless the fallback is disabled", as
   expect(renderToStaticMarkup(result.content)).toContain("inherited");
   expect(renderToStaticMarkup(result.content)).toContain("b");
 
-  const strictOptions = { ...options, disableNativeImportFallback: true };
+  const strictOptions = { ...options, disableNativeImports: true };
   const strict = await evaluate({ source, options: strictOptions });
   expect(strict.error?.message).toBe(
     '[module resolution in mdx] Module "node:path" is not registered',
