@@ -1,6 +1,6 @@
 # Current status
 
-The latest published version is `3.1.0-beta.25` (2026-12-31, `gitHead` `fa81d6b`). `latest` on npm is `3.0.0`. All milestones up to MR60 are complete and published. MR61 and MR62 are complete, but not published. No further stage is approved.
+The latest published version is `3.1.0-beta.25` (2026-12-31, `gitHead` `fa81d6b`). `latest` on npm is `3.0.0`. All milestones up to MR60 are complete and published. MR61 to MR63 are complete, but not published. No further stage is approved.
 
 This file has the current state, what is open and the latest milestones. When a new release is published, remove the oldest milestones; [ROADMAP.md](ROADMAP.md) keeps one row for each. The complete history up to beta.22 is in the [STATUS.md of `v3.1.0-beta.22`](https://github.com/ipikuka/next-mdx-remote-client/blob/v3.1.0-beta.22/docs/experimental/module-resolution/STATUS.md), with a local copy in the Git-ignored folder `archive/mr-reports/`.
 
@@ -14,6 +14,8 @@ These steps belong to the maintainer:
 4. Publish 3.1.0.
 
 ## Latest milestones
+
+**MR63 is complete, not published (2026-12-31).** The same `VFile` can be the `source` of more than one call. `prepare` used the given object itself, as 3.0.0 does, so the compiler replaced its MDX with JavaScript and a second call failed with "Could not parse expression with acorn". It now works on a copy. The copy shares `data` and `messages` with the given `VFile`, by decision: what a plugin writes can still be read after the call, and a copy of `data` would break six existing tests. With approval, two expectations changed, in `tests/mrf/test.mrf-serialization.spec.tsx` and `tests/cast/test.mrf-composed-ast.spec.tsx`; `tests/test.vfile-source.spec.ts` is new.
 
 **MR62 is complete, not published (2026-12-31).** Two errors of `modules` now tell what to write when a module was imported with `import X` instead of `import * as X`: "Expected a preloaded namespace" (`X` is a function or a string), and "is not registered for module" when the missing name is `default` (`X` is an object, such as an image in Next.js). Only the text changed. NMRC does not accept the bare value, because an object such as `{ format }` is a valid registration and looks the same. With approval, two expectations for `default` in `tests/mrf/test.mrf-static-exports.spec.ts` changed; `tests/mrf/test.registration-hint.spec.tsx` is new.
 

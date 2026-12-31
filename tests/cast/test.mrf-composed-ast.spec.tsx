@@ -1246,7 +1246,7 @@ describe("composition metadata and evaluation lifecycle", () => {
     };
     const ordinary: Plugin<[], Root> = () => (tree, actual) => {
       if (getSourceId(tree) === undefined) {
-        expect(actual).toBe(file);
+        expect(actual.data).toBe(file.data);
         actual.data.ordinary = "ordinary alias value";
         actual.data.toc = "ordinary toc";
         actual.data.untouched = ordinaryValue;

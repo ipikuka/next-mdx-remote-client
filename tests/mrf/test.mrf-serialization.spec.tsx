@@ -42,7 +42,8 @@ it("preserves opted-in serialization of VFiles, copied scope and formatted error
     expect(result).not.toHaveProperty("error");
     expect(result.frontmatter).toEqual({ title: "Example" });
     expect(result.scope).toEqual(expected);
-    expect(result).toHaveProperty("compiledSource", String(file));
+    expect(result).toHaveProperty("compiledSource");
+    expect(String(file)).toBe(source);
   }
 
   const fileOptions = await serialize({

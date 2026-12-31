@@ -66,7 +66,8 @@ export function prepare<TFrontmatter extends Record<string, unknown> = Record<st
   parseFrontmatter?: boolean,
   sourceKey?: string,
 ): PrepareResult<TFrontmatter> {
-  const vfile = looksLikeAVFile(source) ? source : new VFile(source);
+  // A copy with the same `data`, because the compiler replaces the value of the vfile
+  const vfile = new VFile(source);
   const documentName = sourceKey ?? getArticlePath(vfile);
 
   // makes frontmatter available via vfile.data.matter
@@ -89,13 +90,4 @@ export function prepare<TFrontmatter extends Record<string, unknown> = Record<st
     vfile,
     frontmatter,
   };
-}
-
-/**
- * taken from @mdx-js/mdx/lib/util/resolve-file-and-options.js
- */
-function looksLikeAVFile(value?: Compatible): value is VFile {
-  return Boolean(
-    value && typeof value === "object" && "message" in value && "messages" in value,
-  );
 }

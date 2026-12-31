@@ -65,6 +65,21 @@ The compiler registers its built-in ESM removal plugin only when `disableImports
 
 In `evaluate` and `MDXRemote`, the option `debug: { compiledSource: true }` is now `printCompiledSource: true`.
 
+### A `VFile` as `source`
+
+`serialize`, `evaluate` and `MDXRemote` no longer change the `VFile` that you pass as `source`. You can use the same `VFile` again:
+
+```ts
+const file = new VFile("# Hello");
+
+const mdxSource = await serialize({ source: file });
+
+String(file); // "# Hello". In 3.0.0, it was the compiled code
+mdxSource.compiledSource; // the compiled code is here, as before
+```
+
+If you pass a string, nothing changes.
+
 ### `@mdx-js/mdx` 3.2.0
 
 NMRC now requires `@mdx-js/mdx` and `@mdx-js/react` 3.2.0 or later. New installations of 3.0.0 get this version too. It fixes some errors:
