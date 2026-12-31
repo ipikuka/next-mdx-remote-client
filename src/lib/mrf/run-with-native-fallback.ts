@@ -13,7 +13,12 @@ import {
 } from "../run.js";
 import type { RunMdxOptions, RunOptions, RunResult } from "../types.js";
 
-import { isNamespaceObject, type Modules } from "./module-registry.js";
+import {
+  createMissingExportError,
+  createNamespaceError,
+  isNamespaceObject,
+  type Modules,
+} from "./module-registry.js";
 import { canonicalizeSpecifier } from "./module-specifier.js";
 import { assertNativeBindings } from "./native-bindings.js";
 import type { NativeImportLog } from "./native-import-log.js";
@@ -30,17 +35,13 @@ function resolveRegisteredModule(modules: Modules, key: string, bindings?: reado
 
   const namespace = modules[key];
   if (!isNamespaceObject(namespace)) {
-    throw new TypeError(
-      `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}`,
-    );
+    throw createNamespaceError(key);
   }
 
   if (bindings) {
     for (const name of bindings) {
       if (!Object.hasOwn(namespace, name)) {
-        throw new Error(
-          `[module resolution in mdx] ${JSON.stringify(name)} is not registered for module ${JSON.stringify(key)}`,
-        );
+        throw createMissingExportError(name, key);
       }
     }
   }

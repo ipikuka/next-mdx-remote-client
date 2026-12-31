@@ -51,7 +51,11 @@ it.each([
   ['import { toString } from "date-fns";', "toString"],
 ])("checks %s even without rendering", async (source, name) => {
   const { rsc, csr } = await executeBoth(source, { "date-fns": dateFns });
-  const message = `[module resolution in mdx] "${name}" is not registered for module "date-fns"`;
+  const hint =
+    name === "default"
+      ? '. If you imported it with "import X", use "import * as X", or register { default: X }.'
+      : "";
+  const message = `[module resolution in mdx] "${name}" is not registered for module "date-fns"${hint}`;
   for (const result of [rsc, csr]) {
     expect(result.error?.message).toBe(message);
     expect(result.mod).toEqual({});
@@ -150,7 +154,7 @@ it("passes late import names to the same resolver without exposing authored Erro
   const present = await executeBoth(source, { "date-fns": namespace }, mdxOptions);
   for (const result of [missing.rsc, missing.csr]) {
     expect(result.error?.message).toBe(
-      '[module resolution in mdx] "default" is not registered for module "date-fns"',
+      '[module resolution in mdx] "default" is not registered for module "date-fns". If you imported it with "import X", use "import * as X", or register { default: X }.',
     );
   }
 

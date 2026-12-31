@@ -147,6 +147,41 @@ If the MDX then imports something you left out, you get a clear error:
 
 **The key must be exactly the text after `from`.** `"date-fns"` does not cover `"date-fns/locale"`.
 
+### Why `import * as` in your code?
+
+The MDX can say `import dayjs from "dayjs"`. In your code, the same import is not enough for `modules`:
+
+```ts
+import dayjs from "dayjs";
+
+const modules = { dayjs }; // error
+```
+
+The two kinds of imports give you different things:
+
+| In your code | You get |
+| --- | --- |
+| `import * as Dayjs from "dayjs"` | the whole module, `{ default: dayjs }` |
+| `import dayjs from "dayjs"` | only the function, taken out of `default` |
+
+The import in the MDX looks for `default` in what you registered. The function alone does not have it. So register the whole module:
+
+```ts
+import * as Dayjs from "dayjs";
+
+const modules = { dayjs: Dayjs };
+```
+
+Or name the export yourself:
+
+```ts
+import dayjs from "dayjs";
+
+const modules = { dayjs: { default: dayjs } };
+```
+
+The first way is safer: it also works if the MDX later imports something else from the same module. The same applies to images: write `import * as LogoModule from "./logo.png"`, not `import logo from "./logo.png"`.
+
 ## 2. Import your own component
 
 It works the same way. The MDX:

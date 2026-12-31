@@ -11,6 +11,25 @@ export type ModuleNamespace = object;
 /** Maps exact or canonical URL keys to preloaded namespaces. */
 export type Modules = Readonly<Record<string, ModuleNamespace>>;
 
+/** Reports a registered value that is not a namespace, such as a default export. */
+export function createNamespaceError(key: string): TypeError {
+  return new TypeError(
+    `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}. Import it with "import * as X", or register { default: X }.`,
+  );
+}
+
+/** Reports an export that the registered namespace does not have. */
+export function createMissingExportError(name: string, key: string): Error {
+  const hint =
+    name === "default"
+      ? '. If you imported it with "import X", use "import * as X", or register { default: X }.'
+      : "";
+
+  return new Error(
+    `[module resolution in mdx] ${JSON.stringify(name)} is not registered for module ${JSON.stringify(key)}${hint}`,
+  );
+}
+
 export function createModuleResolution(modules: Modules) {
   function resolveStatic(key: string, bindings?: readonly string[]): ModuleNamespace {
     if (!isNamespaceObject(modules)) {
@@ -27,17 +46,13 @@ export function createModuleResolution(modules: Modules) {
 
     const namespace = modules[key];
     if (!isNamespaceObject(namespace)) {
-      throw new TypeError(
-        `[module resolution in mdx] Expected a preloaded namespace for ${JSON.stringify(key)}`,
-      );
+      throw createNamespaceError(key);
     }
 
     if (bindings) {
       for (const name of bindings) {
         if (!Object.hasOwn(namespace, name)) {
-          throw new Error(
-            `[module resolution in mdx] ${JSON.stringify(name)} is not registered for module ${JSON.stringify(key)}`,
-          );
+          throw createMissingExportError(name, key);
         }
       }
     }
